@@ -1,0 +1,105 @@
+{% extends "portal/base.html" %}
+{% load humanize %}
+
+{% block title %}{{ report.document_number }} — {{ report.title }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    @media print {
+        .no-print { display: none !important; }
+        body { background: #fff !important; }
+        .print-sheet { box-shadow: none !important; border: 1px solid #E5E0D8 !important; background: #fff !important; backdrop-filter: none !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-4xl space-y-4 px-3 py-6 sm:px-6">
+    <div class="no-print navbar glass-navbar min-h-14 gap-2 rounded-2xl px-2 sm:px-4">
+        <a href="{% url 'portal:dashboard' %}?tenant={{ tenant.slug }}#reports" class="btn btn-ghost btn-sm gap-1.5">
+            <i data-lucide="arrow-left" class="h-4 w-4"></i><span class="hidden sm:inline">Dashboard</span>
+        </a>
+        <span class="min-w-0 flex-1 truncate text-center font-mono text-xs text-charcoal-subtle">{{ report.document_number }}</span>
+        <button type="button" onclick="window.print()" class="btn btn-sm btn-charcoal-luxury gap-1.5">
+            <i data-lucide="printer" class="h-4 w-4"></i><span class="hidden sm:inline">Cetak / PDF</span>
+        </button>
+    </div>
+
+    <article class="print-sheet card overflow-hidden rounded-3xl glass-elevated">
+        <div class="champagne-ribbon h-1"></div>
+        <div class="card-body gap-6 p-5 sm:p-10">
+            <!-- Letterhead -->
+            <header class="flex flex-col gap-4 border-b border-sand-300 pb-5 sm:flex-row sm:items-start sm:justify-between">
+                <div class="flex min-w-0 items-start gap-3">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl btn-charcoal-luxury font-mono text-sm font-bold">MDT</span>
+                    <div class="min-w-0">
+                        <p class="font-extrabold">PT Mustdhiya Teknologi Indonesia</p>
+                        <p class="text-xs text-charcoal-subtle">NIB 1609260063203 · Binaan BRIDA Kaltim &amp; FST UMKT</p>
+                    </div>
+                </div>
+                <div class="shrink-0 text-xs sm:text-right">
+                    <span class="badge badge-sm border-0 bg-charcoal text-sand-50">{{ report.report_type_short }}</span>
+                    <p class="mt-1 font-mono font-semibold">{{ report.document_number }}</p>
+                    <p class="text-charcoal-subtle">{{ report.published_at|date:"d M Y" }}</p>
+                </div>
+            </header>
+
+            <!-- Tenant meta -->
+            <dl class="grid gap-3 text-xs sm:grid-cols-3">
+                <div class="min-w-0"><dt class="text-charcoal-subtle">Klien</dt><dd class="break-words font-semibold">{{ tenant.company_name }}</dd></div>
+                <div class="min-w-0"><dt class="text-charcoal-subtle">Paket</dt><dd class="break-words font-semibold">{{ tenant.package.name }} · {{ tenant.package.monthly_price_display }}</dd></div>
+                <div class="min-w-0"><dt class="text-charcoal-subtle">Periode</dt><dd class="break-words font-semibold">{{ report.period_label }}</dd></div>
+            </dl>
+
+            <div>
+                <h1 class="break-words text-xl font-bold">{{ report.title }}</h1>
+                <p class="mt-2 text-sm leading-relaxed text-charcoal-muted">{{ report.executive_summary }}</p>
+            </div>
+
+            <!-- Metrics -->
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div class="rounded-xl p-3 glass-recessed"><p class="font-mono text-lg font-bold sm:text-xl">{{ report.wa_chats_total|intcomma }}</p><p class="text-[11px] text-charcoal-subtle">Chat WA</p></div>
+                <div class="rounded-xl p-3 glass-recessed"><p class="font-mono text-lg font-bold text-sage sm:text-xl">{{ report.sales_conversions_count }}</p><p class="text-[11px] text-charcoal-subtle">Konversi ({{ report.conversion_rate_percent }}%)</p></div>
+                <div class="rounded-xl p-3 glass-recessed"><p class="font-mono text-lg font-bold sm:text-xl">{{ report.published_contents_count }}</p><p class="text-[11px] text-charcoal-subtle">Konten terbit</p></div>
+                <div class="rounded-xl p-3 glass-recessed"><p class="font-mono text-lg font-bold text-sage sm:text-xl">+{{ report.traffic_growth_percent }}%</p><p class="text-[11px] text-charcoal-subtle">Traffic</p></div>
+            </div>
+
+            <!-- TCO -->
+            <div class="overflow-hidden rounded-2xl border border-sand-300/80 bg-white/60">
+                <table class="table table-sm">
+                    <tbody class="text-xs sm:text-sm">
+                        <tr class="border-sand-200"><td class="text-charcoal-muted">Biaya tim internal</td><td class="whitespace-nowrap text-right font-mono font-semibold">Rp {{ report.internal_team_estimated_cost|intcomma }}</td></tr>
+                        <tr class="border-sand-200"><td class="text-charcoal-muted">Retainer MDT</td><td class="whitespace-nowrap text-right font-mono font-semibold">Rp {{ report.mdt_retainer_cost|intcomma }}</td></tr>
+                        <tr class="bg-sage-light/70"><td class="font-bold">Penghematan ({{ report.tco_savings_percent }}%)</td><td class="whitespace-nowrap text-right font-mono font-bold text-sage">Rp {{ report.tco_savings_amount|intcomma }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="grid gap-4 text-xs sm:grid-cols-2">
+                <section class="min-w-0">
+                    <h2 class="eyebrow mb-2">Highlight</h2>
+                    <ul class="space-y-1.5 text-charcoal-muted">
+                        {% for hl in report.highlights_json %}
+                        <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sage"></i><span class="min-w-0 break-words">{{ hl }}</span></li>
+                        {% endfor %}
+                    </ul>
+                </section>
+                <section class="min-w-0">
+                    <h2 class="eyebrow mb-2">Rekomendasi</h2>
+                    <p class="break-words leading-relaxed text-charcoal-muted">{{ report.next_month_strategy }}</p>
+                    {% if quota %}<p class="mt-2 font-mono text-[11px] text-sage">SLA {{ quota.wa_response_avg_minutes }} mnt · Uptime {{ quota.wa_uptime_percent }}%</p>{% endif %}
+                </section>
+            </div>
+
+            <footer class="flex flex-col gap-4 border-t border-sand-300/80 pt-5 text-xs text-charcoal-subtle sm:flex-row sm:items-end sm:justify-between">
+                <p>Dokumen otomatis · Portal DDaaS MDT</p>
+                <div class="sm:text-right">
+                    <p>Diverifikasi oleh</p>
+                    <p class="mt-3 font-bold text-charcoal">{{ tenant.spoc_name }}</p>
+                    <p>{{ tenant.spoc_role }}</p>
+                </div>
+            </footer>
+        </div>
+    </article>
+</div>
+{% endblock %}

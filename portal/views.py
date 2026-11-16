@@ -1,0 +1,811 @@
+import json
+from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+from rest_framework import generics, status
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .models import (
+    AuditLeadRequest,
+    InstructionTicket,
+    KnowledgeBaseEmbedding,
+    ReportDocument,
+    RevisionLog,
+    SubscriptionPackage,
+    Tenant,
+    UsageQuota,
+)
+from .permissions import (
+    CanTransitionTicketStatus,
+    IsAuthenticatedTenantOrMDTStaff,
+    get_user_role,
+    is_internal_mdt_user,
+)
+from .seed_data import ensure_seed_data
+from .serializers import (
+    AuditLeadRequestSerializer,
+    InstructionTicketSerializer,
+    ReportDocumentSerializer,
+    RevisionLogSerializer,
+    SubscriptionPackageSerializer,
+    TenantSerializer,
+    UsageQuotaSerializer,
+)
+
+
+# ==============================================================================
+# 1. PUBLIC LANDING PAGE & DIRECT RESPONSE FUNNEL VIEWS
+# ==============================================================================
+
+def landing_page_view(request):
+    """
+    Halaman Utama (Landing Page) PT MUSTDHIYA TEKNOLOGI INDONESIA (MDT)
+    Digital Department as a Service (DDaaS) & AI Business Automation.
+    """
+    ensure_seed_data()
+    packages = SubscriptionPackage.objects.all().order_by('sort_order')
+
+    comparison_rows = [
+        {
+            'dimension': 'Cakupan Layanan',
+            'internal': 'Parsial, rekrut 4–5 orang',
+            'agency': 'Branding & iklan, tanpa CS',
+            'freelancer': 'Tugas eceran',
+            'mdt': 'CS WA AI + Konten + Web + Workflow',
+        },
+        {
+            'dimension': 'Respon CS WhatsApp',
+            'internal': '20–45 menit, jam kerja',
+            'agency': 'Tidak ditangani',
+            'freelancer': 'Tanpa SLA',
+            'mdt': '< 1,5 menit, 24/7',
+        },
+        {
+            'dimension': 'Biaya',
+            'internal': 'Rp 14–16,5 Jt/bln + BPJS & THR',
+            'agency': 'Mahal, paket kreatif saja',
+            'freelancer': 'Tidak stabil',
+            'mdt': 'Flat retainer, hemat 40–70%',
+        },
+        {
+            'dimension': 'Kontrol Operasional',
+            'internal': 'Diawasi owner setiap hari',
+            'agency': 'Rawan scope creep & revisi',
+            'freelancer': 'Sulit dikoordinasi',
+            'mdt': 'Batch approval & maks. 2x revisi',
+        },
+        {
+            'dimension': 'Risiko Turnover',
+            'internal': 'Tinggi',
+            'agency': 'Rendah',
+            'freelancer': 'Sangat tinggi',
+            'mdt': 'Nol, garansi pengganti',
+        },
+        {
+            'dimension': 'Teknologi & AI',
+            'internal': 'Terbatas',
+            'agency': 'Tools iklan saja',
+            'freelancer': 'Jarang',
+            'mdt': 'Self-hosted RAG (n8n, Flowise, pgvector)',
+        },
+    ]
+
+    evolution_stages = [
+        {'step': '01', 'name': 'Serve', 'icon': 'headset',
+         'desc': 'Tim profesional menangani CS & konten untuk memetakan masalah riil.'},
+        {'step': '02', 'name': 'Understand', 'icon': 'search',
+         'desc': 'Analisis pertanyaan berulang, keberatan harga, dan alur konversi.'},
+        {'step': '03', 'name': 'Systemize', 'icon': 'list-checks',
+         'desc': 'SOP, knowledge base modular, dan kalender konten bulanan.'},
+        {'step': '04', 'name': 'Automate', 'icon': 'workflow',
+         'desc': 'Webhook n8n, sinkronisasi CRM, dan reminder otomatis.'},
+        {'step': '05', 'name': 'AI Copilot', 'icon': 'bot',
+         'desc': 'RAG 24/7 dengan respon < 1,5 menit tanpa halusinasi.'},
+    ]
+
+    owner_pillars = [
+        {'icon': 'users', 'title': 'Rekrutmen & Manajemen',
+         'before': 'Kelola 4–5 staf terpisah dengan turnover tinggi.',
+         'after': '1 retainer, tim lengkap dikelola penuh.'},
+        {'icon': 'wallet', 'title': 'Overhead Finansial',
+         'before': 'Gaji tim Rp 14–16,5 Jt/bln + BPJS & THR.',
+         'after': 'Mulai Rp 4,5–5,5 Jt/bln, hemat 40–70%.'},
+        {'icon': 'repeat', 'title': 'Pabrik Revisi Agensi',
+         'before': 'Fokus likes, revisi tanpa batas.',
+         'after': 'Batch approval bulanan, maks. 2x revisi.'},
+        {'icon': 'user-cog', 'title': 'Ketergantungan Owner',
+         'before': 'Owner membalas chat hingga malam.',
+         'after': 'Operasional system-dependent (E-Myth & EOS).'},
+    ]
+
+    context = {
+        'packages': packages,
+        'comparison_rows': comparison_rows,
+        'evolution_stages': evolution_stages,
+        'owner_pillars': owner_pillars,
+        'ctv_keywords': ['SYSTEM', 'SOLUSI', 'PARTNER', 'AUDIT', 'HEMAT', 'CHECK', 'AIDA'],
+    }
+    return render(request, 'portal/landing.html', context)
+
+
+@require_POST
+def submit_audit_lead_view(request):
+    """
+    Menangani form CTA Utama dari Landing Page:
+    - [Coba Paid Pilot 14-Hari]
+    - [Klaim Free Audit CS WA]
+    """
+    request_type = request.POST.get('request_type', 'FREE_AUDIT')
+    owner_name = request.POST.get('owner_name', '').strip()
+    business_name = request.POST.get('business_name', '').strip()
+    industry = request.POST.get('industry', 'Klinik / Growing SMB').strip()
+    whatsapp_number = request.POST.get('whatsapp_number', '').strip()
+    target_cs_whatsapp = request.POST.get('target_cs_whatsapp', '').strip()
+    selected_package_code = request.POST.get('selected_package_code', 'PILOT').strip()
+    ctv_keyword = request.POST.get('ctv_keyword', 'AUDIT').strip().upper()
+    notes = request.POST.get('notes', '').strip()
+
+    if not owner_name or not business_name or not whatsapp_number:
+        messages.error(request, 'Mohon lengkapi Nama Owner, Nama Bisnis/Klinik, dan Nomor WhatsApp Anda.')
+        return redirect('portal:landing')
+
+    lead = AuditLeadRequest.objects.create(
+        request_type=request_type,
+        owner_name=owner_name,
+        business_name=business_name,
+        industry=industry,
+        whatsapp_number=whatsapp_number,
+        target_cs_whatsapp=target_cs_whatsapp,
+        selected_package_code=selected_package_code,
+        ctv_keyword=ctv_keyword or 'AUDIT',
+        notes=notes,
+    )
+
+    if request_type == 'FREE_AUDIT':
+        messages.success(request, f"Permintaan audit CS WA untuk {lead.business_name} diterima. Hasil dikirim ke {lead.whatsapp_number}.")
+    else:
+        messages.success(request, f"Pendaftaran {lead.selected_package_code} untuk {lead.business_name} tercatat. Tim SPOC akan menghubungi Anda.")
+    return redirect('portal:landing')
+
+
+# ==============================================================================
+# 2. MULTI-TENANT AUTHENTICATION VIEWS (/login & /logout)
+# ==============================================================================
+
+def portal_login_view(request):
+    """
+    Halaman Login Terdedikasi (/login) untuk Owner/Klien & Tim Internal SPOC PT MDT.
+    Mendukung login via Username atau Email + Quick Demo Switcher.
+    """
+    ensure_seed_data()
+
+    if request.user.is_authenticated:
+        return redirect('portal:dashboard')
+
+    if request.method == 'POST':
+        identifier = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '').strip()
+
+        user = authenticate(request, username=identifier, password=password)
+        if user is None:
+            # Coba cari berdasarkan email
+            matched_user = User.objects.filter(email__iexact=identifier).first()
+            if matched_user:
+                user = authenticate(request, username=matched_user.username, password=password)
+
+        if user is not None:
+            login(request, user)
+            role_label = user.profile.get_role_display() if hasattr(user, 'profile') else 'Member'
+            messages.success(request, f"Selamat datang kembali, {user.get_full_name() or user.username} ({role_label}).")
+            return redirect('portal:dashboard')
+        else:
+            messages.error(request, 'Kredensial tidak valid. Silakan gunakan akun terdaftar atau tombol Quick Demo Login di bawah.')
+
+    demo_accounts = [
+        {
+            'username': 'dr_hendra',
+            'name': 'dr. Hendra Wijaya, Sp.DVE',
+            'role_badge': 'Owner · Growth',
+            'tenant_name': 'Klinik Estetika & Derma Borneo Utama',
+            'is_internal': False,
+        },
+        {
+            'username': 'fitri_spoc',
+            'name': 'Fitri Nur Andriyani',
+            'role_badge': 'Admin SPOC',
+            'tenant_name': 'Semua tenant',
+            'is_internal': True,
+        },
+        {
+            'username': 'drg_maya',
+            'name': 'drg. Maya Kusuma, Sp.Ort',
+            'role_badge': 'Owner · Business',
+            'tenant_name': 'Borneo Dental & Orthodontic Center',
+            'is_internal': False,
+        },
+        {
+            'username': 'tech_lead',
+            'name': 'Dhiya Mustofa',
+            'role_badge': 'Tech Lead',
+            'tenant_name': 'AI, Web & Workflow',
+            'is_internal': True,
+        },
+    ]
+
+    return render(request, 'portal/login.html', {'demo_accounts': demo_accounts})
+
+
+def quick_demo_login_view(request, username: str):
+    """
+    Memudahkan pengujian langsung berbagai Role & Multi-Tenant Isolation dengan 1 klik.
+    """
+    ensure_seed_data()
+    user = get_object_or_404(User, username=username)
+    login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+    role_display = user.profile.get_role_display() if hasattr(user, 'profile') else 'User'
+    messages.info(
+        request,
+        f"Mode Sesi Aktif: {user.get_full_name() or user.username} — {role_display}."
+    )
+    return redirect('portal:dashboard')
+
+
+def portal_logout_view(request):
+    logout(request)
+    messages.info(request, 'Anda telah keluar dari Client Portal PT Mustdhiya Teknologi Indonesia.')
+    return redirect('portal:login')
+
+
+# ==============================================================================
+# 3. CLIENT & SPOC PORTAL DASHBOARD (/dashboard)
+# ==============================================================================
+
+def _resolve_active_tenant(request):
+    """
+    Mengambil Tenant aktif berdasarkan isolasi multi-tenant:
+    - Jika user adalah OWNER, selalu terkunci pada tenant miliknya sendiri.
+    - Jika user adalah tim internal PT MDT (SPOC_ADMIN / CREATIVE_LEAD / TECH_LEAD),
+      dapat memilih tenant melalui query parameter ?tenant=<slug>.
+    """
+    all_tenants = Tenant.objects.select_related('package').all()
+    if is_internal_mdt_user(request.user):
+        requested_slug = request.GET.get('tenant') or request.POST.get('tenant_slug')
+        if requested_slug:
+            selected = all_tenants.filter(slug=requested_slug).first()
+            if selected:
+                return selected, all_tenants, True
+        return all_tenants.first(), all_tenants, True
+
+    profile = getattr(request.user, 'profile', None)
+    if profile and profile.tenant:
+        return profile.tenant, Tenant.objects.filter(id=profile.tenant_id), False
+
+    return all_tenants.first(), all_tenants, False
+
+
+@login_required(login_url='/login/')
+def dashboard_view(request):
+    """
+    Dashboard Utama Owner/Klien & Admin SPOC (/dashboard):
+    - Modul 1: Monitoring Limitasi & Kuota Real-Time (Card Progress Bar & SVG Circular Chart)
+    - Modul 2: Laporan Mingguan & Bulanan (Weekly Performance, Monthly Executive TCO Summary, Invoice)
+    - Modul 3: Single Intake Point ("Command Center / New Brief Ticket")
+    """
+    ensure_seed_data()
+    active_tenant, accessible_tenants, is_internal = _resolve_active_tenant(request)
+    quota = active_tenant.current_quota
+
+    # Filter tiket berdasarkan divisi atau status jika ada query filter
+    division_filter = request.GET.get('division', '')
+    status_filter = request.GET.get('status', '')
+
+    tickets_qs = InstructionTicket.objects.filter(tenant=active_tenant).prefetch_related('revisions')
+    if division_filter:
+        tickets_qs = tickets_qs.filter(division=division_filter)
+    if status_filter:
+        tickets_qs = tickets_qs.filter(status=status_filter)
+
+    reports = ReportDocument.objects.filter(tenant=active_tenant)
+    weekly_report = reports.filter(report_type='WEEKLY').first()
+    monthly_report = reports.filter(report_type='MONTHLY').first()
+    invoice_report = reports.filter(report_type='INVOICE').first()
+
+    knowledge_chunks = KnowledgeBaseEmbedding.objects.filter(tenant=active_tenant)
+    recent_leads = AuditLeadRequest.objects.all()[:6] if is_internal else []
+
+    # Hitung ringkasan status tiket
+    all_tenant_tickets = InstructionTicket.objects.filter(tenant=active_tenant)
+    ticket_counts = {
+        'total': all_tenant_tickets.count(),
+        'submitted': all_tenant_tickets.filter(status='SUBMITTED').count(),
+        'in_progress': all_tenant_tickets.filter(status='IN_PROGRESS').count(),
+        'internal_review': all_tenant_tickets.filter(status='INTERNAL_REVIEW').count(),
+        'client_approval': all_tenant_tickets.filter(status='CLIENT_APPROVAL').count(),
+        'done': all_tenant_tickets.filter(status='DONE').count(),
+        'change_orders': all_tenant_tickets.filter(is_change_order=True).count(),
+    }
+    status_tabs = [
+        ('', 'Semua', ticket_counts['total']),
+        ('SUBMITTED', 'Submitted', ticket_counts['submitted']),
+        ('IN_PROGRESS', 'In Progress', ticket_counts['in_progress']),
+        ('INTERNAL_REVIEW', 'Review', ticket_counts['internal_review']),
+        ('CLIENT_APPROVAL', 'Approval', ticket_counts['client_approval']),
+        ('DONE', 'Done', ticket_counts['done']),
+    ]
+
+    # Data agen & workstation untuk Isometric Virtual Office Canvas (Claude-Office style)
+    workstation_specs = [
+        {
+            'agent_id': 'agent-cs-ai',
+            'division_code': 'CS_AI',
+            'name': 'CS WA & AI',
+            'role_title': 'AI Hybrid CS & RAG Specialist',
+            'room': 'Office',
+            'x': 33,
+            'y': 59,
+            'home_gx': 2.6,
+            'home_gy': 5.2,
+            'shirt_color': '#10B981',
+            'hair_color': '#1E293B',
+            'icon': 'bot',
+        },
+        {
+            'agent_id': 'agent-media',
+            'division_code': 'MEDIA_CONTENT',
+            'name': 'Media & Konten',
+            'role_title': 'Creative Poster & Reels Producer',
+            'room': 'Office',
+            'x': 43,
+            'y': 37,
+            'home_gx': 2.5,
+            'home_gy': 2.2,
+            'shirt_color': '#3B82F6',
+            'hair_color': '#78350F',
+            'icon': 'film',
+        },
+        {
+            'agent_id': 'agent-workflow',
+            'division_code': 'WORKFLOW_AUTO',
+            'name': 'Workflow n8n',
+            'role_title': 'n8n & CRM Automation Engineer',
+            'room': 'Server',
+            'x': 45,
+            'y': 50,
+            'home_gx': 4.1,
+            'home_gy': 3.7,
+            'shirt_color': '#F59E0B',
+            'hair_color': '#312E81',
+            'icon': 'workflow',
+        },
+        {
+            'agent_id': 'agent-web-seo',
+            'division_code': 'WEB_SEO',
+            'name': 'Web & SEO',
+            'role_title': 'Full-Stack Web & SEO Architect',
+            'room': 'Office',
+            'x': 60,
+            'y': 63,
+            'home_gx': 5.8,
+            'home_gy': 4.8,
+            'shirt_color': '#8B5CF6',
+            'hair_color': '#1C1917',
+            'icon': 'globe',
+        },
+    ]
+
+    office_agents = []
+    agents_payload = []
+    for spec in workstation_specs:
+        div_tickets = all_tenant_tickets.filter(division=spec['division_code'])
+        total_div = div_tickets.count()
+        done_div = div_tickets.filter(status='DONE').count()
+        pending_tickets = div_tickets.exclude(status='DONE')
+        pending_div = pending_tickets.count()
+        approval_div = div_tickets.filter(status__in=['CLIENT_APPROVAL', 'INTERNAL_REVIEW']).count()
+        next_ticket = pending_tickets.first() or div_tickets.first()
+
+        if approval_div > 0:
+            state = 'READY'
+        elif pending_div > 0:
+            state = 'WORKING'
+        else:
+            state = 'IDLE'
+
+        office_agents.append({
+            **spec,
+            'total_count': total_div,
+            'done_count': done_div,
+            'pending_count': pending_div,
+            'approval_count': approval_div,
+            'state': state,
+            'next_ticket': next_ticket,
+        })
+        agents_payload.append({
+            **spec,
+            'total_count': total_div,
+            'done_count': done_div,
+            'pending_count': pending_div,
+            'approval_count': approval_div,
+            'state': state,
+            'next_ticket_id': next_ticket.id if next_ticket else None,
+            'next_ticket_number': next_ticket.ticket_number if next_ticket else '',
+            'next_ticket_title': next_ticket.title if next_ticket else 'Standby menunggu instruksi baru',
+            'next_ticket_status': next_ticket.get_status_display() if next_ticket else 'Idle',
+        })
+
+    tickets_payload = [
+        {
+            'id': t.id,
+            'ticket_number': t.ticket_number,
+            'division': t.division,
+            'division_short': t.division_short,
+            'title': t.title,
+            'status': t.status,
+            'status_display': t.get_status_display(),
+            'status_progress_percent': t.status_progress_percent,
+            'priority': t.priority,
+            'quota_category': t.quota_category,
+            'revision_count': t.revision_count,
+            'max_allowed_revisions': t.max_allowed_revisions,
+            'is_change_order': t.is_change_order,
+        }
+        for t in all_tenant_tickets
+    ]
+
+    office_state_json = json.dumps({
+        'tenant_name': active_tenant.company_name,
+        'spoc_name': active_tenant.spoc_name,
+        'counts': ticket_counts,
+        'agents': agents_payload,
+        'tickets': tickets_payload,
+    })
+
+    context = {
+        'active_tenant': active_tenant,
+        'accessible_tenants': accessible_tenants,
+        'is_internal': is_internal,
+        'user_role': get_user_role(request.user),
+        'quota': quota,
+        'tickets': tickets_qs,
+        'ticket_counts': ticket_counts,
+        'active_tasks_count': ticket_counts['total'] - ticket_counts['done'],
+        'office_agents': office_agents,
+        'office_state_json': office_state_json,
+        'status_tabs': status_tabs,
+        'division_filter': division_filter,
+        'status_filter': status_filter,
+        'weekly_report': weekly_report,
+        'monthly_report': monthly_report,
+        'invoice_report': invoice_report,
+        'reports': reports,
+        'knowledge_chunks': knowledge_chunks,
+        'recent_leads': recent_leads,
+        'division_choices': InstructionTicket.DIVISION_CHOICES,
+        'quota_category_choices': InstructionTicket.QUOTA_CATEGORY_CHOICES,
+        'priority_choices': InstructionTicket.PRIORITY_CHOICES,
+        'status_choices': InstructionTicket.STATUS_CHOICES,
+    }
+    return render(request, 'portal/dashboard.html', context)
+
+
+@login_required(login_url='/login/')
+@require_POST
+def create_ticket_view(request):
+    """
+    Modul 3: Single Intake Point ("Command Center / New Brief Ticket").
+    Menerima instruksi dari Owner untuk 4 Divisi Target dan meneruskannya ke SPOC Fitri Nur Andriyani.
+    """
+    active_tenant, _, _ = _resolve_active_tenant(request)
+    division = request.POST.get('division', 'MEDIA_CONTENT')
+    quota_category = request.POST.get('quota_category', 'AUTO')
+    title = request.POST.get('title', '').strip()
+    description = request.POST.get('description', '').strip()
+    priority = request.POST.get('priority', 'NORMAL')
+    attachment_reference_name = request.POST.get('attachment_reference_name', '').strip()
+    attachment_file = request.FILES.get('attachment')
+
+    if not title or not description:
+        messages.error(request, 'Judul dan deskripsi brief wajib diisi.')
+        return redirect(f"/dashboard/?tenant={active_tenant.slug}#tickets")
+
+    ticket = InstructionTicket(
+        tenant=active_tenant,
+        created_by=request.user,
+        assigned_spoc=f"{active_tenant.spoc_name} (SPOC MDT)",
+        division=division,
+        title=title,
+        description=description,
+        priority=priority,
+        status='SUBMITTED',
+    )
+
+    if attachment_file:
+        ticket.attachment = attachment_file
+        if not attachment_reference_name:
+            attachment_reference_name = attachment_file.name
+    ticket.attachment_reference_name = attachment_reference_name
+
+    if quota_category == 'AUTO' or not quota_category:
+        ticket.quota_category = ticket.infer_default_quota_category()
+    else:
+        ticket.quota_category = quota_category
+
+    ticket.save()
+
+    messages.success(request, f"Tiket {ticket.ticket_number} terkirim ke {ticket.division_short}.")
+    return redirect(f"/dashboard/?tenant={active_tenant.slug}#ticket-{ticket.id}")
+
+
+@login_required(login_url='/login/')
+@require_POST
+def transition_ticket_status_view(request, ticket_id: int):
+    """
+    Mengubah status InstructionTicket (Submitted -> In Progress -> Internal Review -> Client Approval -> Done).
+    Saat status mencapai DONE, model otomatis memotong kuota UsageQuota tenant sebanyak 1 slot.
+    """
+    ticket = get_object_or_404(InstructionTicket, pk=ticket_id)
+    active_tenant, _, is_internal = _resolve_active_tenant(request)
+
+    if not is_internal and ticket.tenant_id != active_tenant.id:
+        messages.error(request, 'Akses ditolak: Anda hanya dapat mengelola tiket milik tenant Anda sendiri.')
+        return redirect('portal:dashboard')
+
+    new_status = request.POST.get('status', '').strip()
+    valid_statuses = dict(InstructionTicket.STATUS_CHOICES).keys()
+    if new_status not in valid_statuses:
+        messages.error(request, 'Status tiket tidak valid.')
+        return redirect(f"/dashboard/?tenant={ticket.tenant.slug}#ticket-{ticket.id}")
+
+    was_deducted = ticket.quota_deducted
+    ticket.status = new_status
+    ticket.save()
+
+    if new_status == 'DONE' and not was_deducted and ticket.quota_deducted:
+        messages.success(request, f"{ticket.ticket_number} selesai. Kuota {ticket.get_quota_category_display()} berkurang 1 slot.")
+    else:
+        messages.info(request, f"Status {ticket.ticket_number}: {ticket.get_status_display()}.")
+    return redirect(f"/dashboard/?tenant={ticket.tenant.slug}#ticket-{ticket.id}")
+
+
+@login_required(login_url='/login/')
+@require_POST
+def request_ticket_revision_view(request, ticket_id: int):
+    """
+    Mencatat permintaan revisi pada InstructionTicket.
+    Menerapkan aturan SOP PT MDT: Maksimal 2x Revisi Minor per item.
+    Jika revisi ke-3+, otomatis memberi indikator Change Order.
+    """
+    ticket = get_object_or_404(InstructionTicket, pk=ticket_id)
+    active_tenant, _, is_internal = _resolve_active_tenant(request)
+
+    if not is_internal and ticket.tenant_id != active_tenant.id:
+        messages.error(request, 'Akses ditolak.')
+        return redirect('portal:dashboard')
+
+    notes = request.POST.get('revision_notes', '').strip()
+    if not notes:
+        notes = 'Penyesuaian minor copywriting & tata letak visual sesuai catatan review Owner.'
+
+    next_rev_num = ticket.revisions.count() + 1
+    is_over_sop = next_rev_num > ticket.max_allowed_revisions
+
+    RevisionLog.objects.create(
+        ticket=ticket,
+        requested_by=request.user,
+        revision_number=next_rev_num,
+        notes=notes,
+        triggered_change_order=is_over_sop,
+    )
+
+    if is_over_sop:
+        messages.warning(request, f"Revisi ke-{next_rev_num} pada {ticket.ticket_number} tercatat sebagai Change Order (maks. {ticket.max_allowed_revisions}x).")
+    else:
+        messages.info(request, f"Revisi {next_rev_num}/{ticket.max_allowed_revisions} untuk {ticket.ticket_number} terkirim.")
+    return redirect(f"/dashboard/?tenant={ticket.tenant.slug}#ticket-{ticket.id}")
+
+
+@login_required(login_url='/login/')
+@require_POST
+def update_batch_calendar_view(request):
+    """
+    Mengubah status Kalender Batch Approval Bulanan (Approved / In-Review / Pending).
+    """
+    active_tenant, _, _ = _resolve_active_tenant(request)
+    new_calendar_status = request.POST.get('batch_calendar_status', 'APPROVED')
+    if new_calendar_status in dict(Tenant.BATCH_CALENDAR_CHOICES):
+        active_tenant.batch_calendar_status = new_calendar_status
+        active_tenant.save()
+        messages.success(
+            request,
+            f"Status Kalender Batch Approval Bulanan ({active_tenant.batch_calendar_month}) "
+            f"diperbarui menjadi: {active_tenant.get_batch_calendar_status_display()}."
+        )
+    return redirect(f"/dashboard/?tenant={active_tenant.slug}")
+
+
+@login_required(login_url='/login/')
+def download_report_document_view(request, report_id: int):
+    """
+    Menampilkan & Mengunduh (Print-to-PDF Ready) Laporan Resmi / Executive Summary / Invoice & Factsheet PT MDT.
+    """
+    ensure_seed_data()
+    report = get_object_or_404(ReportDocument, pk=report_id)
+    active_tenant, _, is_internal = _resolve_active_tenant(request)
+
+    if not is_internal and report.tenant_id != active_tenant.id:
+        messages.error(request, 'Anda tidak memiliki akses ke dokumen tenant lain.')
+        return redirect('portal:dashboard')
+
+    quota = report.tenant.current_quota
+    return render(
+        request,
+        'portal/report_print.html',
+        {
+            'report': report,
+            'tenant': report.tenant,
+            'quota': quota,
+        },
+    )
+
+
+# ==============================================================================
+# 4. CLEAN REST API ENDPOINTS (DRF - Siap Integrasi React/Next.js / HTMX)
+# ==============================================================================
+
+class PackageListAPIView(generics.ListAPIView):
+    """GET /api/v1/packages/ — Daftar Paket Penawaran & Retainer PT MDT"""
+    permission_classes = [AllowAny]
+    serializer_class = SubscriptionPackageSerializer
+
+    def get_queryset(self):
+        ensure_seed_data()
+        return SubscriptionPackage.objects.all().order_by('sort_order')
+
+
+class TenantListAPIView(generics.ListAPIView):
+    """GET /api/v1/tenants/ — Daftar Tenant sesuai otorisasi Role"""
+    permission_classes = [IsAuthenticatedTenantOrMDTStaff]
+    serializer_class = TenantSerializer
+
+    def get_queryset(self):
+        ensure_seed_data()
+        if is_internal_mdt_user(self.request.user):
+            return Tenant.objects.select_related('package').all()
+        profile = getattr(self.request.user, 'profile', None)
+        if profile and profile.tenant:
+            return Tenant.objects.filter(id=profile.tenant_id)
+        return Tenant.objects.none()
+
+
+class UsageQuotaAPIView(generics.ListAPIView):
+    """GET /api/v1/quotas/ — Data Real-Time Kuota & SLA CS WA AI"""
+    permission_classes = [IsAuthenticatedTenantOrMDTStaff]
+    serializer_class = UsageQuotaSerializer
+
+    def get_queryset(self):
+        ensure_seed_data()
+        if is_internal_mdt_user(self.request.user):
+            tenant_slug = self.request.query_params.get('tenant')
+            qs = UsageQuota.objects.select_related('tenant').all()
+            if tenant_slug:
+                qs = qs.filter(tenant__slug=tenant_slug)
+            return qs
+        profile = getattr(self.request.user, 'profile', None)
+        if profile and profile.tenant:
+            return UsageQuota.objects.filter(tenant=profile.tenant)
+        return UsageQuota.objects.none()
+
+
+class InstructionTicketListCreateAPIView(generics.ListCreateAPIView):
+    """
+    GET & POST /api/v1/tickets/
+    Single Intake Point API untuk membuat & memantau InstructionTicket.
+    """
+    permission_classes = [IsAuthenticatedTenantOrMDTStaff]
+    serializer_class = InstructionTicketSerializer
+
+    def get_queryset(self):
+        ensure_seed_data()
+        if is_internal_mdt_user(self.request.user):
+            tenant_slug = self.request.query_params.get('tenant')
+            qs = InstructionTicket.objects.select_related('tenant').prefetch_related('revisions').all()
+            if tenant_slug:
+                qs = qs.filter(tenant__slug=tenant_slug)
+            return qs
+        profile = getattr(self.request.user, 'profile', None)
+        if profile and profile.tenant:
+            return InstructionTicket.objects.filter(tenant=profile.tenant).prefetch_related('revisions')
+        return InstructionTicket.objects.none()
+
+    def perform_create(self, serializer):
+        profile = getattr(self.request.user, 'profile', None)
+        tenant = serializer.validated_data.get('tenant')
+        if not is_internal_mdt_user(self.request.user) and profile and profile.tenant:
+            tenant = profile.tenant
+        serializer.save(created_by=self.request.user, tenant=tenant)
+
+
+class InstructionTicketTransitionAPIView(APIView):
+    """
+    POST /api/v1/tickets/<pk>/transition/
+    Mengubah status tiket & memicu otomatisasi pemotongan kuota saat status == 'DONE'.
+    """
+    permission_classes = [IsAuthenticatedTenantOrMDTStaff, CanTransitionTicketStatus]
+
+    def post(self, request, pk: int):
+        ticket = get_object_or_404(InstructionTicket, pk=pk)
+        self.check_object_permissions(request, ticket)
+
+        new_status = request.data.get('status')
+        if new_status not in dict(InstructionTicket.STATUS_CHOICES):
+            return Response(
+                {'error': 'Status tidak valid.', 'valid_choices': list(dict(InstructionTicket.STATUS_CHOICES).keys())},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        was_deducted = ticket.quota_deducted
+        ticket.status = new_status
+        ticket.save()
+
+        return Response({
+            'message': f'Status tiket {ticket.ticket_number} diubah menjadi {ticket.get_status_display()}.',
+            'quota_auto_deducted_now': bool(new_status == 'DONE' and not was_deducted and ticket.quota_deducted),
+            'ticket': InstructionTicketSerializer(ticket).data,
+            'updated_quota': UsageQuotaSerializer(ticket.tenant.current_quota).data,
+        })
+
+
+class InstructionTicketRevisionAPIView(APIView):
+    """
+    POST /api/v1/tickets/<pk>/revision/
+    Menambahkan revisi pada tiket dan mendeteksi otomatis Change Order jika > 2x revisi minor.
+    """
+    permission_classes = [IsAuthenticatedTenantOrMDTStaff]
+
+    def post(self, request, pk: int):
+        ticket = get_object_or_404(InstructionTicket, pk=pk)
+        self.check_object_permissions(request, ticket)
+
+        notes = request.data.get('notes', 'Revisi minor melalui API Portal.')
+        next_num = ticket.revisions.count() + 1
+        rev = RevisionLog.objects.create(
+            ticket=ticket,
+            requested_by=request.user,
+            revision_number=next_num,
+            notes=notes,
+            triggered_change_order=(next_num > ticket.max_allowed_revisions),
+        )
+        ticket.refresh_from_db()
+        return Response({
+            'message': 'Revisi tercatat.',
+            'is_change_order': ticket.is_change_order,
+            'revision': RevisionLogSerializer(rev).data,
+            'ticket': InstructionTicketSerializer(ticket).data,
+        }, status=status.HTTP_201_CREATED)
+
+
+class ReportDocumentListAPIView(generics.ListAPIView):
+    """GET /api/v1/reports/ — Daftar Laporan Mingguan, Bulanan & Invoice TCO"""
+    permission_classes = [IsAuthenticatedTenantOrMDTStaff]
+    serializer_class = ReportDocumentSerializer
+
+    def get_queryset(self):
+        ensure_seed_data()
+        if is_internal_mdt_user(self.request.user):
+            return ReportDocument.objects.select_related('tenant').all()
+        profile = getattr(self.request.user, 'profile', None)
+        if profile and profile.tenant:
+            return ReportDocument.objects.filter(tenant=profile.tenant)
+        return ReportDocument.objects.none()
+
+
+class AuditLeadCreateAPIView(generics.CreateAPIView):
+    """POST /api/v1/leads/ — Endpoint publik untuk form Free Audit CS WA & Paid Pilot"""
+    permission_classes = [AllowAny]
+    serializer_class = AuditLeadRequestSerializer

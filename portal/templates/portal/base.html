@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="mdtglass" class="scroll-smooth overflow-x-hidden">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}PT Mustdhiya Teknologi Indonesia (MDT){% endblock %}</title>
+    <meta name="description" content="Satu Departemen Operasional Digital Matang & AI Automation untuk Bisnis Anda.">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- DaisyUI 4 + Tailwind CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.23/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        sand: {
+                            50: '#FAF8F5', 100: '#F4EFE6', 200: '#EAE2D5', 300: '#DDD1C0', 400: '#C8B69E',
+                            500: '#B59B7D', 600: '#9A7E5F', 700: '#7D6349', 800: '#5C4936', 900: '#382D22',
+                        },
+                        champagne: { DEFAULT: '#C59B76', light: '#EFE2D3', dark: '#9C7350' },
+                        charcoal: { DEFAULT: '#1C1917', muted: '#57534E', subtle: '#78716C' },
+                        sage: { DEFAULT: '#2E6F56', light: '#E3F0EA' },
+                    },
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                },
+            },
+        };
+    </script>
+
+    <style>
+        /* DaisyUI theme: warm beige & champagne */
+        [data-theme="mdtglass"] {
+            color-scheme: light;
+            --p: 28 38% 36%;  --pc: 40 33% 98%;
+            --s: 32 28% 84%;  --sc: 24 10% 14%;
+            --a: 158 41% 31%; --ac: 0 0% 100%;
+            --n: 24 10% 14%;  --nc: 40 33% 98%;
+            --b1: 38 33% 95%; --b2: 36 27% 91%; --b3: 34 22% 85%; --bc: 24 10% 12%;
+            --in: 205 55% 42%; --su: 158 45% 32%; --wa: 32 80% 42%; --er: 6 65% 46%;
+            --rounded-box: 1.25rem;
+            --rounded-btn: 9999px;
+            --rounded-badge: 9999px;
+        }
+
+        body {
+            background-color: #F3EFE8;
+            background-image:
+                radial-gradient(circle at 12% 10%, rgba(226, 196, 166, 0.38), transparent 40%),
+                radial-gradient(circle at 88% 20%, rgba(214, 202, 186, 0.42), transparent 42%),
+                linear-gradient(180deg, #F7F4EE 0%, #EFEAE0 60%, #EAE3D7 100%);
+            background-attachment: fixed;
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Glass surfaces (used selectively for hierarchy & depth) */
+        .glass-surface {
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(16px) saturate(140%);
+            -webkit-backdrop-filter: blur(16px) saturate(140%);
+            border: 1px solid rgba(255, 255, 255, 0.88);
+            box-shadow: 0 8px 24px -12px rgba(68, 53, 38, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+        }
+        .glass-elevated {
+            background: rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(20px) saturate(150%);
+            -webkit-backdrop-filter: blur(20px) saturate(150%);
+            border: 1px solid rgba(255, 255, 255, 0.96);
+            box-shadow: 0 16px 38px -16px rgba(62, 47, 32, 0.14), inset 0 1px 0 rgba(255, 255, 255, 1);
+        }
+        .glass-recessed {
+            background: rgba(255, 255, 255, 0.56);
+            border: 1px solid rgba(255, 255, 255, 0.82);
+        }
+        .glass-navbar {
+            background: rgba(251, 249, 245, 0.84);
+            backdrop-filter: blur(20px) saturate(160%);
+            -webkit-backdrop-filter: blur(20px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.92);
+            box-shadow: 0 8px 24px -12px rgba(62, 47, 32, 0.10);
+        }
+
+        /* Buttons */
+        .btn-warm-glow {
+            background: linear-gradient(135deg, #FFFDFB 0%, #F5E6D5 100%);
+            color: #1C1917;
+            border: 1px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 0 18px rgba(212, 163, 115, 0.28), 0 6px 14px -6px rgba(125, 99, 73, 0.20);
+            transition: box-shadow .2s ease, transform .2s ease;
+        }
+        .btn-warm-glow:hover { transform: translateY(-1px); box-shadow: 0 0 26px rgba(212, 163, 115, 0.44), 0 8px 18px -6px rgba(125, 99, 73, 0.24); }
+        .btn-charcoal-luxury {
+            background: linear-gradient(135deg, #292524 0%, #1C1917 100%);
+            color: #FAF8F5;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            transition: background .2s ease, transform .2s ease;
+        }
+        .btn-charcoal-luxury:hover { background: linear-gradient(135deg, #3A3431 0%, #262220 100%); color: #fff; transform: translateY(-1px); }
+
+        /* Decorative accents */
+        .sphere-3d {
+            background: radial-gradient(circle at 32% 30%, #F8E5D4 0%, #DDAFA0 48%, #B88B72 100%);
+            box-shadow: 0 20px 38px -12px rgba(125, 89, 64, 0.26), inset 0 4px 10px rgba(255, 255, 255, 0.6);
+        }
+        .champagne-ribbon { background: linear-gradient(90deg, #C89D74 0%, #E6C8A8 50%, #B28258 100%); }
+
+        /* Readable eyebrow label */
+        .eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #78716C; }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="text-charcoal antialiased selection:bg-[#D4A373]/30">
+
+    {% if messages %}
+    <div class="toast toast-top toast-end z-[60] w-full max-w-sm p-3">
+        {% for message in messages %}
+        <div role="alert" class="alert glass-elevated flex items-start gap-3 rounded-2xl px-4 py-3 text-left">
+            {% if message.tags == 'error' %}
+            <i data-lucide="alert-octagon" class="mt-0.5 h-4 w-4 shrink-0 text-red-700"></i>
+            {% elif message.tags == 'warning' %}
+            <i data-lucide="alert-triangle" class="mt-0.5 h-4 w-4 shrink-0 text-amber-700"></i>
+            {% else %}
+            <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-sage"></i>
+            {% endif %}
+            <p class="min-w-0 flex-1 break-words text-xs font-medium text-charcoal">{{ message }}</p>
+            <button type="button" onclick="this.closest('[role=alert]').remove()" class="btn btn-ghost btn-xs btn-circle shrink-0" aria-label="Tutup notifikasi">
+                <i data-lucide="x" class="h-3.5 w-3.5"></i>
+            </button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            if (window.lucide) { lucide.createIcons(); }
+        });
+    </script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,9 @@
+{# Ticket status badge. Requires: ticket #}
+<span class="badge badge-sm whitespace-nowrap border-0 font-medium
+    {% if ticket.status == 'DONE' %}bg-sage-light text-sage
+    {% elif ticket.status == 'CLIENT_APPROVAL' %}bg-champagne-light text-sand-900
+    {% elif ticket.status == 'INTERNAL_REVIEW' %}bg-amber-100 text-amber-900
+    {% elif ticket.status == 'IN_PROGRESS' %}bg-sand-200 text-sand-900
+    {% else %}bg-white text-charcoal-muted ring-1 ring-sand-300{% endif %}">
+    {{ ticket.get_status_display }}
+</span>

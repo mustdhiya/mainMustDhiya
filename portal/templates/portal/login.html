@@ -1,0 +1,82 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Login Portal — PT Mustdhiya Teknologi Indonesia{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen flex-col">
+    <div class="mx-auto w-full max-w-5xl px-3 pt-3 sm:px-6">
+        <header class="navbar glass-navbar min-h-14 gap-2 rounded-2xl px-2 sm:px-4">
+            <div class="min-w-0 flex-1">{% include "portal/partials/brand.html" with subtitle="Client Portal" %}</div>
+            <a href="{% url 'portal:landing' %}" class="btn btn-ghost btn-sm shrink-0 gap-1.5">
+                <i data-lucide="arrow-left" class="h-4 w-4"></i><span class="hidden sm:inline">Website</span>
+            </a>
+        </header>
+    </div>
+
+    <main class="mx-auto grid w-full max-w-5xl flex-1 content-center gap-4 px-3 py-8 sm:px-6 lg:grid-cols-2">
+        <!-- Login form -->
+        <div class="card overflow-hidden rounded-3xl glass-elevated">
+            <div class="champagne-ribbon h-1"></div>
+            <div class="card-body gap-5 p-6 sm:p-8">
+                <div>
+                    <h1 class="text-2xl font-bold">Masuk</h1>
+                    <p class="text-sm text-charcoal-subtle">Akses dashboard tenant Anda.</p>
+                </div>
+
+                <form method="post" action="{% url 'portal:login' %}" class="space-y-3">
+                    {% csrf_token %}
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1 text-xs font-semibold">Email atau username</span>
+                        <label class="input input-bordered flex items-center gap-2 rounded-xl bg-white/80">
+                            <i data-lucide="mail" class="h-4 w-4 shrink-0 text-charcoal-subtle"></i>
+                            <input type="text" name="username" required autocomplete="username" value="dr.hendra@klinikestetika.id" class="min-w-0 grow text-sm" />
+                        </label>
+                    </label>
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1 flex justify-between text-xs font-semibold">
+                            <span>Kata sandi</span>
+                            <span class="font-mono font-normal text-charcoal-subtle">demo: mdt2026</span>
+                        </span>
+                        <label class="input input-bordered flex items-center gap-2 rounded-xl bg-white/80">
+                            <i data-lucide="key-round" class="h-4 w-4 shrink-0 text-charcoal-subtle"></i>
+                            <input type="password" name="password" required autocomplete="current-password" value="mdt2026" class="min-w-0 grow text-sm" />
+                        </label>
+                    </label>
+                    <button type="submit" class="btn btn-charcoal-luxury mt-2 w-full gap-2">Masuk<i data-lucide="arrow-right" class="h-4 w-4"></i></button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Demo accounts -->
+        <div class="card rounded-3xl glass-surface">
+            <div class="card-body gap-3 p-6 sm:p-8">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="font-bold">Akun Demo</h2>
+                    <span class="tooltip tooltip-left" data-tip="Masuk tanpa password untuk menguji tiap role">
+                        <i data-lucide="info" class="h-4 w-4 text-charcoal-subtle"></i>
+                    </span>
+                </div>
+                <ul class="divide-y divide-sand-200/70">
+                    {% for acc in demo_accounts %}
+                    <li>
+                        <a href="{% url 'portal:demo_login' acc.username %}" class="flex items-center gap-3 rounded-xl px-1 py-3 transition hover:bg-white/60">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full {% if acc.is_internal %}bg-sage-light text-sage{% else %}bg-sand-200 text-sand-900{% endif %}">
+                                <i data-lucide="{% if acc.is_internal %}shield-check{% else %}user{% endif %}" class="h-4 w-4"></i>
+                            </span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate text-sm font-semibold">{{ acc.name }}</span>
+                                <span class="block truncate text-xs text-charcoal-subtle">{{ acc.tenant_name }}</span>
+                            </span>
+                            <span class="badge badge-sm shrink-0 whitespace-nowrap border-0 bg-white/80">{{ acc.role_badge }}</span>
+                            <i data-lucide="chevron-right" class="hidden h-4 w-4 shrink-0 text-charcoal-subtle sm:block"></i>
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </main>
+
+    <footer class="pb-6 text-center text-[11px] text-charcoal-subtle">PT Mustdhiya Teknologi Indonesia · NIB 1609260063203</footer>
+</div>
+{% endblock %}

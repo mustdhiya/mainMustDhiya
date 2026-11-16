@@ -1,0 +1,492 @@
+{% extends "portal/base.html" %}
+
+{% block title %}PT Mustdhiya Teknologi Indonesia (MDT) — Digital Department as a Service{% endblock %}
+
+{% block content %}
+<!-- Floating navbar -->
+<div class="sticky top-3 z-40 mx-auto max-w-6xl px-3 sm:px-6">
+    <header class="navbar glass-navbar min-h-14 gap-2 rounded-2xl px-2 sm:px-4">
+        <div class="flex min-w-0 flex-1 items-center gap-1">
+            <div class="dropdown lg:hidden">
+                <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" aria-label="Menu">
+                    <i data-lucide="menu" class="h-5 w-5"></i>
+                </div>
+                <ul tabindex="0" class="menu dropdown-content z-50 mt-2 w-56 rounded-2xl p-2 text-sm glass-elevated">
+                    <li><a href="#metodologi">Metodologi</a></li>
+                    <li><a href="#solusi">Solusi</a></li>
+                    <li><a href="#kalkulator">Kalkulator TCO</a></li>
+                    <li><a href="#komparasi">Komparasi</a></li>
+                    <li><a href="#paket">Paket</a></li>
+                </ul>
+            </div>
+            {% include "portal/partials/brand.html" with compact=True %}
+        </div>
+
+        <ul class="menu menu-horizontal hidden gap-1 px-1 text-sm text-charcoal-muted lg:flex">
+            <li><a href="#metodologi" class="rounded-full">Metodologi</a></li>
+            <li><a href="#solusi" class="rounded-full">Solusi</a></li>
+            <li><a href="#kalkulator" class="rounded-full">Kalkulator</a></li>
+            <li><a href="#komparasi" class="rounded-full">Komparasi</a></li>
+            <li><a href="#paket" class="rounded-full">Paket</a></li>
+        </ul>
+
+        <div class="flex shrink-0 items-center gap-1.5">
+            {% if user.is_authenticated %}
+            <a href="{% url 'portal:dashboard' %}" class="btn btn-sm btn-charcoal-luxury gap-1.5 px-3">
+                <i data-lucide="layout-dashboard" class="h-4 w-4"></i><span class="hidden sm:inline">Dashboard</span>
+            </a>
+            {% else %}
+            <a href="{% url 'portal:login' %}" class="btn btn-sm btn-ghost gap-1.5 px-3">
+                <i data-lucide="log-in" class="h-4 w-4"></i><span class="hidden sm:inline">Portal</span>
+            </a>
+            {% endif %}
+            <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-sm btn-warm-glow hidden px-4 sm:inline-flex">Free Audit</button>
+        </div>
+    </header>
+</div>
+
+<!-- ===================================================================== -->
+<!-- HERO                                                                  -->
+<!-- ===================================================================== -->
+<section class="relative overflow-hidden">
+    <div aria-hidden="true" class="pointer-events-none absolute left-[4%] top-20 hidden h-20 w-20 rounded-full sphere-3d opacity-70 xl:block"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute bottom-10 right-[4%] hidden h-28 w-28 rounded-full sphere-3d opacity-70 xl:block"></div>
+
+    <div class="relative mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:items-center lg:py-20">
+        <div class="min-w-0 space-y-6 lg:col-span-7">
+            <div class="flex flex-wrap gap-2">
+                <span class="badge h-auto gap-1.5 border-white/80 bg-white/70 py-1 text-xs"><i data-lucide="award" class="h-3.5 w-3.5 text-sage"></i>Binaan BRIDA Provinsi Kaltim</span>
+                <span class="badge h-auto gap-1.5 border-white/80 bg-white/70 py-1 text-xs"><i data-lucide="graduation-cap" class="h-3.5 w-3.5 text-sand-700"></i>FST UMKT</span>
+                <span class="badge h-auto gap-1.5 border-white/80 bg-white/70 py-1 font-mono text-xs"><i data-lucide="file-check-2" class="h-3.5 w-3.5 text-sand-700"></i>NIB 1609260063203</span>
+                <span class="badge h-auto gap-1.5 border-white/80 bg-white/70 py-1 text-xs"><i data-lucide="trophy" class="h-3.5 w-3.5 text-sand-700"></i>TOP 3.000 Founders Arena 2026</span>
+            </div>
+
+            <h1 class="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
+                Satu Departemen Operasional Digital Matang &amp; <span class="text-sand-700">AI Automation</span> untuk Bisnis Anda
+            </h1>
+
+            <p class="max-w-xl text-base text-charcoal-muted sm:text-lg">
+                Gantikan kerumitan rekrutmen tim internal dengan 1 Retainer Terpadu: CS WhatsApp AI &lt;2 Menit, Produksi Konten Harian, Web Application, &amp; Automasi Workflow.
+            </p>
+
+            <div class="flex flex-col gap-3 sm:flex-row">
+                <button type="button" onclick="openAuditModal('PAID_PILOT', 'PILOT')" class="btn btn-charcoal-luxury gap-2 px-6">
+                    <i data-lucide="rocket" class="h-4 w-4"></i>Coba Paid Pilot 14-Hari
+                </button>
+                <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-warm-glow gap-2 px-6">
+                    <i data-lucide="scan-search" class="h-4 w-4"></i>Klaim Free Audit CS WA
+                </button>
+            </div>
+
+            <dl class="grid max-w-lg grid-cols-3 gap-3 border-t border-sand-300/60 pt-5">
+                <div class="min-w-0"><dt class="truncate text-xs text-charcoal-subtle">Respon CS AI</dt><dd class="font-mono text-lg font-bold sm:text-2xl">&lt;1,5m</dd></div>
+                <div class="min-w-0"><dt class="truncate text-xs text-charcoal-subtle">Hemat TCO</dt><dd class="font-mono text-lg font-bold text-sage sm:text-2xl">40–70%</dd></div>
+                <div class="min-w-0"><dt class="truncate text-xs text-charcoal-subtle">Maks. revisi</dt><dd class="font-mono text-lg font-bold sm:text-2xl">2x</dd></div>
+            </dl>
+        </div>
+
+        <!-- Portal preview -->
+        <div class="min-w-0 lg:col-span-5">
+            <div class="card overflow-hidden rounded-3xl glass-elevated">
+                <div class="champagne-ribbon h-1"></div>
+                <div class="card-body gap-4 p-5 sm:p-6">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="eyebrow">Live Portal</p>
+                            <p class="truncate text-sm font-bold">Klinik Estetika Borneo</p>
+                        </div>
+                        <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="btn btn-xs btn-warm-glow shrink-0 gap-1">Demo<i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i></a>
+                    </div>
+
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <div class="mb-1 flex justify-between"><span class="text-charcoal-muted">Poster / Carousel</span><span class="font-mono font-semibold">12/20</span></div>
+                            <progress class="progress progress-primary h-1.5 w-full" value="60" max="100"></progress>
+                        </div>
+                        <div>
+                            <div class="mb-1 flex justify-between"><span class="text-charcoal-muted">Video / Reels</span><span class="font-mono font-semibold">4/8</span></div>
+                            <progress class="progress progress-accent h-1.5 w-full" value="50" max="100"></progress>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 rounded-2xl p-3 text-xs glass-recessed">
+                        <div class="rounded-xl bg-white/80 p-2.5">
+                            <p class="mb-0.5 font-mono text-[10px] text-charcoal-subtle">Pasien · 19:42</p>
+                            <p>Biaya Pico Laser berapa? Besok jam 10 ada slot?</p>
+                        </div>
+                        <div class="ml-6 rounded-xl bg-sage-light p-2.5">
+                            <p class="mb-0.5 font-mono text-[10px] text-sage">AI CS · 48 detik</p>
+                            <p>Rp 950.000/sesi. Slot 10.00 tersedia, sudah kami kunci ya.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between text-[11px] text-charcoal-subtle">
+                        <span class="truncate">SLA 1,2m · Uptime 99,9%</span>
+                        <span class="truncate">SPOC Fitri N. A.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- METODOLOGI                                                            -->
+<!-- ===================================================================== -->
+<section id="metodologi" class="scroll-mt-24 py-12 lg:py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <p class="eyebrow">Metodologi</p>
+        <h2 class="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Serve → Understand → Systemize → Automate → AI</h2>
+
+        <div class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {% for stage in evolution_stages %}
+            <div class="card rounded-2xl glass-surface">
+                <div class="card-body gap-2 p-4">
+                    <div class="flex items-center justify-between">
+                        <span class="flex h-8 w-8 items-center justify-center rounded-lg glass-recessed text-sand-800"><i data-lucide="{{ stage.icon }}" class="h-4 w-4"></i></span>
+                        <span class="font-mono text-xs text-charcoal-subtle">{{ stage.step }}</span>
+                    </div>
+                    <h3 class="font-bold">{{ stage.name }}</h3>
+                    <p class="line-clamp-3 text-xs text-charcoal-muted">{{ stage.desc }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SOLUSI + KALKULATOR                                                   -->
+<!-- ===================================================================== -->
+<section id="solusi" class="scroll-mt-24 py-12 lg:py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <p class="eyebrow">Yang Kami Gantikan</p>
+        <h2 class="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Dari owner-dependent ke system-dependent</h2>
+
+        <div class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {% for pillar in owner_pillars %}
+            <div class="card rounded-2xl glass-surface">
+                <div class="card-body gap-3 p-4">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg glass-recessed text-sand-800"><i data-lucide="{{ pillar.icon }}" class="h-4 w-4"></i></span>
+                        <h3 class="min-w-0 truncate text-sm font-bold" title="{{ pillar.title }}">{{ pillar.title }}</h3>
+                    </div>
+                    <p class="flex gap-2 text-xs text-charcoal-muted"><i data-lucide="x" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-700"></i><span class="min-w-0">{{ pillar.before }}</span></p>
+                    <p class="flex gap-2 text-xs font-medium"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sage"></i><span class="min-w-0">{{ pillar.after }}</span></p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- TCO calculator -->
+        <div id="kalkulator" class="card mt-8 scroll-mt-24 overflow-hidden rounded-3xl glass-elevated">
+            <div class="champagne-ribbon h-1"></div>
+            <div class="card-body grid gap-6 p-5 sm:p-8 lg:grid-cols-12 lg:items-center">
+                <div class="min-w-0 space-y-5 lg:col-span-7">
+                    <div>
+                        <p class="eyebrow">Kalkulator TCO</p>
+                        <h3 class="mt-1 text-xl font-bold">Simulasi penghematan Anda</h3>
+                    </div>
+
+                    <label class="block">
+                        <span class="mb-2 flex flex-wrap justify-between gap-x-2 text-xs">
+                            <span class="text-charcoal-muted">Biaya tim internal / bulan</span>
+                            <span id="labelInternalCost" class="font-mono font-semibold">Rp 15.500.000</span>
+                        </span>
+                        <input id="sliderInternalCost" type="range" min="10000000" max="28000000" step="500000" value="15500000" oninput="recalcTCO()" class="range range-primary range-xs" />
+                    </label>
+
+                    <label class="block">
+                        <span class="mb-2 flex flex-wrap justify-between gap-x-2 text-xs">
+                            <span class="text-charcoal-muted">Chat WA terlambat dibalas / hari</span>
+                            <span id="labelMissedChats" class="font-mono font-semibold">6</span>
+                        </span>
+                        <input id="sliderMissedChats" type="range" min="2" max="25" step="1" value="6" oninput="recalcTCO()" class="range range-accent range-xs" />
+                    </label>
+
+                    <div class="join grid w-full grid-cols-3" role="group" aria-label="Paket pembanding">
+                        <button type="button" data-plan="5500000" class="calc-plan-btn btn btn-sm join-item">Starter</button>
+                        <button type="button" data-plan="11500000" class="calc-plan-btn btn btn-sm join-item">Growth</button>
+                        <button type="button" data-plan="22000000" class="calc-plan-btn btn btn-sm join-item">Business</button>
+                    </div>
+                </div>
+
+                <div class="min-w-0 space-y-4 rounded-2xl p-5 glass-recessed lg:col-span-5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs text-charcoal-muted">Hemat per tahun</span>
+                        <span id="calcSavingsPct" class="badge badge-sm border-0 bg-sage-light font-semibold text-sage">65%</span>
+                    </div>
+                    <p id="calcAnnualSavings" class="break-words font-mono text-2xl font-bold text-sage sm:text-3xl">Rp 120.000.000</p>
+                    <div class="flex items-center justify-between gap-2 border-t border-sand-200 pt-3 text-xs">
+                        <span class="flex items-center gap-1 text-charcoal-muted">
+                            Omzet terselamatkan
+                            <span class="tooltip" data-tip="Asumsi konversi 25% × Rp 600 rb per prospek"><i data-lucide="info" class="h-3.5 w-3.5"></i></span>
+                        </span>
+                        <span id="calcRecoveredRevenue" class="font-mono font-semibold text-amber-800">+Rp 27.000.000/bln</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- KOMPARASI                                                             -->
+<!-- ===================================================================== -->
+<section id="komparasi" class="scroll-mt-24 py-12 lg:py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <p class="eyebrow">Komparasi</p>
+        <h2 class="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">MDT vs solusi lain</h2>
+
+        <div class="card mt-8 overflow-hidden rounded-3xl glass-elevated">
+            <div class="overflow-x-auto">
+                <table class="table table-sm min-w-[720px]">
+                    <thead>
+                        <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                            <th class="w-40">Dimensi</th>
+                            <th>Tim Internal</th>
+                            <th>Agensi</th>
+                            <th>Freelancer</th>
+                            <th class="bg-sage-light/60 text-sage">MDT DDaaS</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs">
+                        {% for row in comparison_rows %}
+                        <tr class="border-sand-200/70">
+                            <td class="font-semibold">{{ row.dimension }}</td>
+                            <td class="text-charcoal-muted">{{ row.internal }}</td>
+                            <td class="text-charcoal-muted">{{ row.agency }}</td>
+                            <td class="text-charcoal-muted">{{ row.freelancer }}</td>
+                            <td class="bg-sage-light/40 font-medium">{{ row.mdt }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- PAKET                                                                 -->
+<!-- ===================================================================== -->
+<section id="paket" class="scroll-mt-24 py-12 lg:py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <p class="eyebrow">Paket</p>
+                <h2 class="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Pilih skala departemen digital Anda</h2>
+            </div>
+            <div class="join" role="group" aria-label="Mode setup fee">
+                <button type="button" id="btnModeStandard" onclick="togglePilotCredit(false)" class="btn btn-sm join-item">Standar</button>
+                <button type="button" id="btnModeCredit" onclick="togglePilotCredit(true)" class="btn btn-sm join-item gap-1">
+                    Potong Pilot
+                    <span class="tooltip tooltip-left" data-tip="Biaya Pilot dipotong 100% dari setup fee"><i data-lucide="info" class="h-3.5 w-3.5"></i></span>
+                </button>
+            </div>
+        </div>
+
+        <div class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {% for pkg in packages %}
+            <div class="card h-full rounded-3xl {% if pkg.is_popular %}glass-elevated ring-1 ring-sand-500/50{% else %}glass-surface{% endif %}">
+                <div class="card-body flex flex-col justify-between gap-4 p-5">
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="min-w-0 truncate font-bold" title="{{ pkg.name }}">{{ pkg.name }}</h3>
+                            {% if pkg.is_popular %}<span class="badge badge-sm shrink-0 border-0 bg-charcoal text-sand-50">Populer</span>{% endif %}
+                        </div>
+
+                        <div>
+                            <p class="font-mono text-lg sm:text-xl font-bold leading-tight break-words">{{ pkg.monthly_price_display }}</p>
+                            <p class="setup-fee-label mt-1 truncate text-xs text-charcoal-subtle" data-standard="{{ pkg.setup_fee_display }}" data-raw-setup="{{ pkg.setup_fee }}" title="{{ pkg.setup_fee_display }}">{{ pkg.setup_fee_display }}</p>
+                        </div>
+
+                        <div class="grid grid-cols-3 rounded-xl py-2 text-center glass-recessed">
+                            <div><p class="font-mono text-sm font-bold">{{ pkg.poster_quota }}</p><p class="text-[10px] text-charcoal-subtle">Poster</p></div>
+                            <div class="border-x border-sand-300/60"><p class="font-mono text-sm font-bold">{{ pkg.video_quota }}</p><p class="text-[10px] text-charcoal-subtle">Reels</p></div>
+                            <div><p class="font-mono text-sm font-bold">&lt;{{ pkg.guaranteed_sla_minutes }}m</p><p class="text-[10px] text-charcoal-subtle">SLA</p></div>
+                        </div>
+
+                        <ul class="space-y-2 text-xs text-charcoal-muted">
+                            {% for feat in pkg.features_json %}
+                            <li class="flex gap-2" title="{{ feat }}"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sage"></i><span class="min-w-0 line-clamp-2">{{ feat }}</span></li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    {% if pkg.code == 'PILOT' %}
+                    <button type="button" onclick="openAuditModal('PAID_PILOT', '{{ pkg.code }}')" class="btn btn-sm btn-warm-glow w-full">Mulai Pilot</button>
+                    {% else %}
+                    <button type="button" onclick="openAuditModal('RETAINER_CONSULT', '{{ pkg.code }}')" class="btn btn-sm w-full {% if pkg.is_popular %}btn-charcoal-luxury{% else %}border-sand-300 bg-white/70{% endif %}">Pilih {{ pkg.name }}</button>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- CTA                                                                   -->
+<!-- ===================================================================== -->
+<section class="pb-12 lg:pb-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <div class="card rounded-3xl glass-elevated">
+            <div class="card-body flex-col gap-5 p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+                <div class="min-w-0 space-y-3">
+                    <h2 class="text-xl font-bold sm:text-2xl">Mulai dari audit CS WhatsApp gratis</h2>
+                    <div class="flex flex-wrap gap-1.5">
+                        {% for kw in ctv_keywords %}
+                        <button type="button" onclick="openAuditModalWithKeyword('{{ kw }}')" class="btn btn-xs rounded-full border-sand-300 bg-white/70 font-mono">#{{ kw }}</button>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="flex shrink-0 flex-col gap-2 sm:flex-row">
+                    <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-warm-glow">Klaim Free Audit</button>
+                    <a href="{% url 'portal:login' %}" class="btn btn-charcoal-luxury">Masuk Portal</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="border-t border-sand-300/60 py-6 text-xs text-charcoal-subtle">
+    <div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <p>PT Mustdhiya Teknologi Indonesia · NIB 1609260063203</p>
+        <div class="flex gap-4">
+            <a href="{% url 'portal:login' %}" class="hover:text-charcoal">Portal</a>
+            <a href="/api/v1/packages/" class="font-mono hover:text-charcoal">API</a>
+        </div>
+    </div>
+</footer>
+
+<!-- ===================================================================== -->
+<!-- MODAL: AUDIT / PILOT / RETAINER                                       -->
+<!-- ===================================================================== -->
+<dialog id="auditModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box max-w-lg rounded-t-3xl p-5 glass-elevated sm:rounded-3xl sm:p-6">
+        <div class="mb-4 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p id="modalBadge" class="eyebrow">Free Audit</p>
+                <h3 id="modalTitle" class="mt-0.5 text-lg font-bold">Klaim Free Audit CS WhatsApp</h3>
+            </div>
+            <form method="dialog"><button class="btn btn-ghost btn-sm btn-circle" aria-label="Tutup"><i data-lucide="x" class="h-4 w-4"></i></button></form>
+        </div>
+
+        <form method="post" action="{% url 'portal:submit_lead' %}" class="space-y-3">
+            {% csrf_token %}
+            <input type="hidden" name="request_type" id="inputRequestType" value="FREE_AUDIT">
+            <input type="hidden" name="selected_package_code" id="inputPackageCode" value="PILOT">
+
+            <div class="grid gap-3 sm:grid-cols-2">
+                <label class="form-control w-full">
+                    <span class="label-text mb-1 text-xs font-semibold">Nama owner</span>
+                    <input type="text" name="owner_name" required class="input input-bordered input-sm w-full rounded-xl bg-white/80" />
+                </label>
+                <label class="form-control w-full">
+                    <span class="label-text mb-1 text-xs font-semibold">Nama bisnis</span>
+                    <input type="text" name="business_name" required class="input input-bordered input-sm w-full rounded-xl bg-white/80" />
+                </label>
+                <label class="form-control w-full">
+                    <span class="label-text mb-1 text-xs font-semibold">WhatsApp owner</span>
+                    <input type="tel" name="whatsapp_number" required placeholder="+62" class="input input-bordered input-sm w-full rounded-xl bg-white/80" />
+                </label>
+                <label class="form-control w-full">
+                    <span class="label-text mb-1 text-xs font-semibold">WhatsApp CS (opsional)</span>
+                    <input type="tel" name="target_cs_whatsapp" placeholder="+62" class="input input-bordered input-sm w-full rounded-xl bg-white/80" />
+                </label>
+                <label class="form-control w-full">
+                    <span class="label-text mb-1 text-xs font-semibold">Industri</span>
+                    <input type="text" name="industry" value="Klinik / Growing SMB" class="input input-bordered input-sm w-full rounded-xl bg-white/80" />
+                </label>
+                <label class="form-control w-full">
+                    <span class="label-text mb-1 text-xs font-semibold">Keyword</span>
+                    <select name="ctv_keyword" id="inputCtvKeyword" class="select select-bordered select-sm w-full rounded-xl bg-white/80 font-mono">
+                        {% for kw in ctv_keywords %}<option value="{{ kw }}" {% if kw == 'AUDIT' %}selected{% endif %}>{{ kw }}</option>{% endfor %}
+                    </select>
+                </label>
+            </div>
+
+            <label class="form-control w-full">
+                <span class="label-text mb-1 text-xs font-semibold">Catatan</span>
+                <textarea name="notes" rows="2" class="textarea textarea-bordered w-full rounded-xl bg-white/80 text-sm"></textarea>
+            </label>
+
+            <div class="modal-action mt-2">
+                <button type="submit" class="btn btn-charcoal-luxury w-full gap-2 sm:w-auto"><i data-lucide="send" class="h-4 w-4"></i>Kirim</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/20"><button>Tutup</button></form>
+</dialog>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const ACTIVE = 'btn-charcoal-luxury';
+    let selectedPlan = 5500000;
+
+    function formatRupiah(num) {
+        return 'Rp ' + Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function setActive(buttons, activeBtn) {
+        buttons.forEach(function (b) { b.classList.toggle(ACTIVE, b === activeBtn); });
+    }
+
+    function recalcTCO() {
+        const internalCost = parseInt(document.getElementById('sliderInternalCost').value, 10);
+        const missed = parseInt(document.getElementById('sliderMissedChats').value, 10);
+        const monthlySavings = Math.max(internalCost - selectedPlan, 1500000);
+        const pct = Math.max(Math.round((monthlySavings / internalCost) * 100), 15);
+
+        document.getElementById('labelInternalCost').textContent = formatRupiah(internalCost);
+        document.getElementById('labelMissedChats').textContent = missed;
+        document.getElementById('calcSavingsPct').textContent = pct + '%';
+        document.getElementById('calcAnnualSavings').textContent = formatRupiah(monthlySavings * 12);
+        document.getElementById('calcRecoveredRevenue').textContent = '+' + formatRupiah(missed * 30 * 0.25 * 600000) + '/bln';
+    }
+
+    const planButtons = document.querySelectorAll('.calc-plan-btn');
+    planButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            selectedPlan = parseInt(btn.dataset.plan, 10);
+            setActive(planButtons, btn);
+            recalcTCO();
+        });
+    });
+    setActive(planButtons, planButtons[0]);
+
+    function togglePilotCredit(applyCredit) {
+        const std = document.getElementById('btnModeStandard');
+        const credit = document.getElementById('btnModeCredit');
+        setActive([std, credit], applyCredit ? credit : std);
+
+        document.querySelectorAll('.setup-fee-label').forEach(function (el) {
+            const raw = parseInt(el.dataset.rawSetup, 10);
+            el.textContent = (!applyCredit || raw <= 0) ? el.dataset.standard : 'Setup ' + formatRupiah(Math.max(raw - 2000000, 0)) + ' (potong Pilot)';
+        });
+    }
+    togglePilotCredit(false);
+
+    const MODAL_COPY = {
+        PAID_PILOT: ['Paid Pilot 14-Hari', 'Mulai uji coba 14 hari'],
+        RETAINER_CONSULT: ['Retainer', 'Konsultasi paket retainer'],
+        FREE_AUDIT: ['Free Audit', 'Klaim Free Audit CS WhatsApp'],
+    };
+
+    function openAuditModal(reqType, pkgCode) {
+        const copy = MODAL_COPY[reqType] || MODAL_COPY.FREE_AUDIT;
+        document.getElementById('inputRequestType').value = reqType;
+        document.getElementById('inputPackageCode').value = pkgCode || 'PILOT';
+        document.getElementById('modalBadge').textContent = reqType === 'RETAINER_CONSULT' ? copy[0] + ' · ' + pkgCode : copy[0];
+        document.getElementById('modalTitle').textContent = copy[1];
+        document.getElementById('auditModal').showModal();
+    }
+
+    function openAuditModalWithKeyword(kw) {
+        openAuditModal('FREE_AUDIT', 'PILOT');
+        document.getElementById('inputCtvKeyword').value = kw;
+    }
+</script>
+{% endblock %}
