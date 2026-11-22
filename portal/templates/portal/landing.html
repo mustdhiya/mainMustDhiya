@@ -1,128 +1,483 @@
 {% extends "portal/base.html" %}
+{% load static %}
 
-{% block title %}PT Mustdhiya Teknologi Indonesia (MDT) — Digital Department as a Service{% endblock %}
+{% block title %}PT Mustdhiya Teknologi Indonesia (MDT) — Digital Department as a Service & AI Automation{% endblock %}
+
+{% block extra_head %}
+<style>
+    .hero-grid-pattern {
+        background-image:
+            linear-gradient(to right, rgba(154, 126, 95, 0.08) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(154, 126, 95, 0.08) 1px, transparent 1px);
+        background-size: 40px 40px;
+    }
+    .hero-showcase-dark {
+        background: linear-gradient(155deg, #1F222E 0%, #14161F 65%, #101219 100%);
+        border: 1px solid rgba(212, 163, 115, 0.36);
+        box-shadow: 0 28px 64px -20px rgba(24, 22, 20, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .showcase-tab-btn {
+        color: #D6D3D1;
+        border: 1px solid transparent;
+        transition: all 0.18s ease;
+    }
+    .showcase-tab-btn:hover {
+        color: #FAF8F5;
+        background: rgba(255, 255, 255, 0.06);
+    }
+    .showcase-tab-btn.is-active {
+        background: rgba(212, 163, 115, 0.22);
+        color: #FDE68A;
+        border-color: rgba(251, 191, 36, 0.45);
+    }
+    .div-bento-card {
+        border: 1px solid rgba(221, 209, 192, 0.72);
+        transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .div-bento-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(181, 155, 125, 0.85);
+        box-shadow: 0 20px 42px -16px rgba(62, 47, 32, 0.16), inset 0 1px 0 rgba(255, 255, 255, 1);
+    }
+    .tco-result-panel {
+        background: linear-gradient(180deg, #FFFFFF 0%, #FAF8F5 100%);
+        border: 1px solid #DDD1C0;
+        box-shadow: 0 18px 38px -18px rgba(28, 25, 23, 0.16), inset 0 1px 0 rgba(255, 255, 255, 1);
+    }
+    .table-sticky-col {
+        position: sticky;
+        left: 0;
+        z-index: 10;
+        background-color: #FAF8F5;
+        box-shadow: 6px 0 14px -8px rgba(28, 25, 23, 0.14);
+    }
+    thead .table-sticky-col {
+        background-color: #F4EFE6;
+        z-index: 11;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<!-- Floating navbar -->
-<div class="sticky top-3 z-40 mx-auto max-w-6xl px-3 sm:px-6">
-    <header class="navbar glass-navbar min-h-14 gap-2 rounded-2xl px-2 sm:px-4">
-        <div class="flex min-w-0 flex-1 items-center gap-1">
+<!-- ===================================================================== -->
+<!-- STICKY EXECUTIVE NAVBAR                                               -->
+<!-- ===================================================================== -->
+<div class="sticky top-3 z-40 mx-auto max-w-7xl px-3 sm:px-6">
+    <header class="navbar glass-navbar min-h-14 gap-2 rounded-2xl border border-sand-300/70 px-2.5 sm:px-5">
+        <div class="flex min-w-0 flex-1 items-center gap-1.5">
             <div class="dropdown lg:hidden">
-                <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" aria-label="Menu">
+                <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" aria-label="Buka menu navigasi">
                     <i data-lucide="menu" class="h-5 w-5"></i>
                 </div>
-                <ul tabindex="0" class="menu dropdown-content z-50 mt-2 w-56 rounded-2xl p-2 text-sm glass-elevated">
-                    <li><a href="#metodologi">Metodologi</a></li>
-                    <li><a href="#solusi">Solusi</a></li>
-                    <li><a href="#kalkulator">Kalkulator TCO</a></li>
-                    <li><a href="#komparasi">Komparasi</a></li>
-                    <li><a href="#paket">Paket</a></li>
+                <ul tabindex="0" class="menu dropdown-content z-50 mt-2.5 w-64 rounded-2xl border border-sand-300 bg-[#FAF8F5] p-2.5 text-sm shadow-2xl">
+                    <li><a href="#divisi"><i data-lucide="layers" class="h-4 w-4 text-sage"></i>5 Ruang Divisi</a></li>
+                    <li><a href="#solusi"><i data-lucide="shield-check" class="h-4 w-4 text-sage"></i>Transformasi Sistem</a></li>
+                    <li><a href="#metodologi"><i data-lucide="git-commit-horizontal" class="h-4 w-4 text-sand-700"></i>Metodologi 5-Tahap</a></li>
+                    <li><a href="#kalkulator"><i data-lucide="calculator" class="h-4 w-4 text-sand-700"></i>Kalkulator TCO</a></li>
+                    <li><a href="#komparasi"><i data-lucide="table-2" class="h-4 w-4 text-sand-700"></i>Komparasi Solusi</a></li>
+                    <li><a href="#paket"><i data-lucide="package-check" class="h-4 w-4 text-sand-700"></i>Paket Retainer</a></li>
+                    <li><a href="#faq"><i data-lucide="help-circle" class="h-4 w-4 text-sand-700"></i>FAQ</a></li>
+                    <li class="my-1 border-t border-sand-200"></li>
+                    {% if user.is_authenticated %}
+                    <li><a href="{% url 'portal:dashboard' %}" class="font-bold text-charcoal"><i data-lucide="layout-dashboard" class="h-4 w-4 text-sage"></i>Buka Dashboard</a></li>
+                    {% else %}
+                    <li><a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="font-bold text-sage"><i data-lucide="play-circle" class="h-4 w-4 text-sage"></i>Live Demo Portal</a></li>
+                    <li><a href="{% url 'portal:login' %}" class="font-semibold text-charcoal"><i data-lucide="log-in" class="h-4 w-4 text-sand-700"></i>Portal Klien</a></li>
+                    {% endif %}
                 </ul>
             </div>
-            {% include "portal/partials/brand.html" with compact=True %}
+            {% include "portal/partials/brand.html" with subtitle="DDaaS & AI Automation" %}
         </div>
 
-        <ul class="menu menu-horizontal hidden gap-1 px-1 text-sm text-charcoal-muted lg:flex">
-            <li><a href="#metodologi" class="rounded-full">Metodologi</a></li>
-            <li><a href="#solusi" class="rounded-full">Solusi</a></li>
-            <li><a href="#kalkulator" class="rounded-full">Kalkulator</a></li>
-            <li><a href="#komparasi" class="rounded-full">Komparasi</a></li>
-            <li><a href="#paket" class="rounded-full">Paket</a></li>
-        </ul>
+        <nav aria-label="Navigasi utama" class="hidden lg:flex">
+            <ul class="menu menu-horizontal gap-0.5 px-1 text-xs font-semibold text-charcoal-muted">
+                <li><a href="#divisi" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">5 Divisi AI</a></li>
+                <li><a href="#solusi" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Solusi</a></li>
+                <li><a href="#metodologi" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Metodologi</a></li>
+                <li><a href="#kalkulator" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Kalkulator TCO</a></li>
+                <li><a href="#komparasi" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Komparasi</a></li>
+                <li><a href="#paket" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Paket Harga</a></li>
+                <li><a href="#faq" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">FAQ</a></li>
+            </ul>
+        </nav>
 
-        <div class="flex shrink-0 items-center gap-1.5">
+        <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {% if user.is_authenticated %}
-            <a href="{% url 'portal:dashboard' %}" class="btn btn-sm btn-charcoal-luxury gap-1.5 px-3">
-                <i data-lucide="layout-dashboard" class="h-4 w-4"></i><span class="hidden sm:inline">Dashboard</span>
+            <a href="{% url 'portal:dashboard' %}" class="btn btn-sm btn-charcoal-luxury gap-1.5 whitespace-nowrap px-3.5 text-xs">
+                <i data-lucide="layout-dashboard" class="h-3.5 w-3.5"></i><span>Buka Dashboard</span>
             </a>
             {% else %}
-            <a href="{% url 'portal:login' %}" class="btn btn-sm btn-ghost gap-1.5 px-3">
-                <i data-lucide="log-in" class="h-4 w-4"></i><span class="hidden sm:inline">Portal</span>
+            <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="btn btn-sm hidden gap-1.5 whitespace-nowrap rounded-full border border-sand-300 bg-white/90 px-3 text-xs font-bold text-charcoal hover:bg-white md:inline-flex" title="Langsung masuk ke akun demo Owner Klinik tanpa ketik password">
+                <span class="h-2 w-2 rounded-full bg-sage animate-pulse"></span>
+                <span>Live Demo</span>
+            </a>
+            <a href="{% url 'portal:login' %}" class="btn btn-sm btn-ghost hidden gap-1 whitespace-nowrap px-2.5 text-xs font-semibold text-charcoal sm:inline-flex">
+                <i data-lucide="log-in" class="h-3.5 w-3.5"></i><span>Portal Klien</span>
             </a>
             {% endif %}
-            <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-sm btn-warm-glow hidden px-4 sm:inline-flex">Free Audit</button>
+            <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-sm btn-warm-glow whitespace-nowrap px-3.5 text-xs font-bold">
+                <i data-lucide="sparkles" class="h-3.5 w-3.5 text-amber-800"></i>
+                <span class="hidden sm:inline">Free Audit WA</span>
+                <span class="sm:hidden">Audit WA</span>
+            </button>
         </div>
     </header>
 </div>
 
 <!-- ===================================================================== -->
-<!-- HERO                                                                  -->
+<!-- 1. EXECUTIVE HERO SECTION WITH INTERACTIVE 3-TAB PRODUCT SHOWCASE     -->
 <!-- ===================================================================== -->
-<section class="relative overflow-hidden">
-    <div aria-hidden="true" class="pointer-events-none absolute left-[4%] top-20 hidden h-20 w-20 rounded-full sphere-3d opacity-70 xl:block"></div>
-    <div aria-hidden="true" class="pointer-events-none absolute bottom-10 right-[4%] hidden h-28 w-28 rounded-full sphere-3d opacity-70 xl:block"></div>
+<section class="relative overflow-hidden hero-grid-pattern pt-7 pb-14 lg:pt-14 lg:pb-20">
+    <div aria-hidden="true" class="pointer-events-none absolute left-[2%] top-16 hidden h-24 w-24 rounded-full sphere-3d opacity-55 xl:block"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute bottom-12 right-[2%] hidden h-32 w-32 rounded-full sphere-3d opacity-50 xl:block"></div>
 
-    <div class="relative mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:items-center lg:py-20">
-        <div class="min-w-0 space-y-6 lg:col-span-7">
-            <div class="flex flex-wrap gap-2">
-                <span class="badge h-auto gap-1.5 border-white/80 bg-white/70 py-1 text-xs"><i data-lucide="award" class="h-3.5 w-3.5 text-sage"></i>Binaan BRIDA Provinsi Kaltim</span>
-                <span class="badge h-auto gap-1.5 border-white/80 bg-white/70 py-1 text-xs"><i data-lucide="graduation-cap" class="h-3.5 w-3.5 text-sand-700"></i>FST UMKT</span>
-                <span class="badge h-auto gap-1.5 border-white/80 bg-white/70 py-1 font-mono text-xs"><i data-lucide="file-check-2" class="h-3.5 w-3.5 text-sand-700"></i>NIB 1609260063203</span>
-                <span class="badge h-auto gap-1.5 border-white/80 bg-white/70 py-1 text-xs"><i data-lucide="trophy" class="h-3.5 w-3.5 text-sand-700"></i>TOP 3.000 Founders Arena 2026</span>
+    <div class="relative mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
+            <!-- Left Copy & Value Proposition -->
+            <div class="min-w-0 space-y-6 lg:col-span-7">
+                <!-- Institutional Credentials & Trust Badges -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="badge h-auto gap-1.5 border border-sand-300/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-charcoal shadow-sm">
+                        <i data-lucide="award" class="h-3.5 w-3.5 text-sage"></i>Binaan BRIDA Provinsi Kaltim
+                    </span>
+                    <span class="badge h-auto gap-1.5 border border-sand-300/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-charcoal shadow-sm">
+                        <i data-lucide="graduation-cap" class="h-3.5 w-3.5 text-sand-800"></i>Inkubasi Bisnis FST UMKT
+                    </span>
+                    <span class="badge h-auto gap-1.5 border border-sand-300/80 bg-white/90 px-3 py-1.5 font-mono text-xs font-semibold text-charcoal shadow-sm">
+                        <i data-lucide="file-check-2" class="h-3.5 w-3.5 text-sand-800"></i>NIB 1609260063203
+                    </span>
+                    <span class="badge h-auto gap-1.5 border border-amber-400/70 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-950 shadow-sm">
+                        <i data-lucide="trophy" class="h-3.5 w-3.5 text-amber-800"></i>TOP 3.000 Founders Arena 2026
+                    </span>
+                </div>
+
+                <!-- Headline -->
+                <div class="space-y-3">
+                    <p class="eyebrow text-sage">Digital Department as a Service (DDaaS) · Kalimantan Timur &amp; Nasional</p>
+                    <h1 class="text-3xl font-extrabold leading-[1.14] tracking-tight text-charcoal sm:text-4xl lg:text-[2.85rem]">
+                        Satu Departemen Operasional Digital Matang &amp; <span class="text-sand-800 underline decoration-champagne/75 decoration-4 underline-offset-4">AI Automation</span> untuk Bisnis Anda
+                    </h1>
+                </div>
+
+                <!-- Subheadline -->
+                <p class="max-w-2xl text-base leading-relaxed text-charcoal-muted sm:text-lg">
+                    Gantikan kerumitan rekrutmen, gaji Rp 15 Jt+/bulan, dan drama <em>turnover</em> tim internal dengan <strong>1 Retainer Terpadu</strong>:
+                    <strong>CS WhatsApp AI &lt;2 Menit (24/7)</strong>, <strong>Studio Konten Poster &amp; Reels Harian</strong>, <strong>Web Application &amp; SEO</strong>, serta <strong>Automasi Workflow n8n</strong> yang dikomandoi oleh 1 <em>Dedicated SPOC</em>.
+                </p>
+
+                <!-- Clear 3-Tier CTA Hierarchy -->
+                <div class="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+                    <button type="button" onclick="openAuditModal('PAID_PILOT', 'PILOT')" class="btn btn-charcoal-luxury min-h-12 h-auto gap-2.5 rounded-full px-7 py-2.5 text-sm font-bold leading-snug shadow-lg">
+                        <i data-lucide="rocket" class="h-4 w-4 shrink-0 text-amber-300"></i>
+                        <span>Coba Paid Pilot 14-Hari</span>
+                    </button>
+                    <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-warm-glow min-h-12 h-auto gap-2 rounded-full border border-sand-300 px-6 py-2.5 text-sm font-bold leading-snug text-charcoal">
+                        <i data-lucide="scan-search" class="h-4 w-4 shrink-0 text-sand-800"></i>
+                        <span>Klaim Free Audit CS WA</span>
+                    </button>
+                    <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="inline-flex min-h-11 h-auto items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold leading-snug text-sage underline decoration-sage/40 underline-offset-4 transition-colors hover:bg-sage-light/60 hover:text-charcoal">
+                        <i data-lucide="play-circle" class="h-4 w-4 shrink-0 text-sage"></i>
+                        <span>Masuk Simulasi Virtual Office</span>
+                        <i data-lucide="chevron-right" class="h-3.5 w-3.5 shrink-0"></i>
+                    </a>
+                </div>
+
+                <!-- 4 Executive Proof Metrics -->
+                <dl class="grid grid-cols-2 gap-3 border-t border-sand-300/80 pt-6 sm:grid-cols-4">
+                    <div class="rounded-2xl border border-sand-300/70 p-3.5 glass-surface">
+                        <dt class="flex items-center gap-1.5 text-xs font-semibold text-charcoal-muted">
+                            <i data-lucide="zap" class="h-3.5 w-3.5 shrink-0 text-sage"></i><span>Respon CS AI 24/7</span>
+                        </dt>
+                        <dd class="mt-1.5 font-mono text-lg font-extrabold text-charcoal sm:text-xl">&lt;1,2 Menit</dd>
+                    </div>
+                    <div class="rounded-2xl border border-sand-300/70 p-3.5 glass-surface">
+                        <dt class="flex items-center gap-1.5 text-xs font-semibold text-charcoal-muted">
+                            <i data-lucide="trending-down" class="h-3.5 w-3.5 shrink-0 text-sage"></i><span>Efisiensi Biaya TCO</span>
+                        </dt>
+                        <dd class="mt-1.5 font-mono text-lg font-extrabold text-sage sm:text-xl">Hemat 40–70%</dd>
+                    </div>
+                    <div class="rounded-2xl border border-sand-300/70 p-3.5 glass-surface">
+                        <dt class="flex items-center gap-1.5 text-xs font-semibold text-charcoal-muted">
+                            <i data-lucide="users" class="h-3.5 w-3.5 shrink-0 text-sand-800"></i><span>Kekuatan Eksekutor</span>
+                        </dt>
+                        <dd class="mt-1.5 font-mono text-lg font-extrabold text-charcoal sm:text-xl">5 Divisi · 25 Tim</dd>
+                    </div>
+                    <div class="rounded-2xl border border-sand-300/70 p-3.5 glass-surface">
+                        <dt class="flex items-center gap-1.5 text-xs font-semibold text-charcoal-muted">
+                            <i data-lucide="shield-check" class="h-3.5 w-3.5 shrink-0 text-amber-800"></i><span>Garansi Anti-Turnover</span>
+                        </dt>
+                        <dd class="mt-1.5 font-mono text-lg font-extrabold text-charcoal sm:text-xl">0% Risiko</dd>
+                    </div>
+                </dl>
             </div>
 
-            <h1 class="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
-                Satu Departemen Operasional Digital Matang &amp; <span class="text-sand-700">AI Automation</span> untuk Bisnis Anda
-            </h1>
+            <!-- Right Interactive 3-Tab Product Showcase -->
+            <div class="min-w-0 lg:col-span-5">
+                <div class="card overflow-hidden rounded-3xl hero-showcase-dark text-white">
+                    <div class="champagne-ribbon h-1.5 w-full"></div>
 
-            <p class="max-w-xl text-base text-charcoal-muted sm:text-lg">
-                Gantikan kerumitan rekrutmen tim internal dengan 1 Retainer Terpadu: CS WhatsApp AI &lt;2 Menit, Produksi Konten Harian, Web Application, &amp; Automasi Workflow.
+                    <div class="card-body gap-4 p-4 sm:p-6">
+                        <!-- Top Bar -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                                <span class="font-mono text-xs font-bold tracking-wider uppercase text-amber-200">MDT Live System Preview</span>
+                            </div>
+                            <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="badge badge-sm gap-1 border border-amber-300/40 bg-amber-400/15 py-2.5 px-2.5 font-mono text-[11px] font-bold text-amber-200 hover:bg-amber-400/25">
+                                <span>Buka Portal Asli</span>
+                                <i data-lucide="external-link" class="h-3 w-3"></i>
+                            </a>
+                        </div>
+
+                        <!-- 3 Interactive Preview Tabs (Accessible Tablist) -->
+                        <div class="grid grid-cols-3 gap-1.5 rounded-xl bg-black/40 p-1 text-[11px] font-mono" role="tablist" aria-label="Pratinjau Sistem MDT">
+                            <button type="button" role="tab" id="heroTabBtn-office" aria-selected="true" aria-controls="heroTab-office" onclick="switchHeroShowcaseTab('office', this)" class="showcase-tab-btn is-active rounded-lg py-2 px-2 text-center font-bold">
+                                1. Virtual Office
+                            </button>
+                            <button type="button" role="tab" id="heroTabBtn-chat" aria-selected="false" aria-controls="heroTab-chat" onclick="switchHeroShowcaseTab('chat', this)" class="showcase-tab-btn rounded-lg py-2 px-2 text-center font-bold">
+                                2. CS AI &lt;1,2m
+                            </button>
+                            <button type="button" role="tab" id="heroTabBtn-quota" aria-selected="false" aria-controls="heroTab-quota" onclick="switchHeroShowcaseTab('quota', this)" class="showcase-tab-btn rounded-lg py-2 px-2 text-center font-bold">
+                                3. Kuota &amp; SOP
+                            </button>
+                        </div>
+
+                        <!-- TAB PANEL 1: ISOMETRIC VIRTUAL OFFICE PREVIEW -->
+                        <div id="heroTab-office" role="tabpanel" aria-labelledby="heroTabBtn-office" class="hero-tab-panel space-y-3">
+                            <div class="relative overflow-hidden rounded-2xl border border-white/15 bg-[#12141D]">
+                                <img src="{% static 'portal/img/assets/office_reference.jpg' %}" alt="Must Dhiya Virtual Office 5 Divisi" class="h-48 w-full object-cover object-center sm:h-52" />
+                                <div class="absolute inset-0 bg-gradient-to-t from-[#0D0F16] via-[#0D0F16]/45 to-black/35"></div>
+                                <div class="absolute left-3 top-3 flex items-center gap-1.5 rounded-lg border border-amber-300/40 bg-black/80 px-2.5 py-1 font-mono text-[11px] text-amber-200">
+                                    <i data-lucide="cpu" class="h-3 w-3 text-emerald-400"></i>
+                                    <span>5 Ruangan Divisi · 25 Spesialis Aktif</span>
+                                </div>
+                                <div class="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-extrabold text-white sm:text-sm">Pantau Tugas &amp; Kuota Secara Visual</p>
+                                        <p class="text-[11px] text-sand-200">Klik selesai di ruangan divisi &rarr; kuota otomatis terpotong</p>
+                                    </div>
+                                    <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="btn btn-xs shrink-0 rounded-lg border-0 bg-emerald-400 px-3 font-mono font-bold text-slate-950 hover:bg-emerald-300">
+                                        Coba Live
+                                    </a>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2 text-center font-mono text-[11px] sm:grid-cols-5">
+                                <div class="rounded-xl border border-emerald-400/35 bg-emerald-500/15 p-2">
+                                    <p class="font-bold text-emerald-300">CS AI</p>
+                                    <p class="text-[10px] text-sand-200">5 Orang</p>
+                                </div>
+                                <div class="rounded-xl border border-blue-400/35 bg-blue-500/15 p-2">
+                                    <p class="font-bold text-blue-300">Media</p>
+                                    <p class="text-[10px] text-sand-200">5 Orang</p>
+                                </div>
+                                <div class="rounded-xl border border-amber-400/35 bg-amber-500/15 p-2">
+                                    <p class="font-bold text-amber-300">n8n</p>
+                                    <p class="text-[10px] text-sand-200">5 Orang</p>
+                                </div>
+                                <div class="rounded-xl border border-purple-400/35 bg-purple-500/15 p-2">
+                                    <p class="font-bold text-purple-300">Web/SEO</p>
+                                    <p class="text-[10px] text-sand-200">5 Orang</p>
+                                </div>
+                                <div class="col-span-2 rounded-xl border border-amber-200/35 bg-white/10 p-2 sm:col-span-1">
+                                    <p class="font-bold text-amber-200">SPOC HQ</p>
+                                    <p class="text-[10px] text-sand-200">5 Orang</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TAB PANEL 2: CS WHATSAPP AI RAG SIMULATION -->
+                        <div id="heroTab-chat" role="tabpanel" aria-labelledby="heroTabBtn-chat" class="hero-tab-panel hidden space-y-3">
+                            <div class="space-y-2.5 rounded-2xl border border-white/15 bg-black/40 p-3.5 text-xs">
+                                <div class="flex items-center justify-between border-b border-white/10 pb-2 font-mono text-[11px] text-sand-200">
+                                    <span>Simulasi Chat Pasien Malam Hari (21:18 WITA)</span>
+                                    <span class="font-bold text-emerald-300">RAG Vector Store: ON</span>
+                                </div>
+                                <div class="rounded-2xl rounded-tl-sm bg-white/10 p-3 text-sand-100">
+                                    <p class="mb-1 font-mono text-[11px] text-sand-300">Calon Pasien · 21:18 WITA</p>
+                                    <p class="leading-relaxed">Malam kak, biaya Pico Laser + Skin Booster berapa ya? Besok pagi jam 10.00 sama dr. Hendra apakah masih ada slot kosong?</p>
+                                </div>
+                                <div class="ml-4 rounded-2xl rounded-tr-sm border border-emerald-400/35 bg-emerald-950/90 p-3 text-emerald-50">
+                                    <div class="mb-1 flex items-center justify-between gap-2 font-mono text-[11px] text-emerald-300">
+                                        <span>MDT AI CS Copilot (Zero-Hallucination)</span>
+                                        <span>Respon: 42 detik</span>
+                                    </div>
+                                    <p class="leading-relaxed">Selamat malam Kak! Paket Bundling Pico Laser + Skin Booster bulan ini <strong>Rp 1.850.000</strong> (hemat Rp 350rb). Untuk besok pagi pukul <strong>10.00 WITA bersama dr. Hendra, Sp.DVE</strong> tersisa 1 slot. Sudah kami kunci atas nama Kakak dan pengingat otomatis sudah dikirim ya.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs text-sand-200">
+                                <span>Otomatis masuk ke Google Sheets &amp; Kalender Dokter via n8n</span>
+                                <span class="shrink-0 font-mono font-bold text-emerald-300">94,8% Resolved</span>
+                            </div>
+                        </div>
+
+                        <!-- TAB PANEL 3: TRANSPARENT QUOTA & BRAND DNA -->
+                        <div id="heroTab-quota" role="tabpanel" aria-labelledby="heroTabBtn-quota" class="hero-tab-panel hidden space-y-3">
+                            <div class="space-y-3.5 rounded-2xl border border-white/15 bg-black/40 p-4 text-xs">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-bold text-amber-200">Klinik Estetika &amp; Derma Borneo</span>
+                                    <span class="badge badge-sm border-0 bg-emerald-400/20 px-2.5 font-mono font-bold text-emerald-300">Growth Package</span>
+                                </div>
+                                <div>
+                                    <div class="mb-1.5 flex justify-between text-xs"><span class="text-sand-200">Kuota Poster / Carousel</span><span class="font-mono font-bold text-white">Sisa 12 / 20</span></div>
+                                    <progress class="progress progress-warning h-2 w-full bg-white/15" value="60" max="100"></progress>
+                                </div>
+                                <div>
+                                    <div class="mb-1.5 flex justify-between text-xs"><span class="text-sand-200">Kuota Short Video / Reels HTPC</span><span class="font-mono font-bold text-white">Sisa 4 / 8</span></div>
+                                    <progress class="progress progress-success h-2 w-full bg-white/15" value="50" max="100"></progress>
+                                </div>
+                                <div>
+                                    <div class="mb-1.5 flex justify-between text-xs"><span class="text-sand-200">Slot Web &amp; Workflow n8n</span><span class="font-mono font-bold text-white">Sisa 4 / 6</span></div>
+                                    <progress class="progress progress-info h-2 w-full bg-white/15" value="66" max="100"></progress>
+                                </div>
+                                <div class="rounded-xl border border-amber-300/30 bg-amber-400/15 p-3 text-xs leading-relaxed text-amber-100">
+                                    <strong>Aturan Fair-Use Transparan:</strong> Kuota hanya terpotong saat tugas berstatus <strong>Done</strong>. Dilengkapi fitur <strong>Konfigurasi DNA Bisnis &amp; Panduan Konten Owner</strong>.
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Footer inside Showcase Card -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-2.5 text-xs text-sand-200">
+                            <span class="flex items-center gap-1.5">
+                                <i data-lucide="user-check" class="h-3.5 w-3.5 text-amber-300"></i>
+                                <span>Dedicated SPOC: <strong class="text-white">Fitri Nur Andriyani</strong></span>
+                            </span>
+                            <span class="font-mono font-semibold text-emerald-300">Maks. 2x Revisi SOP</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 2. LIMA RUANG DIVISI & EKOSISTEM DEPARTEMEN DIGITAL (#divisi)         -->
+<!-- ===================================================================== -->
+<section id="divisi" class="scroll-mt-24 py-14 lg:py-20">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div class="max-w-2xl">
+                <p class="eyebrow text-sage">Arsitektur Departemen Digital Anda</p>
+                <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight text-charcoal sm:text-3xl lg:text-4xl">
+                    5 Ruangan Divisi Spesialis (25 Personel &amp; AI) yang Bekerja untuk 1 Brand Anda
+                </h2>
+            </div>
+            <p class="max-w-md text-sm leading-relaxed text-charcoal-muted">
+                Anda cukup mengisi <strong>Profil Bisnis &amp; Panduan Konten</strong> satu kali di awal, lalu seluruh 5 ruangan divisi kami mengeksekusi operasional harian Anda secara sinkron.
             </p>
-
-            <div class="flex flex-col gap-3 sm:flex-row">
-                <button type="button" onclick="openAuditModal('PAID_PILOT', 'PILOT')" class="btn btn-charcoal-luxury gap-2 px-6">
-                    <i data-lucide="rocket" class="h-4 w-4"></i>Coba Paid Pilot 14-Hari
-                </button>
-                <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-warm-glow gap-2 px-6">
-                    <i data-lucide="scan-search" class="h-4 w-4"></i>Klaim Free Audit CS WA
-                </button>
-            </div>
-
-            <dl class="grid max-w-lg grid-cols-3 gap-3 border-t border-sand-300/60 pt-5">
-                <div class="min-w-0"><dt class="truncate text-xs text-charcoal-subtle">Respon CS AI</dt><dd class="font-mono text-lg font-bold sm:text-2xl">&lt;1,5m</dd></div>
-                <div class="min-w-0"><dt class="truncate text-xs text-charcoal-subtle">Hemat TCO</dt><dd class="font-mono text-lg font-bold text-sage sm:text-2xl">40–70%</dd></div>
-                <div class="min-w-0"><dt class="truncate text-xs text-charcoal-subtle">Maks. revisi</dt><dd class="font-mono text-lg font-bold sm:text-2xl">2x</dd></div>
-            </dl>
         </div>
 
-        <!-- Portal preview -->
-        <div class="min-w-0 lg:col-span-5">
-            <div class="card overflow-hidden rounded-3xl glass-elevated">
-                <div class="champagne-ribbon h-1"></div>
-                <div class="card-body gap-4 p-5 sm:p-6">
-                    <div class="flex items-center justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="eyebrow">Live Portal</p>
-                            <p class="truncate text-sm font-bold">Klinik Estetika Borneo</p>
-                        </div>
-                        <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="btn btn-xs btn-warm-glow shrink-0 gap-1">Demo<i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i></a>
+        <div class="mt-9 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <!-- Division 1: CS WA & AI -->
+            <div class="card div-bento-card rounded-3xl glass-surface">
+                <div class="card-body flex h-full flex-col gap-3.5 p-6">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-700 text-white shadow-sm">
+                            <i data-lucide="bot" class="h-5 w-5"></i>
+                        </span>
+                        <span class="badge badge-sm border border-sage/20 bg-sage-light px-2.5 py-2.5 font-mono font-bold text-sage">Ruang 01 · 5 Spesialis</span>
                     </div>
+                    <h3 class="text-lg font-extrabold text-charcoal">Divisi CS WhatsApp &amp; AI RAG 24/7</h3>
+                    <p class="text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                        Menjawab chat prospek &amp; pasien dalam <strong>&lt;1,2 menit</strong> siang dan malam menggunakan <em>Self-Hosted Flowise + PostgreSQL pgvector</em> berdasarkan SOP resmi bisnis Anda tanpa halusinasi.
+                    </p>
+                    <ul class="mt-auto space-y-2 border-t border-sand-200/90 pt-3.5 text-xs font-medium text-charcoal">
+                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sage"></i><span>Triage konsultasi, cek harga &amp; promo aktif</span></li>
+                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sage"></i><span>Penguncian jadwal booking otomatis ke kalender</span></li>
+                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sage"></i><span>Handover mulus ke manusia untuk kasus khusus</span></li>
+                    </ul>
+                </div>
+            </div>
 
-                    <div class="space-y-3 text-xs">
-                        <div>
-                            <div class="mb-1 flex justify-between"><span class="text-charcoal-muted">Poster / Carousel</span><span class="font-mono font-semibold">12/20</span></div>
-                            <progress class="progress progress-primary h-1.5 w-full" value="60" max="100"></progress>
-                        </div>
-                        <div>
-                            <div class="mb-1 flex justify-between"><span class="text-charcoal-muted">Video / Reels</span><span class="font-mono font-semibold">4/8</span></div>
-                            <progress class="progress progress-accent h-1.5 w-full" value="50" max="100"></progress>
-                        </div>
+            <!-- Division 2: Media & Creative -->
+            <div class="card div-bento-card rounded-3xl glass-surface">
+                <div class="card-body flex h-full flex-col gap-3.5 p-6">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-700 text-white shadow-sm">
+                            <i data-lucide="clapperboard" class="h-5 w-5"></i>
+                        </span>
+                        <span class="badge badge-sm border border-blue-200 bg-blue-50 px-2.5 py-2.5 font-mono font-bold text-blue-900">Ruang 02 · 5 Kreator</span>
                     </div>
+                    <h3 class="text-lg font-extrabold text-charcoal">Divisi Studio Media, Poster &amp; Reels</h3>
+                    <p class="text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                        Dapur produksi konten kreatif harian dengan pendekatan <em>Direct-Response Copywriting</em> (Hook-Tension-Payoff-CTA) yang mengedukasi pasar dan mendorong konversi ke WhatsApp.
+                    </p>
+                    <ul class="mt-auto space-y-2 border-t border-sand-200/90 pt-3.5 text-xs font-medium text-charcoal">
+                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-700"></i><span>Hingga 40 Poster/Carousel &amp; 16 Video Reels/bln</span></li>
+                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-700"></i><span>Kalender konten bulanan dengan <em>Batch Approval</em></span></li>
+                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-700"></i><span>Patuh 100% pada Tone of Voice &amp; Brand DNA Anda</span></li>
+                    </ul>
+                </div>
+            </div>
 
-                    <div class="space-y-2 rounded-2xl p-3 text-xs glass-recessed">
-                        <div class="rounded-xl bg-white/80 p-2.5">
-                            <p class="mb-0.5 font-mono text-[10px] text-charcoal-subtle">Pasien · 19:42</p>
-                            <p>Biaya Pico Laser berapa? Besok jam 10 ada slot?</p>
-                        </div>
-                        <div class="ml-6 rounded-xl bg-sage-light p-2.5">
-                            <p class="mb-0.5 font-mono text-[10px] text-sage">AI CS · 48 detik</p>
-                            <p>Rp 950.000/sesi. Slot 10.00 tersedia, sudah kami kunci ya.</p>
-                        </div>
+            <!-- Division 3: Workflow n8n -->
+            <div class="card div-bento-card rounded-3xl glass-surface">
+                <div class="card-body flex h-full flex-col gap-3.5 p-6">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-700 text-white shadow-sm">
+                            <i data-lucide="workflow" class="h-5 w-5"></i>
+                        </span>
+                        <span class="badge badge-sm border border-amber-200 bg-amber-50 px-2.5 py-2.5 font-mono font-bold text-amber-950">Ruang 03 · 5 Engineer</span>
                     </div>
+                    <h3 class="text-lg font-extrabold text-charcoal">Divisi Lab Workflow Automation (n8n)</h3>
+                    <p class="text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                        Menghilangkan pekerjaan input manual admin dengan mengintegrasikan WhatsApp, Google Sheets, CRM, Google Calendar, dan sistem rekam/kasir secara otomatis.
+                    </p>
+                    <ul class="mt-auto space-y-2 border-t border-sand-200/90 pt-3.5 text-xs font-medium text-charcoal">
+                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-800"></i><span>Reminder H-1 jadwal kontrol/booking via WA</span></li>
+                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-800"></i><span>Auto-tagging pelanggan VIP &amp; follow-up berkala</span></li>
+                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-800"></i><span>Routing otomatis chat lintas cabang klinik/toko</span></li>
+                    </ul>
+                </div>
+            </div>
 
-                    <div class="flex items-center justify-between text-[11px] text-charcoal-subtle">
-                        <span class="truncate">SLA 1,2m · Uptime 99,9%</span>
-                        <span class="truncate">SPOC Fitri N. A.</span>
+            <!-- Division 4: Web & SEO -->
+            <div class="card div-bento-card rounded-3xl glass-surface">
+                <div class="card-body flex h-full flex-col gap-3.5 p-6">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-purple-700 text-white shadow-sm">
+                            <i data-lucide="globe" class="h-5 w-5"></i>
+                        </span>
+                        <span class="badge badge-sm border border-purple-200 bg-purple-50 px-2.5 py-2.5 font-mono font-bold text-purple-950">Ruang 04 · 5 Developer</span>
+                    </div>
+                    <h3 class="text-lg font-extrabold text-charcoal">Divisi Web Application &amp; Technical SEO</h3>
+                    <p class="text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                        Membangun dan mengoptimasi aset digital jangka panjang bisnis Anda agar mendominasi pencarian lokal Google dan mengonversi pengunjung menjadi prospek hangat.
+                    </p>
+                    <ul class="mt-auto space-y-2 border-t border-sand-200/90 pt-3.5 text-xs font-medium text-charcoal">
+                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-purple-700"></i><span>Landing page layanan berkecepatan tinggi (99/100)</span></li>
+                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-purple-700"></i><span>Optimasi Technical SEO &amp; Google Business Profile</span></li>
+                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-purple-700"></i><span>Widget interaktif &amp; integrasi CTV WhatsApp</span></li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Division 5: SPOC & HQ (Spans 2 columns on medium/large screens) -->
+            <div class="card div-bento-card rounded-3xl glass-elevated md:col-span-2">
+                <div class="card-body flex-col justify-between gap-6 p-6 lg:flex-row lg:items-center">
+                    <div class="space-y-3 lg:max-w-xl">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-charcoal text-amber-300 shadow-sm">
+                                <i data-lucide="compass" class="h-5 w-5"></i>
+                            </span>
+                            <span class="badge badge-sm border-0 bg-charcoal px-2.5 py-2.5 font-mono text-sand-50">Ruang 05 · Single Point of Contact (SPOC)</span>
+                            <span class="badge badge-sm border border-sage/20 bg-sage-light px-2.5 py-2.5 font-semibold text-sage">Bebas Drama Koordinasi</span>
+                        </div>
+                        <h3 class="text-lg font-extrabold text-charcoal sm:text-xl">
+                            Anda Tidak Perlu Mengawasi 25 Orang — Cukup Berkomunikasi dengan 1 SPOC Dedikasi
+                        </h3>
+                        <p class="text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                            Seluruh instruksi Anda masuk melalui satu pintu (<strong>SPOC Fitri Nur Andriyani</strong> &amp; tim kontrol proyek), langsung dilempar ke <strong>Kotak Tugas Ruangan</strong> divisi terkait, diawasi kualitasnya dengan guardrail <strong>Maksimal 2x Revisi Minor</strong>, dan dilaporkan melalui <em>Weekly Performance</em> serta <em>Monthly Executive TCO Report</em>.
+                        </p>
+                    </div>
+                    <div class="flex shrink-0 flex-col gap-2.5 sm:flex-row lg:flex-col">
+                        <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="btn btn-charcoal-luxury btn-sm min-h-11 h-auto gap-2 rounded-xl px-5 py-2.5 text-xs leading-snug">
+                            <i data-lucide="monitor" class="h-4 w-4 shrink-0 text-amber-300"></i>Lihat 5 Ruangan di Virtual Office
+                        </a>
+                        <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-sm min-h-11 h-auto gap-1.5 rounded-xl border border-sand-300 bg-white px-4 py-2.5 text-xs font-bold leading-snug text-charcoal hover:bg-sand-100">
+                            <i data-lucide="message-square-check" class="h-4 w-4 shrink-0 text-sage"></i>Konsultasi dengan SPOC
+                        </button>
                     </div>
                 </div>
             </div>
@@ -131,98 +486,248 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- METODOLOGI                                                            -->
-<!-- ===================================================================== -->
-<section id="metodologi" class="scroll-mt-24 py-12 lg:py-16">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <p class="eyebrow">Metodologi</p>
-        <h2 class="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Serve → Understand → Systemize → Automate → AI</h2>
-
-        <div class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            {% for stage in evolution_stages %}
-            <div class="card rounded-2xl glass-surface">
-                <div class="card-body gap-2 p-4">
-                    <div class="flex items-center justify-between">
-                        <span class="flex h-8 w-8 items-center justify-center rounded-lg glass-recessed text-sand-800"><i data-lucide="{{ stage.icon }}" class="h-4 w-4"></i></span>
-                        <span class="font-mono text-xs text-charcoal-subtle">{{ stage.step }}</span>
-                    </div>
-                    <h3 class="font-bold">{{ stage.name }}</h3>
-                    <p class="line-clamp-3 text-xs text-charcoal-muted">{{ stage.desc }}</p>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-    </div>
-</section>
-
-<!-- ===================================================================== -->
-<!-- SOLUSI + KALKULATOR                                                   -->
+<!-- 3. TRANSFORMASI OWNER-DEPENDENT -> SYSTEM-DEPENDENT (#solusi)         -->
 <!-- ===================================================================== -->
 <section id="solusi" class="scroll-mt-24 py-12 lg:py-16">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <p class="eyebrow">Yang Kami Gantikan</p>
-        <h2 class="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Dari owner-dependent ke system-dependent</h2>
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="flex flex-col justify-between gap-3 md:flex-row md:items-end">
+            <div class="max-w-2xl">
+                <p class="eyebrow text-sand-800">Kerangka E-Myth &amp; EOS Systemization</p>
+                <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight text-charcoal sm:text-3xl">
+                    Mengapa Bisnis Berkembang Beralih dari Tim Eceran ke MDT DDaaS
+                </h2>
+            </div>
+            <p class="max-w-md text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                Dari ketergantungan pada individu dan pengawasan owner menjadi sistem operasional terukur yang siap bertumbuh.
+            </p>
+        </div>
 
-        <div class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {% for pillar in owner_pillars %}
-            <div class="card rounded-2xl glass-surface">
-                <div class="card-body gap-3 p-4">
-                    <div class="flex items-center gap-2.5">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg glass-recessed text-sand-800"><i data-lucide="{{ pillar.icon }}" class="h-4 w-4"></i></span>
-                        <h3 class="min-w-0 truncate text-sm font-bold" title="{{ pillar.title }}">{{ pillar.title }}</h3>
+            <div class="card div-bento-card rounded-3xl glass-surface">
+                <div class="card-body flex h-full flex-col gap-4 p-5">
+                    <div class="flex min-h-[3rem] items-center gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-charcoal text-sand-50 shadow-sm">
+                            <i data-lucide="{{ pillar.icon }}" class="h-4 w-4"></i>
+                        </span>
+                        <h3 class="min-w-0 text-sm font-extrabold leading-snug text-charcoal">{{ pillar.title }}</h3>
                     </div>
-                    <p class="flex gap-2 text-xs text-charcoal-muted"><i data-lucide="x" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-700"></i><span class="min-w-0">{{ pillar.before }}</span></p>
-                    <p class="flex gap-2 text-xs font-medium"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sage"></i><span class="min-w-0">{{ pillar.after }}</span></p>
+
+                    <div class="grid flex-1 grid-rows-2 gap-2.5 text-xs">
+                        <div class="flex flex-col justify-center rounded-2xl border border-red-200 bg-red-50/75 p-3.5">
+                            <p class="mb-1 font-mono text-[10px] font-bold uppercase tracking-wide text-red-900">Cara Lama (Beban Owner)</p>
+                            <p class="flex items-start gap-1.5 leading-relaxed text-charcoal-muted">
+                                <i data-lucide="x-circle" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-700"></i>
+                                <span>{{ pillar.before }}</span>
+                            </p>
+                        </div>
+                        <div class="flex flex-col justify-center rounded-2xl border border-sage/30 bg-sage-light/70 p-3.5">
+                            <p class="mb-1 font-mono text-[10px] font-bold uppercase tracking-wide text-sage">Sistem MDT DDaaS</p>
+                            <p class="flex items-start gap-1.5 font-semibold leading-relaxed text-charcoal">
+                                <i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sage"></i>
+                                <span>{{ pillar.after }}</span>
+                            </p>
+                        </div>
+                    </div>
                 </div>
             </div>
             {% endfor %}
         </div>
+    </div>
+</section>
 
-        <!-- TCO calculator -->
-        <div id="kalkulator" class="card mt-8 scroll-mt-24 overflow-hidden rounded-3xl glass-elevated">
-            <div class="champagne-ribbon h-1"></div>
-            <div class="card-body grid gap-6 p-5 sm:p-8 lg:grid-cols-12 lg:items-center">
-                <div class="min-w-0 space-y-5 lg:col-span-7">
+<!-- ===================================================================== -->
+<!-- 4. METODOLOGI 5 TAHAP EVOLUSI (#metodologi)                           -->
+<!-- ===================================================================== -->
+<section id="metodologi" class="scroll-mt-24 py-12 lg:py-16">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="flex flex-col justify-between gap-3 md:flex-row md:items-end">
+            <div>
+                <p class="eyebrow text-sage">Metodologi Implementasi Teruji</p>
+                <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight text-charcoal sm:text-3xl">
+                    Serve &rarr; Understand &rarr; Systemize &rarr; Automate &rarr; AI Copilot
+                </h2>
+            </div>
+            <span class="badge badge-sm border border-sand-300 bg-white/90 py-3 px-3.5 font-mono text-xs font-semibold text-charcoal-muted shadow-sm">
+                Tanpa Mengganggu Operasional Harian Anda
+            </span>
+        </div>
+
+        <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {% for stage in evolution_stages %}
+            <div class="card div-bento-card relative overflow-hidden rounded-3xl glass-surface {% if forloop.last %}sm:col-span-2 lg:col-span-1{% endif %}">
+                <div class="champagne-ribbon h-1 w-full"></div>
+                <div class="card-body flex h-full flex-col gap-3 p-5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-2xl border border-sand-300/70 bg-sand-50 text-charcoal">
+                            <i data-lucide="{{ stage.icon }}" class="h-5 w-5 text-sand-800"></i>
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <span class="rounded-lg bg-charcoal px-2.5 py-1 font-mono text-xs font-bold text-amber-200">Tahap {{ stage.step }}</span>
+                            {% if not forloop.last %}
+                            <i data-lucide="arrow-right" class="hidden h-3.5 w-3.5 text-sand-700 lg:inline-block" aria-hidden="true"></i>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <h3 class="text-base font-extrabold text-charcoal">{{ stage.name }}</h3>
+                    <p class="text-xs leading-relaxed text-charcoal-muted">{{ stage.desc }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 5. INTERACTIVE TCO & REVENUE RECOVERY CALCULATOR (#kalkulator)        -->
+<!-- ===================================================================== -->
+<section id="kalkulator" class="scroll-mt-24 py-12 lg:py-16">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="card overflow-hidden rounded-3xl border border-sand-300/80 glass-elevated">
+            <div class="champagne-ribbon h-1.5 w-full"></div>
+            <div class="card-body grid gap-8 p-5 sm:p-8 lg:grid-cols-12 lg:items-stretch lg:p-10">
+                <!-- Left Input Controls -->
+                <div class="flex min-w-0 flex-col justify-between space-y-6 lg:col-span-7">
                     <div>
-                        <p class="eyebrow">Kalkulator TCO</p>
-                        <h3 class="mt-1 text-xl font-bold">Simulasi penghematan Anda</h3>
+                        <p class="eyebrow text-sage">Kalkulator Efisiensi TCO &amp; Omzet Prospek</p>
+                        <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight text-charcoal sm:text-3xl">
+                            Hitung Penghematan Gaji &amp; Dampak Omzet Setiap Bulan
+                        </h2>
+                        <p class="mt-1.5 text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                            Geser indikator sesuai biaya tim internal (Admin CS, Desainer, Video Editor, Web) dan jumlah chat yang terlambat dibalas untuk melihat perhitungan biaya vs proyeksi ROI secara transparan.
+                        </p>
                     </div>
 
-                    <label class="block">
-                        <span class="mb-2 flex flex-wrap justify-between gap-x-2 text-xs">
-                            <span class="text-charcoal-muted">Biaya tim internal / bulan</span>
-                            <span id="labelInternalCost" class="font-mono font-semibold">Rp 15.500.000</span>
-                        </span>
-                        <input id="sliderInternalCost" type="range" min="10000000" max="28000000" step="500000" value="15500000" oninput="recalcTCO()" class="range range-primary range-xs" />
-                    </label>
+                    <div class="space-y-6 rounded-2xl border border-sand-300/75 bg-sand-50/85 p-5 sm:p-6">
+                        <!-- Slider 1: Internal Team Cost -->
+                        <label class="block">
+                            <span class="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-charcoal sm:text-sm">
+                                <span class="flex items-center gap-2">
+                                    <i data-lucide="wallet" class="h-4 w-4 shrink-0 text-sand-800"></i>
+                                    <span>Biaya tim internal / bulan (Gaji + BPJS + THR + Alat)</span>
+                                </span>
+                                <span id="labelInternalCost" class="rounded-lg bg-charcoal px-3 py-1 font-mono text-xs font-bold text-sand-50 shadow-sm">Rp 15.500.000</span>
+                            </span>
+                            <input id="sliderInternalCost" type="range" min="10000000" max="36000000" step="500000" value="15500000" oninput="recalcTCO()" onchange="recalcTCO()" class="range range-primary w-full" aria-label="Biaya tim internal per bulan" />
+                            <div class="mt-1 flex justify-between font-mono text-[11px] font-medium text-charcoal-muted">
+                                <span>Rp 10 Jt/bln</span>
+                                <span>Rp 23 Jt/bln</span>
+                                <span>Rp 36 Jt/bln</span>
+                            </div>
+                        </label>
 
-                    <label class="block">
-                        <span class="mb-2 flex flex-wrap justify-between gap-x-2 text-xs">
-                            <span class="text-charcoal-muted">Chat WA terlambat dibalas / hari</span>
-                            <span id="labelMissedChats" class="font-mono font-semibold">6</span>
-                        </span>
-                        <input id="sliderMissedChats" type="range" min="2" max="25" step="1" value="6" oninput="recalcTCO()" class="range range-accent range-xs" />
-                    </label>
+                        <!-- Slider 2: Missed / Delayed WA Chats -->
+                        <label class="block">
+                            <span class="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-charcoal sm:text-sm">
+                                <span class="flex items-center gap-2">
+                                    <i data-lucide="message-circle-warning" class="h-4 w-4 shrink-0 text-sage"></i>
+                                    <span>Chat WA terlambat dibalas (&gt;15 menit) / hari</span>
+                                </span>
+                                <span class="rounded-lg border border-sage/30 bg-sage-light px-3 py-1 font-mono text-xs font-bold text-sage"><span id="labelMissedChats">6</span> chat/hari</span>
+                            </span>
+                            <input id="sliderMissedChats" type="range" min="2" max="25" step="1" value="6" oninput="recalcTCO()" onchange="recalcTCO()" class="range range-accent w-full" aria-label="Chat WA terlambat dibalas per hari" />
+                            <div class="mt-1 flex justify-between font-mono text-[11px] font-medium text-charcoal-muted">
+                                <span>2 chat/hari</span>
+                                <span>14 chat/hari</span>
+                                <span>25 chat/hari</span>
+                            </div>
+                        </label>
 
-                    <div class="join grid w-full grid-cols-3" role="group" aria-label="Paket pembanding">
-                        <button type="button" data-plan="5500000" class="calc-plan-btn btn btn-sm join-item">Starter</button>
-                        <button type="button" data-plan="11500000" class="calc-plan-btn btn btn-sm join-item">Growth</button>
-                        <button type="button" data-plan="22000000" class="calc-plan-btn btn btn-sm join-item">Business</button>
+                        <!-- Package Tier Selector -->
+                        <div>
+                            <span class="mb-2.5 block text-xs font-bold text-charcoal sm:text-sm">Pilih Skala Paket Retainer MDT sebagai Pembanding:</span>
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Paket pembanding TCO">
+                                <button type="button" data-plan="5500000" data-code="STARTER" data-name="Starter Package" data-benchmark="14000000" aria-pressed="true" class="calc-plan-btn btn btn-sm h-auto min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl border border-sand-300 py-2 text-xs font-bold btn-charcoal-luxury text-sand-50">
+                                    <span>Starter</span>
+                                    <span class="font-mono text-[11px] opacity-90">Rp 5,5 Jt/bln</span>
+                                </button>
+                                <button type="button" data-plan="11500000" data-code="GROWTH" data-name="Growth Package" data-benchmark="16500000" aria-pressed="false" class="calc-plan-btn btn btn-sm h-auto min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl border border-sand-300 bg-white py-2 text-xs font-bold text-charcoal hover:bg-sand-100">
+                                    <span>Growth</span>
+                                    <span class="font-mono text-[11px] opacity-90">Rp 11,5 Jt/bln</span>
+                                </button>
+                                <button type="button" data-plan="22000000" data-code="BUSINESS" data-name="Business Package" data-benchmark="36000000" aria-pressed="false" class="calc-plan-btn btn btn-sm h-auto min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl border border-sand-300 bg-white py-2 text-xs font-bold text-charcoal hover:bg-sand-100">
+                                    <span>Business</span>
+                                    <span class="font-mono text-[11px] opacity-90">Rp 22 Jt/bln</span>
+                                </button>
+                            </div>
+                            <p class="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-charcoal-muted">
+                                <i data-lucide="info" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sand-800"></i>
+                                <span>Asumsi potensi omzet terselamatkan: <strong>25% konversi</strong> dari chat yang terjawab &lt;1,2 menit &times; rata-rata transaksi <strong>Rp 600.000</strong> (30 hari/bulan).</span>
+                            </p>
+                        </div>
                     </div>
                 </div>
 
-                <div class="min-w-0 space-y-4 rounded-2xl p-5 glass-recessed lg:col-span-5">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs text-charcoal-muted">Hemat per tahun</span>
-                        <span id="calcSavingsPct" class="badge badge-sm border-0 bg-sage-light font-semibold text-sage">65%</span>
+                <!-- Right Honest Result Box -->
+                <div class="tco-result-panel flex min-w-0 flex-col justify-between space-y-5 rounded-3xl p-6 sm:p-7 lg:col-span-5">
+                    <div class="space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span id="calcResultEyebrow" class="eyebrow text-sage">Estimasi Penghematan TCO / Tahun</span>
+                            <span id="calcSavingsPct" class="badge badge-md border-0 bg-sage px-3 py-2.5 font-mono text-xs font-bold text-white">Hemat 65%</span>
+                        </div>
+
+                        <div>
+                            <p id="calcAnnualSavings" class="break-words font-mono text-3xl font-extrabold tracking-tight text-sage sm:text-4xl">
+                                Rp 120.000.000
+                            </p>
+                            <p id="calcHeadlineSub" class="mt-1 text-xs leading-relaxed text-charcoal-muted">
+                                Efisiensi gaji &amp; overhead tim internal langsung dalam 12 bulan.
+                            </p>
+                        </div>
+
+                        <!-- Transparent Side-by-Side Comparison Strip -->
+                        <div class="grid grid-cols-2 gap-2.5 rounded-2xl border border-sand-200 bg-sand-50/90 p-3 text-xs">
+                            <div>
+                                <p class="text-[11px] font-medium text-charcoal-muted">Biaya Tim Internal</p>
+                                <p id="calcCompareInternal" class="mt-0.5 font-mono text-sm font-extrabold text-charcoal">Rp 15.500.000</p>
+                            </div>
+                            <div class="border-l border-sand-200 pl-3">
+                                <p id="calcComparePlanLabel" class="text-[11px] font-medium text-charcoal-muted">Paket Starter</p>
+                                <p id="calcComparePlan" class="mt-0.5 font-mono text-sm font-extrabold text-sand-800">Rp 5.500.000</p>
+                            </div>
+                        </div>
+
+                        <!-- Detailed Monthly Breakdown -->
+                        <div class="space-y-2.5 border-y border-sand-200 py-3.5 text-xs">
+                            <div class="flex items-center justify-between gap-2">
+                                <span id="calcMonthlySavingsLabel" class="text-charcoal-muted">Penghematan Biaya Tim / Bulan</span>
+                                <span id="calcMonthlySavings" class="font-mono font-bold text-charcoal">Rp 10.000.000/bln</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-charcoal-muted">Potensi Omzet Prospek Terselamatkan</span>
+                                <span id="calcRecoveredRevenue" class="font-mono font-bold text-sage">+Rp 27.000.000/bln</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 border-t border-sand-200/80 pt-2.5">
+                                <span class="font-bold text-charcoal">Proyeksi Dampak Bersih / Bulan</span>
+                                <span id="calcNetMonthlyImpact" class="font-mono text-sm font-extrabold text-sage">+Rp 37.000.000/bln</span>
+                            </div>
+                        </div>
+
+                        <!-- Contextual Benchmark Box (shown honestly when selectedPlan >= internalCost) -->
+                        <div id="calcBenchmarkNotice" class="hidden space-y-2.5 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-3.5 text-xs text-charcoal">
+                            <p class="font-bold text-amber-950 flex items-center gap-1.5">
+                                <i data-lucide="trending-up" class="h-4 w-4 shrink-0 text-amber-800"></i>
+                                <span id="calcBenchmarkTitle">Konteks Skala Multi-Cabang (Business Package)</span>
+                            </p>
+                            <p id="calcBenchmarkText" class="leading-relaxed text-charcoal-muted">
+                                Paket Business (Rp 22 Jt/bln) dirancang menggantikan tim internal multi-cabang dengan benchmark <strong>Rp 36 Jt/bln</strong> (hemat <strong>39%</strong> / Rp 168 Jt/thn).
+                            </p>
+                            <div class="flex flex-wrap gap-2 pt-0.5">
+                                <button type="button" id="calcBenchmarkApplyBtn" onclick="applyBenchmark(36000000)" class="btn btn-xs min-h-8 h-auto rounded-lg border border-amber-700/30 bg-white px-3 py-1.5 font-bold leading-snug text-charcoal hover:bg-sand-100">
+                                    Gunakan Benchmark Rp 36 Jt
+                                </button>
+                                <button type="button" id="calcBenchmarkSwitchBtn" onclick="selectCalcPlan('GROWTH')" class="btn btn-xs min-h-8 h-auto rounded-lg border-0 bg-charcoal px-3 py-1.5 font-bold leading-snug text-sand-50 hover:bg-charcoal/90">
+                                    Bandingkan Growth (11,5 Jt)
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                    <p id="calcAnnualSavings" class="break-words font-mono text-2xl font-bold text-sage sm:text-3xl">Rp 120.000.000</p>
-                    <div class="flex items-center justify-between gap-2 border-t border-sand-200 pt-3 text-xs">
-                        <span class="flex items-center gap-1 text-charcoal-muted">
-                            Omzet terselamatkan
-                            <span class="tooltip" data-tip="Asumsi konversi 25% × Rp 600 rb per prospek"><i data-lucide="info" class="h-3.5 w-3.5"></i></span>
-                        </span>
-                        <span id="calcRecoveredRevenue" class="font-mono font-semibold text-amber-800">+Rp 27.000.000/bln</span>
+
+                    <div class="pt-1">
+                        <button type="button" id="calcCtaBtn" onclick="openAuditModal('PAID_PILOT', 'PILOT')" class="btn btn-charcoal-luxury min-h-12 h-auto w-full gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold leading-snug shadow-md sm:text-sm">
+                            <i data-lucide="check-circle-2" class="h-4 w-4 shrink-0 text-emerald-400"></i>
+                            <span>Kunci Penghematan via Paid Pilot 14-Hari</span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -231,33 +736,49 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- KOMPARASI                                                             -->
+<!-- 6. KOMPARASI STRATEGIS 6 DIMENSI (#komparasi)                         -->
 <!-- ===================================================================== -->
 <section id="komparasi" class="scroll-mt-24 py-12 lg:py-16">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <p class="eyebrow">Komparasi</p>
-        <h2 class="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">MDT vs solusi lain</h2>
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+            <div class="max-w-2xl">
+                <p class="eyebrow text-sand-800">Matriks Komparasi Objektif</p>
+                <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight text-charcoal sm:text-3xl">
+                    MDT DDaaS vs. Rekrut Tim Internal, Agensi Sosmed, &amp; Freelancer
+                </h2>
+            </div>
+            <span class="inline-flex items-center gap-1.5 self-start rounded-full border border-sand-300 bg-white/90 px-3 py-1.5 font-mono text-[11px] font-semibold text-charcoal-muted lg:hidden">
+                <span>Geser tabel ke kanan</span>
+                <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i>
+            </span>
+        </div>
 
-        <div class="card mt-8 overflow-hidden rounded-3xl glass-elevated">
+        <div class="card mt-8 overflow-hidden rounded-3xl border border-sand-300/75 glass-elevated">
+            <div class="champagne-ribbon h-1.5 w-full"></div>
             <div class="overflow-x-auto">
-                <table class="table table-sm min-w-[720px]">
+                <table class="table min-w-[780px]">
                     <thead>
-                        <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
-                            <th class="w-40">Dimensi</th>
-                            <th>Tim Internal</th>
-                            <th>Agensi</th>
-                            <th>Freelancer</th>
-                            <th class="bg-sage-light/60 text-sage">MDT DDaaS</th>
+                        <tr class="border-sand-300 bg-sand-100 text-xs uppercase text-charcoal">
+                            <th class="table-sticky-col w-48 py-4 font-extrabold">Dimensi Operasional</th>
+                            <th class="py-4 font-bold text-charcoal-muted">Tim Internal Sendiri</th>
+                            <th class="py-4 font-bold text-charcoal-muted">Agensi Kreatif Biasa</th>
+                            <th class="py-4 font-bold text-charcoal-muted">Freelancer Lepas</th>
+                            <th class="bg-sage-light/85 py-4 font-extrabold text-sage">PT MDT (DDaaS + AI)</th>
                         </tr>
                     </thead>
-                    <tbody class="text-xs">
+                    <tbody class="text-xs sm:text-sm">
                         {% for row in comparison_rows %}
-                        <tr class="border-sand-200/70">
-                            <td class="font-semibold">{{ row.dimension }}</td>
+                        <tr class="border-sand-200/80 hover:bg-white/70">
+                            <td class="table-sticky-col font-bold text-charcoal">{{ row.dimension }}</td>
                             <td class="text-charcoal-muted">{{ row.internal }}</td>
                             <td class="text-charcoal-muted">{{ row.agency }}</td>
                             <td class="text-charcoal-muted">{{ row.freelancer }}</td>
-                            <td class="bg-sage-light/40 font-medium">{{ row.mdt }}</td>
+                            <td class="bg-sage-light/50 font-bold text-charcoal">
+                                <span class="inline-flex items-center gap-1.5">
+                                    <i data-lucide="check-circle-2" class="h-4 w-4 shrink-0 text-sage"></i>
+                                    <span>{{ row.mdt }}</span>
+                                </span>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -268,56 +789,89 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- PAKET                                                                 -->
+<!-- 7. PAKET RETAINER & PAID PILOT 14-HARI (#paket)                       -->
 <!-- ===================================================================== -->
 <section id="paket" class="scroll-mt-24 py-12 lg:py-16">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <p class="eyebrow">Paket</p>
-                <h2 class="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Pilih skala departemen digital Anda</h2>
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+            <div class="max-w-2xl">
+                <p class="eyebrow text-sage">Investasi Transparan &amp; Terukur</p>
+                <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight text-charcoal sm:text-3xl">
+                    Pilih Skala Departemen Digital Anda
+                </h2>
+                <p class="mt-1.5 text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                    Mulai tanpa risiko dengan <strong>Paid Pilot 14-Hari</strong>. Jika lanjut ke Retainer Bulanan, <strong>100% biaya Pilot otomatis memotong Setup Fee</strong> Anda.
+                </p>
             </div>
-            <div class="join" role="group" aria-label="Mode setup fee">
-                <button type="button" id="btnModeStandard" onclick="togglePilotCredit(false)" class="btn btn-sm join-item">Standar</button>
-                <button type="button" id="btnModeCredit" onclick="togglePilotCredit(true)" class="btn btn-sm join-item gap-1">
-                    Potong Pilot
-                    <span class="tooltip tooltip-left" data-tip="Biaya Pilot dipotong 100% dari setup fee"><i data-lucide="info" class="h-3.5 w-3.5"></i></span>
-                </button>
+            <div class="flex flex-col items-start gap-1.5 lg:items-end">
+                <div class="join rounded-full border border-sand-300 bg-white/90 p-1 shadow-sm" role="group" aria-label="Mode setup fee">
+                    <button type="button" id="btnModeStandard" onclick="togglePilotCredit(false)" class="btn btn-sm join-item min-h-8 h-auto rounded-full border-0 px-4 py-1.5 text-xs font-bold leading-snug">Setup Standar</button>
+                    <button type="button" id="btnModeCredit" onclick="togglePilotCredit(true)" class="btn btn-sm join-item min-h-8 h-auto rounded-full border-0 px-4 py-1.5 text-xs font-bold leading-snug">Potong 100% Biaya Pilot</button>
+                </div>
+                <p class="text-[11px] font-medium text-charcoal-muted">Kredit biaya Paid Pilot (Rp 2 Jt) otomatis memotong Setup Fee saat upgrade ke Retainer.</p>
             </div>
         </div>
 
-        <div class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
             {% for pkg in packages %}
-            <div class="card h-full rounded-3xl {% if pkg.is_popular %}glass-elevated ring-1 ring-sand-500/50{% else %}glass-surface{% endif %}">
-                <div class="card-body flex flex-col justify-between gap-4 p-5">
+            <div class="card div-bento-card h-full overflow-hidden rounded-3xl {% if pkg.is_popular %}glass-elevated ring-2 ring-charcoal shadow-xl{% else %}glass-surface{% endif %}">
+                {% if pkg.is_popular %}
+                <div class="bg-charcoal py-2 text-center font-mono text-[10px] font-bold uppercase tracking-widest text-amber-200">
+                    Paling Banyak Dipilih Klinik &amp; Bisnis Berkembang
+                </div>
+                {% else %}
+                <div class="champagne-ribbon h-1.5 w-full"></div>
+                {% endif %}
+
+                <div class="card-body flex flex-col justify-between gap-5 p-5 sm:p-6">
                     <div class="space-y-4">
-                        <div class="flex items-center justify-between gap-2">
-                            <h3 class="min-w-0 truncate font-bold" title="{{ pkg.name }}">{{ pkg.name }}</h3>
-                            {% if pkg.is_popular %}<span class="badge badge-sm shrink-0 border-0 bg-charcoal text-sand-50">Populer</span>{% endif %}
+                        <div class="min-h-[5rem]">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <h3 class="text-lg font-extrabold leading-snug text-charcoal">{{ pkg.name }}</h3>
+                                <span class="badge badge-xs shrink-0 border border-sage/20 bg-sage-light py-2.5 px-2.5 font-mono font-bold text-sage">Hemat {{ pkg.tco_savings_percentage }}%</span>
+                            </div>
+                            <p class="mt-1.5 text-xs leading-relaxed text-charcoal-muted">{{ pkg.tagline }}</p>
                         </div>
 
-                        <div>
-                            <p class="font-mono text-lg sm:text-xl font-bold leading-tight break-words">{{ pkg.monthly_price_display }}</p>
-                            <p class="setup-fee-label mt-1 truncate text-xs text-charcoal-subtle" data-standard="{{ pkg.setup_fee_display }}" data-raw-setup="{{ pkg.setup_fee }}" title="{{ pkg.setup_fee_display }}">{{ pkg.setup_fee_display }}</p>
+                        <div class="flex min-h-[5.75rem] flex-col justify-center rounded-2xl border border-sand-200/90 p-3.5 glass-recessed">
+                            <p class="font-mono text-xl font-extrabold leading-tight text-charcoal">{{ pkg.monthly_price_display }}</p>
+                            <p class="setup-fee-label mt-1.5 font-mono text-xs font-semibold leading-snug text-sand-800" data-standard="{{ pkg.setup_fee_display }}" data-raw-setup="{{ pkg.setup_fee }}">{{ pkg.setup_fee_display }}</p>
                         </div>
 
-                        <div class="grid grid-cols-3 rounded-xl py-2 text-center glass-recessed">
-                            <div><p class="font-mono text-sm font-bold">{{ pkg.poster_quota }}</p><p class="text-[10px] text-charcoal-subtle">Poster</p></div>
-                            <div class="border-x border-sand-300/60"><p class="font-mono text-sm font-bold">{{ pkg.video_quota }}</p><p class="text-[10px] text-charcoal-subtle">Reels</p></div>
-                            <div><p class="font-mono text-sm font-bold">&lt;{{ pkg.guaranteed_sla_minutes }}m</p><p class="text-[10px] text-charcoal-subtle">SLA</p></div>
+                        <div class="grid grid-cols-3 rounded-2xl border border-sand-200/90 bg-white/90 py-2.5 text-center">
+                            <div>
+                                <p class="font-mono text-sm font-extrabold text-charcoal">{{ pkg.poster_quota }}</p>
+                                <p class="text-[11px] font-medium text-charcoal-muted">Poster/Bln</p>
+                            </div>
+                            <div class="border-x border-sand-200">
+                                <p class="font-mono text-sm font-extrabold text-charcoal">{{ pkg.video_quota }}</p>
+                                <p class="text-[11px] font-medium text-charcoal-muted">Reels/Bln</p>
+                            </div>
+                            <div>
+                                <p class="font-mono text-sm font-extrabold text-sage">&lt;{{ pkg.guaranteed_sla_minutes }}m</p>
+                                <p class="text-[11px] font-medium text-charcoal-muted">SLA CS AI</p>
+                            </div>
                         </div>
 
-                        <ul class="space-y-2 text-xs text-charcoal-muted">
+                        <ul class="space-y-2 text-xs text-charcoal">
                             {% for feat in pkg.features_json %}
-                            <li class="flex gap-2" title="{{ feat }}"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sage"></i><span class="min-w-0 line-clamp-2">{{ feat }}</span></li>
+                            <li class="flex items-start gap-2">
+                                <i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sage"></i>
+                                <span class="min-w-0 leading-relaxed">{{ feat }}</span>
+                            </li>
                             {% endfor %}
                         </ul>
                     </div>
 
                     {% if pkg.code == 'PILOT' %}
-                    <button type="button" onclick="openAuditModal('PAID_PILOT', '{{ pkg.code }}')" class="btn btn-sm btn-warm-glow w-full">Mulai Pilot</button>
+                    <button type="button" onclick="openAuditModal('PAID_PILOT', '{{ pkg.code }}')" class="btn btn-warm-glow min-h-12 h-auto w-full gap-1.5 rounded-2xl border border-sand-300 px-4 py-2.5 font-bold leading-snug text-charcoal">
+                        <i data-lucide="rocket" class="h-4 w-4 shrink-0 text-sand-800"></i>Mulai Paid Pilot 14-Hari
+                    </button>
                     {% else %}
-                    <button type="button" onclick="openAuditModal('RETAINER_CONSULT', '{{ pkg.code }}')" class="btn btn-sm w-full {% if pkg.is_popular %}btn-charcoal-luxury{% else %}border-sand-300 bg-white/70{% endif %}">Pilih {{ pkg.name }}</button>
+                    <button type="button" onclick="openAuditModal('RETAINER_CONSULT', '{{ pkg.code }}')" class="btn min-h-12 h-auto w-full gap-1.5 rounded-2xl px-4 py-2.5 font-bold leading-snug {% if pkg.is_popular %}btn-charcoal-luxury shadow-md{% else %}border border-sand-300 bg-white hover:bg-sand-100 text-charcoal{% endif %}">
+                        <span>Pilih {{ pkg.name }}</span>
+                        <i data-lucide="arrow-right" class="h-4 w-4 shrink-0"></i>
+                    </button>
                     {% endif %}
                 </div>
             </div>
@@ -327,97 +881,212 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- CTA                                                                   -->
+<!-- 8. FREQUENTLY ASKED QUESTIONS & GOVERNANCE (#faq)                     -->
 <!-- ===================================================================== -->
-<section class="pb-12 lg:pb-16">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="card rounded-3xl glass-elevated">
-            <div class="card-body flex-col gap-5 p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
-                <div class="min-w-0 space-y-3">
-                    <h2 class="text-xl font-bold sm:text-2xl">Mulai dari audit CS WhatsApp gratis</h2>
-                    <div class="flex flex-wrap gap-1.5">
-                        {% for kw in ctv_keywords %}
-                        <button type="button" onclick="openAuditModalWithKeyword('{{ kw }}')" class="btn btn-xs rounded-full border-sand-300 bg-white/70 font-mono">#{{ kw }}</button>
-                        {% endfor %}
-                    </div>
+<section id="faq" class="scroll-mt-24 py-12 lg:py-16">
+    <div class="mx-auto max-w-5xl px-4 sm:px-6">
+        <div class="text-center">
+            <p class="eyebrow text-sage">Pertanyaan Umum Owner &amp; Direksi</p>
+            <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight text-charcoal sm:text-3xl">
+                Transparansi Kerja Sama, Keamanan AI, &amp; Garansi Layanan
+            </h2>
+        </div>
+
+        <div class="mt-8 space-y-3">
+            <div class="collapse collapse-plus rounded-2xl border border-sand-300/70 glass-surface">
+                <input type="checkbox" checked="checked" aria-label="Buka pertanyaan 1" />
+                <div class="collapse-title text-sm font-extrabold text-charcoal sm:text-base">
+                    1. Bagaimana cara kerja Paid Pilot 14-Hari dan apakah biayanya memotong Setup Fee?
                 </div>
-                <div class="flex shrink-0 flex-col gap-2 sm:flex-row">
-                    <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-warm-glow">Klaim Free Audit</button>
-                    <a href="{% url 'portal:login' %}" class="btn btn-charcoal-luxury">Masuk Portal</a>
+                <div class="collapse-content text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                    <p>Pada <strong>Paid Pilot 14-Hari (Rp 1,5 Jt – Rp 2,5 Jt)</strong>, tim kami langsung mengimplementasikan CS WhatsApp AI dengan Knowledge Base bisnis Anda serta memproduksi sampel konten Poster &amp; Video Reels. Jika dalam 14 hari Anda puas dan lanjut ke paket Retainer (Starter/Growth/Business), <strong>100% biaya Pilot yang sudah dibayarkan otomatis memotong Setup Fee</strong> Anda.</p>
+                </div>
+            </div>
+
+            <div class="collapse collapse-plus rounded-2xl border border-sand-300/70 glass-surface">
+                <input type="checkbox" aria-label="Buka pertanyaan 2" />
+                <div class="collapse-title text-sm font-extrabold text-charcoal sm:text-base">
+                    2. Bagaimana cara agar seluruh karyawan &amp; agen AI tahu persis karakter bisnis dan konten yang saya inginkan?
+                </div>
+                <div class="collapse-content text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                    <p>Di dalam Client Portal kami, sebelum Anda membuat penugasan pertama, Anda mengisi fitur <strong>Konfigurasi Profil Bisnis, Strategi Marketing, &amp; Panduan Konten (Brand DNA)</strong>. Data tersebut langsung tersimpan sebagai <em>Shared Memory</em> permanen bagi SPOC, 25 personel lintas 5 divisi, dan Vector Store AI RAG kami.</p>
+                </div>
+            </div>
+
+            <div class="collapse collapse-plus rounded-2xl border border-sand-300/70 glass-surface">
+                <input type="checkbox" aria-label="Buka pertanyaan 3" />
+                <div class="collapse-title text-sm font-extrabold text-charcoal sm:text-base">
+                    3. Apakah CS WhatsApp AI berisiko salah menjawab harga atau jadwal dokter (halusinasi)?
+                </div>
+                <div class="collapse-content text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                    <p>Tidak. Kami menggunakan arsitektur <strong>Self-Hosted Retrieval-Augmented Generation (Flowise + PostgreSQL pgvector)</strong> yang dikunci secara ketat hanya pada dokumen SOP, daftar harga, dan jadwal resmi klinik/bisnis Anda. Untuk pertanyaan medis kompleks di luar SOP, sistem otomatis melakukan eskalasi ke SPOC/dokter.</p>
+                </div>
+            </div>
+
+            <div class="collapse collapse-plus rounded-2xl border border-sand-300/70 glass-surface">
+                <input type="checkbox" aria-label="Buka pertanyaan 4" />
+                <div class="collapse-title text-sm font-extrabold text-charcoal sm:text-base">
+                    4. Kapan kuota Poster, Video Reels, atau Workflow saya terpotong?
+                </div>
+                <div class="collapse-content text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                    <p>Kuota bulanan Anda <strong>tidak terpotong saat tiket baru dikirim</strong>. Kuota hanya berkurang secara otomatis sebesar 1 slot ketika pekerjaan telah melewati tahap review dan Anda klik tombol <strong>Selesai (Done)</strong> di Virtual Office atau tabel tiket.</p>
                 </div>
             </div>
         </div>
     </div>
 </section>
 
-<footer class="border-t border-sand-300/60 py-6 text-xs text-charcoal-subtle">
-    <div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>PT Mustdhiya Teknologi Indonesia · NIB 1609260063203</p>
-        <div class="flex gap-4">
-            <a href="{% url 'portal:login' %}" class="hover:text-charcoal">Portal</a>
-            <a href="/api/v1/packages/" class="font-mono hover:text-charcoal">API</a>
+<!-- ===================================================================== -->
+<!-- 9. DIRECT-RESPONSE CTA BANNER & CTV KEYWORD TRIGGER                   -->
+<!-- ===================================================================== -->
+<section class="pb-14 lg:pb-20">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="card overflow-hidden rounded-3xl hero-showcase-dark text-white">
+            <div class="champagne-ribbon h-1.5 w-full"></div>
+            <div class="card-body flex-col gap-6 p-6 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
+                <div class="min-w-0 space-y-3 lg:max-w-2xl">
+                    <span class="badge badge-sm border border-amber-300/40 bg-amber-400/15 px-3 py-2.5 font-mono text-amber-200">
+                        Mystery Shopping Audit CS WhatsApp · 100% Gratis
+                    </span>
+                    <h2 class="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                        Ingin Tahu Berapa Prospek yang Hilang Karena Admin Terlambat Membalas Chat?
+                    </h2>
+                    <p class="text-xs leading-relaxed text-sand-200 sm:text-sm">
+                        Klaim <strong>1-Halaman Laporan Audit Kecepatan &amp; Kualitas CS WhatsApp</strong> bisnis Anda secara gratis, atau klik salah satu kode CTV di bawah ini:
+                    </p>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                        {% for kw in ctv_keywords %}
+                        <button type="button" onclick="openAuditModalWithKeyword('{{ kw }}')" class="btn btn-xs rounded-full border border-amber-200/35 bg-white/10 font-mono text-amber-200 hover:bg-amber-400 hover:text-slate-950">#{{ kw }}</button>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="flex shrink-0 flex-col gap-3 sm:flex-row lg:flex-col">
+                    <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-warm-glow min-h-12 h-auto gap-2 rounded-2xl px-6 py-2.5 font-bold leading-snug text-charcoal">
+                        <i data-lucide="scan-search" class="h-4 w-4 shrink-0"></i>Klaim Free Audit CS WA
+                    </button>
+                    <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="btn min-h-12 h-auto gap-2 rounded-2xl border border-white/25 bg-white/10 px-6 py-2.5 leading-snug text-white hover:bg-white/20">
+                        <i data-lucide="monitor" class="h-4 w-4 shrink-0 text-emerald-400"></i>Buka Live Demo Portal
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- FOOTER                                                                -->
+<!-- ===================================================================== -->
+<footer class="border-t border-sand-300/80 bg-white/70 py-8 text-xs text-charcoal-muted">
+    <div class="mx-auto flex max-w-7xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div class="flex flex-wrap items-center gap-3">
+            {% include "portal/partials/brand.html" with subtitle="PT Mustdhiya Teknologi Indonesia" %}
+            <span class="hidden text-charcoal-muted md:inline">· NIB 1609260063203 · Binaan BRIDA Provinsi Kaltim &amp; FST UMKT</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 font-semibold text-charcoal-muted">
+            <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="transition-colors hover:text-charcoal">Demo Owner Klinik</a>
+            <a href="{% url 'portal:demo_login' 'drg_maya' %}" class="transition-colors hover:text-charcoal">Demo Multi-Cabang</a>
+            <a href="{% url 'portal:demo_login' 'fitri_spoc' %}" class="transition-colors hover:text-charcoal">Demo Admin SPOC</a>
+            <a href="{% url 'portal:login' %}" class="transition-colors hover:text-charcoal">Login Portal</a>
+            <a href="/api/v1/packages/" class="font-mono transition-colors hover:text-charcoal">REST API</a>
         </div>
     </div>
 </footer>
 
 <!-- ===================================================================== -->
-<!-- MODAL: AUDIT / PILOT / RETAINER                                       -->
+<!-- MODAL: AUDIT / PILOT / RETAINER (Executive Luxury Onboarding)         -->
 <!-- ===================================================================== -->
 <dialog id="auditModal" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box max-w-lg rounded-t-3xl p-5 glass-elevated sm:rounded-3xl sm:p-6">
-        <div class="mb-4 flex items-start justify-between gap-3">
-            <div class="min-w-0">
-                <p id="modalBadge" class="eyebrow">Free Audit</p>
-                <h3 id="modalTitle" class="mt-0.5 text-lg font-bold">Klaim Free Audit CS WhatsApp</h3>
+    <div class="modal-box modal-luxury flex max-h-[90dvh] max-w-xl flex-col overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+
+        <!-- Modal Header -->
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-5 py-4 sm:px-6">
+            <div class="flex min-w-0 items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-sand-300 bg-white p-1.5 shadow-sm">
+                    <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
+                </span>
+                <div class="min-w-0">
+                    <p id="modalBadge" class="eyebrow text-[11px] text-sand-800">Free Audit</p>
+                    <h3 id="modalTitle" class="mt-0.5 text-base font-extrabold leading-snug text-charcoal sm:text-xl">Klaim Free Audit CS WhatsApp</h3>
+                </div>
             </div>
-            <form method="dialog"><button class="btn btn-ghost btn-sm btn-circle" aria-label="Tutup"><i data-lucide="x" class="h-4 w-4"></i></button></form>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/85 hover:bg-white" aria-label="Tutup modal">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
         </div>
 
-        <form method="post" action="{% url 'portal:submit_lead' %}" class="space-y-3">
+        <!-- Modal Form Body (Scrollable for Mobile Keyboard Safety) -->
+        <form method="post" action="{% url 'portal:submit_lead' %}" class="flex min-h-0 flex-1 flex-col">
             {% csrf_token %}
             <input type="hidden" name="request_type" id="inputRequestType" value="FREE_AUDIT">
             <input type="hidden" name="selected_package_code" id="inputPackageCode" value="PILOT">
 
-            <div class="grid gap-3 sm:grid-cols-2">
+            <div class="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1.5 flex items-center gap-1.5 text-xs font-bold text-charcoal">
+                            <i data-lucide="user" class="h-3.5 w-3.5 text-sand-800"></i>Nama Owner / PIC
+                        </span>
+                        <input type="text" name="owner_name" required placeholder="Contoh: dr. Hendra Wijaya" class="input field-luxury h-10 w-full rounded-xl text-sm" />
+                    </label>
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1.5 flex items-center gap-1.5 text-xs font-bold text-charcoal">
+                            <i data-lucide="building-2" class="h-3.5 w-3.5 text-sand-800"></i>Nama Bisnis / Klinik
+                        </span>
+                        <input type="text" name="business_name" required placeholder="Contoh: Klinik Estetika Borneo" class="input field-luxury h-10 w-full rounded-xl text-sm" />
+                    </label>
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1.5 flex items-center gap-1.5 text-xs font-bold text-charcoal">
+                            <i data-lucide="phone" class="h-3.5 w-3.5 text-sage"></i>WhatsApp Owner (Aktif)
+                        </span>
+                        <input type="tel" name="whatsapp_number" required placeholder="+62 812-xxxx-xxxx" class="input field-luxury h-10 w-full rounded-xl font-mono text-xs" />
+                    </label>
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1.5 flex items-center gap-1.5 text-xs font-bold text-charcoal">
+                            <i data-lucide="message-square" class="h-3.5 w-3.5 text-sand-800"></i>WhatsApp CS Target (Opsional)
+                        </span>
+                        <input type="tel" name="target_cs_whatsapp" placeholder="+62 811-xxxx-xxxx" class="input field-luxury h-10 w-full rounded-xl font-mono text-xs" />
+                    </label>
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1.5 flex items-center gap-1.5 text-xs font-bold text-charcoal">
+                            <i data-lucide="briefcase" class="h-3.5 w-3.5 text-sand-800"></i>Sektor Industri
+                        </span>
+                        <input type="text" name="industry" value="Klinik / Growing SMB" class="input field-luxury h-10 w-full rounded-xl text-xs font-medium" />
+                    </label>
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1.5 flex items-center gap-1.5 text-xs font-bold text-charcoal">
+                            <i data-lucide="tag" class="h-3.5 w-3.5 text-sand-800"></i>Kode CTV / Kampanye
+                        </span>
+                        <select name="ctv_keyword" id="inputCtvKeyword" class="select field-luxury h-10 min-h-0 w-full rounded-xl font-mono text-xs font-bold">
+                            {% for kw in ctv_keywords %}<option value="{{ kw }}" {% if kw == 'AUDIT' %}selected{% endif %}>#{{ kw }}</option>{% endfor %}
+                        </select>
+                    </label>
+                </div>
+
                 <label class="form-control w-full">
-                    <span class="label-text mb-1 text-xs font-semibold">Nama owner</span>
-                    <input type="text" name="owner_name" required class="input input-bordered input-sm w-full rounded-xl bg-white/80" />
-                </label>
-                <label class="form-control w-full">
-                    <span class="label-text mb-1 text-xs font-semibold">Nama bisnis</span>
-                    <input type="text" name="business_name" required class="input input-bordered input-sm w-full rounded-xl bg-white/80" />
-                </label>
-                <label class="form-control w-full">
-                    <span class="label-text mb-1 text-xs font-semibold">WhatsApp owner</span>
-                    <input type="tel" name="whatsapp_number" required placeholder="+62" class="input input-bordered input-sm w-full rounded-xl bg-white/80" />
-                </label>
-                <label class="form-control w-full">
-                    <span class="label-text mb-1 text-xs font-semibold">WhatsApp CS (opsional)</span>
-                    <input type="tel" name="target_cs_whatsapp" placeholder="+62" class="input input-bordered input-sm w-full rounded-xl bg-white/80" />
-                </label>
-                <label class="form-control w-full">
-                    <span class="label-text mb-1 text-xs font-semibold">Industri</span>
-                    <input type="text" name="industry" value="Klinik / Growing SMB" class="input input-bordered input-sm w-full rounded-xl bg-white/80" />
-                </label>
-                <label class="form-control w-full">
-                    <span class="label-text mb-1 text-xs font-semibold">Keyword</span>
-                    <select name="ctv_keyword" id="inputCtvKeyword" class="select select-bordered select-sm w-full rounded-xl bg-white/80 font-mono">
-                        {% for kw in ctv_keywords %}<option value="{{ kw }}" {% if kw == 'AUDIT' %}selected{% endif %}>{{ kw }}</option>{% endfor %}
-                    </select>
+                    <span class="label-text mb-1.5 text-xs font-bold text-charcoal">Catatan / Kendala Utama Operasional Saat Ini</span>
+                    <textarea name="notes" rows="2" placeholder="Ceritakan singkat kendala CS WhatsApp, konten sosmed, atau workflow yang ingin diotomasi..." class="textarea field-luxury w-full rounded-xl text-sm"></textarea>
                 </label>
             </div>
 
-            <label class="form-control w-full">
-                <span class="label-text mb-1 text-xs font-semibold">Catatan</span>
-                <textarea name="notes" rows="2" class="textarea textarea-bordered w-full rounded-xl bg-white/80 text-sm"></textarea>
-            </label>
-
-            <div class="modal-action mt-2">
-                <button type="submit" class="btn btn-charcoal-luxury w-full gap-2 sm:w-auto"><i data-lucide="send" class="h-4 w-4"></i>Kirim</button>
+            <!-- Modal Footer -->
+            <div class="modal-footer-luxury flex shrink-0 flex-col-reverse items-stretch justify-between gap-2.5 px-5 py-3.5 sm:flex-row sm:items-center sm:px-6">
+                <div class="flex items-center gap-1.5 text-xs text-charcoal-muted">
+                    <i data-lucide="shield-check" class="h-4 w-4 shrink-0 text-sage"></i>
+                    <span>Respon SPOC &lt;15 menit kerja · Tanpa komitmen awal</span>
+                </div>
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" onclick="document.getElementById('auditModal').close()" class="btn btn-ghost btn-sm rounded-xl border border-sand-300 bg-white/85 px-4">Batal</button>
+                    <button type="submit" class="btn btn-sm btn-charcoal-luxury gap-2 rounded-xl px-5 shadow-md">
+                        <i data-lucide="send" class="h-4 w-4"></i>Kirim Permintaan
+                    </button>
+                </div>
             </div>
         </form>
     </div>
-    <form method="dialog" class="modal-backdrop bg-charcoal/20"><button>Tutup</button></form>
+    <form method="dialog" class="modal-backdrop bg-charcoal/45 backdrop-blur-sm"><button>Tutup</button></form>
 </dialog>
 {% endblock %}
 
@@ -425,37 +1094,218 @@
 <script>
     const ACTIVE = 'btn-charcoal-luxury';
     let selectedPlan = 5500000;
+    let selectedPlanCode = 'STARTER';
+    let selectedPlanName = 'Starter Package';
+
+    function switchHeroShowcaseTab(tabKey, btnEl) {
+        document.querySelectorAll('.hero-tab-panel').forEach(function (p) {
+            p.classList.add('hidden');
+        });
+        const target = document.getElementById('heroTab-' + tabKey);
+        if (target) target.classList.remove('hidden');
+
+        document.querySelectorAll('.showcase-tab-btn').forEach(function (b) {
+            const active = (b === btnEl);
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+    }
 
     function formatRupiah(num) {
-        return 'Rp ' + Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        const sign = num < 0 ? '-' : '';
+        return sign + 'Rp ' + Math.abs(Math.round(num)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
 
     function setActive(buttons, activeBtn) {
-        buttons.forEach(function (b) { b.classList.toggle(ACTIVE, b === activeBtn); });
+        buttons.forEach(function (b) {
+            const isSelected = (b === activeBtn);
+            b.classList.toggle(ACTIVE, isSelected);
+            b.classList.toggle('text-sand-50', isSelected);
+            b.classList.toggle('bg-white', !isSelected);
+            b.classList.toggle('text-charcoal', !isSelected);
+            b.classList.toggle('hover:bg-sand-100', !isSelected);
+            b.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        });
+    }
+
+    function syncSliderProgress(slider) {
+        if (!slider) return;
+        const min = parseFloat(slider.min || '0');
+        const max = parseFloat(slider.max || '100');
+        const val = parseFloat(slider.value || '0');
+        const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+        slider.style.setProperty('--range-progress', pct.toFixed(2) + '%');
+    }
+
+    function updateBenchmarkNotice(benchmarkNotice) {
+        const benchTitle = document.getElementById('calcBenchmarkTitle');
+        const benchNote = document.getElementById('calcBenchmarkText');
+        const applyBtn = document.getElementById('calcBenchmarkApplyBtn');
+        const switchBtn = document.getElementById('calcBenchmarkSwitchBtn');
+
+        if (selectedPlanCode === 'BUSINESS') {
+            benchTitle.textContent = 'Konteks Skala Multi-Cabang (Business Package)';
+            benchNote.innerHTML = 'Paket <strong>Business (Rp 22 Jt/bln)</strong> dirancang untuk skala multi-cabang dengan benchmark tim internal <strong>Rp 36 Jt/bln</strong> (hemat <strong>39%</strong> / Rp 168 Jt/thn).';
+            applyBtn.textContent = 'Gunakan Benchmark Rp 36 Jt';
+            applyBtn.onclick = function () { applyBenchmark(36000000); };
+            applyBtn.classList.remove('hidden');
+            switchBtn.textContent = 'Bandingkan Growth (11,5 Jt)';
+            switchBtn.onclick = function () { selectCalcPlan('GROWTH'); };
+            switchBtn.classList.remove('hidden');
+            benchmarkNotice.classList.remove('hidden');
+        } else if (selectedPlanCode === 'GROWTH') {
+            benchTitle.textContent = 'Konteks Skala Tim Digital (Growth Package)';
+            benchNote.innerHTML = 'Paket <strong>Growth (Rp 11,5 Jt/bln)</strong> setara menggantikan tim kreatif &amp; CS dengan benchmark tim internal <strong>Rp 16,5 Jt/bln</strong> (hemat <strong>30%</strong> / Rp 60 Jt/thn).';
+            applyBtn.textContent = 'Gunakan Benchmark Rp 16,5 Jt';
+            applyBtn.onclick = function () { applyBenchmark(16500000); };
+            applyBtn.classList.remove('hidden');
+            switchBtn.textContent = 'Bandingkan Starter (5,5 Jt)';
+            switchBtn.onclick = function () { selectCalcPlan('STARTER'); };
+            switchBtn.classList.remove('hidden');
+            benchmarkNotice.classList.remove('hidden');
+        } else {
+            benchTitle.textContent = 'Konteks Benchmark Tim Internal (Starter Package)';
+            benchNote.innerHTML = 'Paket <strong>Starter (Rp 5,5 Jt/bln)</strong> dirancang menggantikan minimal 2 staf digital dengan benchmark tim internal <strong>Rp 14 Jt/bln</strong> (hemat <strong>61%</strong> / Rp 102 Jt/thn).';
+            applyBtn.textContent = 'Gunakan Benchmark Rp 14 Jt';
+            applyBtn.onclick = function () { applyBenchmark(14000000); };
+            applyBtn.classList.remove('hidden');
+            switchBtn.classList.add('hidden');
+            benchmarkNotice.classList.remove('hidden');
+        }
     }
 
     function recalcTCO() {
-        const internalCost = parseInt(document.getElementById('sliderInternalCost').value, 10);
-        const missed = parseInt(document.getElementById('sliderMissedChats').value, 10);
-        const monthlySavings = Math.max(internalCost - selectedPlan, 1500000);
-        const pct = Math.max(Math.round((monthlySavings / internalCost) * 100), 15);
+        const costSlider = document.getElementById('sliderInternalCost');
+        const chatsSlider = document.getElementById('sliderMissedChats');
+        const internalCost = parseInt(costSlider.value, 10);
+        const missed = parseInt(chatsSlider.value, 10);
+
+        syncSliderProgress(costSlider);
+        syncSliderProgress(chatsSlider);
+
+        const payrollDiff = internalCost - selectedPlan;
+        const recoveredRevenue = Math.round(missed * 30 * 0.25 * 600000);
+        const netMonthlyImpact = payrollDiff + recoveredRevenue;
+        const netAnnualImpact = netMonthlyImpact * 12;
 
         document.getElementById('labelInternalCost').textContent = formatRupiah(internalCost);
         document.getElementById('labelMissedChats').textContent = missed;
-        document.getElementById('calcSavingsPct').textContent = pct + '%';
-        document.getElementById('calcAnnualSavings').textContent = formatRupiah(monthlySavings * 12);
-        document.getElementById('calcRecoveredRevenue').textContent = '+' + formatRupiah(missed * 30 * 0.25 * 600000) + '/bln';
+        document.getElementById('calcCompareInternal').textContent = formatRupiah(internalCost);
+        document.getElementById('calcComparePlanLabel').textContent = selectedPlanName.replace(' Package', '');
+        document.getElementById('calcComparePlan').textContent = formatRupiah(selectedPlan);
+        document.getElementById('calcRecoveredRevenue').textContent = '+' + formatRupiah(recoveredRevenue) + '/bln';
+
+        const eyebrowEl = document.getElementById('calcResultEyebrow');
+        const pctEl = document.getElementById('calcSavingsPct');
+        const annualEl = document.getElementById('calcAnnualSavings');
+        const headlineSubEl = document.getElementById('calcHeadlineSub');
+        const monthlyLabelEl = document.getElementById('calcMonthlySavingsLabel');
+        const monthlyEl = document.getElementById('calcMonthlySavings');
+        const netMonthlyEl = document.getElementById('calcNetMonthlyImpact');
+        const benchmarkNotice = document.getElementById('calcBenchmarkNotice');
+
+        if (payrollDiff > 0) {
+            const pct = Math.round((payrollDiff / internalCost) * 100);
+            eyebrowEl.textContent = 'Estimasi Penghematan TCO / Tahun';
+            eyebrowEl.className = 'eyebrow text-sage';
+            pctEl.textContent = 'Hemat ' + pct + '%';
+            pctEl.className = 'badge badge-md border-0 bg-sage px-3 py-2.5 font-mono text-xs font-bold text-white';
+
+            annualEl.textContent = formatRupiah(payrollDiff * 12);
+            annualEl.className = 'break-words font-mono text-3xl font-extrabold tracking-tight text-sage sm:text-4xl';
+            headlineSubEl.textContent = 'Penghematan biaya operasional tim langsung dalam 12 bulan (ditambah potensi omzet terselamatkan).';
+
+            monthlyLabelEl.textContent = 'Penghematan Biaya Tim / Bulan';
+            monthlyEl.textContent = '+' + formatRupiah(payrollDiff) + '/bln';
+            monthlyEl.className = 'font-mono font-bold text-sage';
+            benchmarkNotice.classList.add('hidden');
+        } else if (payrollDiff === 0) {
+            eyebrowEl.textContent = 'Proyeksi Net ROI / Tahun (Biaya Setara)';
+            eyebrowEl.className = 'eyebrow text-charcoal';
+            pctEl.textContent = 'Setara + ROI';
+            pctEl.className = 'badge badge-md border-0 bg-charcoal px-3 py-2.5 font-mono text-xs font-bold text-amber-200';
+
+            annualEl.textContent = '+' + formatRupiah(netAnnualImpact);
+            annualEl.className = 'break-words font-mono text-3xl font-extrabold tracking-tight text-sage sm:text-4xl';
+            headlineSubEl.textContent = 'Biaya paket setara biaya internal saat ini — seluruh tambahan kapasitas 5 divisi & omzet AI menjadi nilai bersih.';
+
+            monthlyLabelEl.textContent = 'Selisih Biaya Paket vs Internal';
+            monthlyEl.textContent = 'Rp 0/bln (Setara)';
+            monthlyEl.className = 'font-mono font-bold text-charcoal';
+            if (selectedPlanCode === 'BUSINESS') {
+                updateBenchmarkNotice(benchmarkNotice);
+            } else {
+                benchmarkNotice.classList.add('hidden');
+            }
+        } else {
+            const extraInvestment = Math.abs(payrollDiff);
+            eyebrowEl.textContent = netMonthlyImpact > 0 ? 'Proyeksi Net ROI / Tahun (Scale-Up)' : 'Analisis Investasi Scale-Up';
+            eyebrowEl.className = 'eyebrow text-sand-800';
+
+            if (netMonthlyImpact > 0) {
+                const netRoiMultiple = (netMonthlyImpact / extraInvestment).toFixed(1).replace('.', ',');
+                pctEl.textContent = 'Net ROI ' + netRoiMultiple + 'x';
+                pctEl.className = 'badge badge-md border-0 bg-charcoal px-3 py-2.5 font-mono text-xs font-bold text-amber-200';
+                annualEl.textContent = '+' + formatRupiah(netAnnualImpact);
+                annualEl.className = 'break-words font-mono text-3xl font-extrabold tracking-tight text-charcoal sm:text-4xl';
+                headlineSubEl.textContent = 'Dampak bersih tahunan setelah dikurangi selisih investasi upgrade +' + formatRupiah(extraInvestment) + '/bln.';
+            } else {
+                pctEl.textContent = 'Mode Ekspansi';
+                pctEl.className = 'badge badge-md border border-amber-400 bg-amber-100 px-3 py-2.5 font-mono text-xs font-bold text-amber-950';
+                annualEl.textContent = formatRupiah(netAnnualImpact) + '/thn';
+                annualEl.className = 'break-words font-mono text-3xl font-extrabold tracking-tight text-amber-900 sm:text-4xl';
+                headlineSubEl.textContent = 'Dengan volume chat saat ini, paket ' + selectedPlanName.replace(' Package', '') + ' melebihi biaya tim internal sebesar +' + formatRupiah(extraInvestment) + '/bln.';
+            }
+
+            monthlyLabelEl.textContent = 'Selisih Investasi Paket vs Internal';
+            monthlyEl.textContent = '+' + formatRupiah(extraInvestment) + '/bln';
+            monthlyEl.className = 'font-mono font-bold text-amber-900';
+
+            updateBenchmarkNotice(benchmarkNotice);
+        }
+
+        netMonthlyEl.textContent = (netMonthlyImpact > 0 ? '+' : '') + formatRupiah(netMonthlyImpact) + '/bln';
+        netMonthlyEl.className = netMonthlyImpact >= 0
+            ? 'font-mono text-sm font-extrabold text-sage'
+            : 'font-mono text-sm font-extrabold text-amber-900';
+    }
+
+    function selectCalcPlan(code) {
+        const targetBtn = document.querySelector('.calc-plan-btn[data-code="' + code + '"]');
+        if (targetBtn) {
+            targetBtn.click();
+        }
+    }
+
+    function applyBenchmark(amount) {
+        const costSlider = document.getElementById('sliderInternalCost');
+        if (costSlider) {
+            costSlider.value = String(amount);
+            recalcTCO();
+        }
+    }
+
+    function applyMultiBranchBenchmark() {
+        applyBenchmark(36000000);
     }
 
     const planButtons = document.querySelectorAll('.calc-plan-btn');
     planButtons.forEach(function (btn) {
         btn.addEventListener('click', function () {
             selectedPlan = parseInt(btn.dataset.plan, 10);
+            selectedPlanCode = btn.dataset.code || 'STARTER';
+            selectedPlanName = btn.dataset.name || 'Starter Package';
             setActive(planButtons, btn);
             recalcTCO();
         });
     });
-    setActive(planButtons, planButtons[0]);
+    if (planButtons.length) {
+        selectedPlan = parseInt(planButtons[0].dataset.plan, 10);
+        selectedPlanCode = planButtons[0].dataset.code || 'STARTER';
+        selectedPlanName = planButtons[0].dataset.name || 'Starter Package';
+        setActive(planButtons, planButtons[0]);
+        recalcTCO();
+    }
 
     function togglePilotCredit(applyCredit) {
         const std = document.getElementById('btnModeStandard');
@@ -464,15 +1314,15 @@
 
         document.querySelectorAll('.setup-fee-label').forEach(function (el) {
             const raw = parseInt(el.dataset.rawSetup, 10);
-            el.textContent = (!applyCredit || raw <= 0) ? el.dataset.standard : 'Setup ' + formatRupiah(Math.max(raw - 2000000, 0)) + ' (potong Pilot)';
+            el.textContent = (!applyCredit || raw <= 0) ? el.dataset.standard : 'Setup ' + formatRupiah(Math.max(raw - 2000000, 0)) + ' (potong 100% Pilot)';
         });
     }
     togglePilotCredit(false);
 
     const MODAL_COPY = {
-        PAID_PILOT: ['Paid Pilot 14-Hari', 'Mulai uji coba 14 hari'],
-        RETAINER_CONSULT: ['Retainer', 'Konsultasi paket retainer'],
-        FREE_AUDIT: ['Free Audit', 'Klaim Free Audit CS WhatsApp'],
+        PAID_PILOT: ['Paid Pilot 14-Hari', 'Mulai Uji Coba Paid Pilot 14-Hari'],
+        RETAINER_CONSULT: ['Retainer DDaaS', 'Konsultasi Paket Retainer Departemen Digital'],
+        FREE_AUDIT: ['Free Audit CS WA', 'Klaim Free Mystery Shopping Audit CS WhatsApp'],
     };
 
     function openAuditModal(reqType, pkgCode) {

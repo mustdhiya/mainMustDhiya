@@ -1,14 +1,7 @@
-{# Brand mark with official Must Dhiya Technology geometric arrow-M icon #}
+{% load static %}{# Brand mark with official Must Dhiya Technology 3D emblem #}
 <a href="{% url 'portal:landing' %}" class="flex items-center gap-2.5 min-w-0" aria-label="PT Mustdhiya Teknologi Indonesia">
-    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/90 border border-sand-300 shadow-sm">
-        <svg viewBox="0 0 40 40" class="h-6 w-6" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M8 22L20 8L20 15L12 24Z" fill="#DC2626"/>
-            <path d="M20 8L32 22L28 24L20 15Z" fill="#FACC15"/>
-            <path d="M9 23L15 17V31H9V23Z" fill="#16A34A"/>
-            <path d="M15 21L20 26L25 21V31H21V26L20 27L19 26V31H15V21Z" fill="#15803D"/>
-            <path d="M25 17L31 23V31H25V17Z" fill="#16A34A"/>
-            <rect x="18.5" y="26" width="3" height="5" fill="#DC2626"/>
-        </svg>
+    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/95 border border-sand-300 shadow-sm p-1">
+        <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
     </span>
     <span class="min-w-0 leading-tight {% if compact %}hidden sm:block{% endif %}">
         <span class="block truncate text-sm font-extrabold text-charcoal">Must Dhiya</span>

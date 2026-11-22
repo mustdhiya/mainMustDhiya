@@ -103,6 +103,45 @@ class Tenant(models.Model):
         default=5,
         help_text="Tahap Evolusi MDT: 1=Serve, 2=Understand, 3=Systemize, 4=Automate, 5=AI Copilot RAG",
     )
+    # Konfigurasi Profil Bisnis & Strategi Marketing/Konten (Pegangan Permanen Karyawan & Agen AI)
+    business_description = models.TextField(
+        blank=True,
+        default='',
+        help_text="Pengenalan bisnis, layanan/produk unggulan, dan Unique Selling Proposition (USP)",
+    )
+    target_audience = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        help_text="Profil pelanggan ideal, demografi, dan pain point utama",
+    )
+    brand_voice = models.CharField(
+        max_length=120,
+        blank=True,
+        default='Profesional, Edukatif & Empatik',
+        help_text="Gaya bahasa & tone of voice komunikasi brand",
+    )
+    marketing_strategy = models.TextField(
+        blank=True,
+        default='',
+        help_text="Strategi marketing, fokus promo, objektif kampanye, & arah CTA konversi",
+    )
+    content_guidelines = models.TextField(
+        blank=True,
+        default='',
+        help_text="Arahan konten yang akan di-up (pilar Reels/Carousel, struktur hook, & batasan/Don'ts)",
+    )
+    visual_identity_notes = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        help_text="Palet warna brand, mood desain, & referensi visual",
+    )
+    is_onboarding_completed = models.BooleanField(
+        default=False,
+        help_text="Status apakah Owner sudah mengonfirmasi konfigurasi bisnis sebelum membuat penugasan",
+    )
+    onboarding_updated_at = models.DateTimeField(null=True, blank=True)
     contract_start_date = models.DateField(default=timezone.now)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -116,6 +155,10 @@ class Tenant(models.Model):
     @property
     def current_quota(self):
         return self.quotas.filter(is_current=True).first() or self.quotas.first()
+
+    @property
+    def has_business_dna(self) -> bool:
+        return bool(self.is_onboarding_completed and self.business_description.strip())
 
 
 class UserProfile(models.Model):
@@ -530,3 +573,233 @@ class AuditLeadRequest(models.Model):
     @property
     def request_type_short(self) -> str:
         return {'FREE_AUDIT': 'Free Audit', 'PAID_PILOT': 'Paid Pilot', 'RETAINER_CONSULT': 'Retainer'}.get(self.request_type, self.request_type)
+
+
+OMNICHANNEL_CHANNEL_CHOICES = [
+    ('WHATSAPP', 'WhatsApp'),
+    ('TELEGRAM', 'Telegram'),
+    ('INSTAGRAM', 'Instagram'),
+    ('SHOPEE', 'Shopee'),
+    ('TOKOPEDIA', 'Tokopedia'),
+    ('TIKTOK', 'TikTok'),
+]
+
+AUTO_REPLY_MODE_CHOICES = [
+    ('AI_AUTO', 'AI Auto-Reply 24/7'),
+    ('HYBRID_DRAFT', 'Hybrid AI + SPOC Review'),
+    ('HUMAN_ONLY', 'Human Admin Only'),
+]
+
+SESSION_STATUS_CHOICES = [
+    ('ONGOING', 'Sedang Berlangsung'),
+    ('COMPLETED', 'Sudah Berlangsung'),
+]
+
+
+class OmnichannelCSConfig(models.Model):
+    """
+    Konfigurasi AI Customer Service per-tenant dan per-channel across 6 platform:
+    WhatsApp, Telegram, Instagram, Shopee, Tokopedia, dan TikTok.
+    Dapat dijalankan lokal (simulasi/webhook) tanpa memerlukan API key eksternal aktif.
+    """
+    CHANNEL_CHOICES = OMNICHANNEL_CHANNEL_CHOICES
+    AUTO_REPLY_MODE_CHOICES = AUTO_REPLY_MODE_CHOICES
+    CHANNEL_ORDER = ['WHATSAPP', 'TELEGRAM', 'INSTAGRAM', 'SHOPEE', 'TOKOPEDIA', 'TIKTOK']
+
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name='omnichannel_configs',
+    )
+    channel = models.CharField(max_length=20, choices=OMNICHANNEL_CHANNEL_CHOICES)
+    is_enabled = models.BooleanField(default=True)
+    auto_reply_mode = models.CharField(
+        max_length=20,
+        choices=AUTO_REPLY_MODE_CHOICES,
+        default='AI_AUTO',
+    )
+    channel_identifier = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        help_text="Nomor WA Business, username bot Telegram, handle IG/TikTok, atau nama toko Shopee/Tokopedia",
+    )
+    ai_persona_prompt = models.TextField(
+        blank=True,
+        default='',
+        help_text="Instruksi persona & gaya jawaban AI khusus channel ini",
+    )
+    use_business_dna = models.BooleanField(
+        default=True,
+        help_text="Gunakan otomatis Brand & Marketing DNA tenant sebagai konteks jawaban AI",
+    )
+    greeting_message = models.TextField(blank=True, default='')
+    fallback_message = models.TextField(blank=True, default='')
+    follow_up_keywords = models.CharField(
+        max_length=255,
+        blank=True,
+        default='harga,promo,booking,daftar,cicilan,konsultasi,komplain,refund',
+        help_text="Kata kunci pemicu otomatis indikator Perlu Di-Up (pisahkan dengan koma)",
+    )
+    escalation_target = models.CharField(
+        max_length=120,
+        blank=True,
+        default='Fitri Nur Andriyani (SPOC MDT)',
+    )
+    sla_target_minutes = models.FloatField(default=1.5)
+    webhook_secret = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        help_text="Opsional: token rahasia khusus channel ini untuk validasi webhook n8n",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['tenant', 'channel']
+        verbose_name = 'Omnichannel CS Config'
+        verbose_name_plural = 'Omnichannel CS Configs'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['tenant', 'channel'],
+                name='uniq_omnichannel_cfg_tenant_channel',
+            ),
+        ]
+
+    def __str__(self):
+        state = 'Aktif' if self.is_enabled else 'Nonaktif'
+        return f"[{self.tenant.company_name}] {self.get_channel_display()} ({state})"
+
+    @property
+    def is_local_ready(self) -> bool:
+        return bool(self.is_enabled)
+
+    @property
+    def follow_up_keywords_list(self) -> list[str]:
+        return [kw.strip().lower() for kw in (self.follow_up_keywords or '').split(',') if kw.strip()]
+
+
+class OmnichannelChatSession(models.Model):
+    """
+    Audit log sesi percakapan Omnichannel AI CS (Sedang Berlangsung / Sudah Berlangsung)
+    beserta indikator Perlu Di-Up (needs_follow_up) dan transkrip percakapan.
+    """
+    CHANNEL_CHOICES = OMNICHANNEL_CHANNEL_CHOICES
+    STATUS_CHOICES = SESSION_STATUS_CHOICES
+    SOURCE_CHOICES = [
+        ('SIMULATION', 'Simulasi Lokal'),
+        ('WEBHOOK', 'Webhook n8n'),
+        ('MANUAL', 'Input Manual Admin'),
+    ]
+
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name='omnichannel_sessions',
+    )
+    config = models.ForeignKey(
+        OmnichannelCSConfig,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='sessions',
+    )
+    channel = models.CharField(max_length=20, choices=OMNICHANNEL_CHANNEL_CHOICES)
+    external_session_id = models.CharField(
+        max_length=120,
+        blank=True,
+        help_text="ID unik sesi chat dari platform/n8n atau simulasi lokal",
+    )
+    customer_name = models.CharField(max_length=120, default='Pelanggan')
+    customer_handle = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        help_text="Nomor WA, @username Telegram/IG/TikTok, atau ID buyer Shopee/Tokopedia",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=SESSION_STATUS_CHOICES,
+        default='ONGOING',
+    )
+    needs_follow_up = models.BooleanField(
+        default=False,
+        help_text="Tandai True jika sesi berstatus Perlu Di-Up oleh Admin/SPOC",
+    )
+    follow_up_resolved = models.BooleanField(
+        default=False,
+        help_text="True jika tindak lanjut Perlu Di-Up sudah selesai ditangani",
+    )
+    follow_up_reason = models.CharField(max_length=255, blank=True, default='')
+    last_message_preview = models.CharField(max_length=255, blank=True, default='')
+    ai_summary = models.TextField(blank=True, default='')
+    transcript_json = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Array pesan [{role, sender, text, timestamp, ai_generated}]",
+    )
+    message_count = models.PositiveIntegerField(default=0)
+    ai_handled = models.BooleanField(default=True)
+    source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default='WEBHOOK')
+    started_at = models.DateTimeField(default=timezone.now)
+    last_message_at = models.DateTimeField(default=timezone.now)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-last_message_at', '-id']
+        verbose_name = 'Omnichannel Chat Session'
+        verbose_name_plural = 'Omnichannel Chat Sessions'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['tenant', 'channel', 'external_session_id'],
+                name='uniq_omnichannel_sess_tenant_ch_ext',
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=['tenant', 'status', 'needs_follow_up'],
+                name='idx_omni_sess_t_st_fu',
+            ),
+            models.Index(
+                fields=['tenant', 'channel', '-last_message_at'],
+                name='idx_omni_sess_t_ch_lma',
+            ),
+        ]
+
+    def __str__(self):
+        fu = ' [Perlu Di-Up]' if self.is_pending_follow_up else ''
+        return f"[{self.get_channel_display()}] {self.customer_name} - {self.get_status_display()}{fu}"
+
+    @property
+    def is_pending_follow_up(self) -> bool:
+        return bool(self.needs_follow_up and not self.follow_up_resolved)
+
+    @property
+    def follow_up_label(self) -> str:
+        if self.needs_follow_up and not self.follow_up_resolved:
+            return 'Perlu Di-Up'
+        if self.needs_follow_up and self.follow_up_resolved:
+            return 'Sudah Di-Up'
+        return 'Normal'
+
+    def save(self, *args, **kwargs):
+        if not self.external_session_id:
+            self.external_session_id = f"CHAT-{uuid.uuid4().hex[:10].upper()}"
+        self.external_session_id = self.external_session_id[:120]
+        self.customer_name = (self.customer_name or 'Pelanggan')[:120]
+        self.customer_handle = (self.customer_handle or '')[:120]
+        self.follow_up_reason = (self.follow_up_reason or '')[:255]
+        self.last_message_preview = (self.last_message_preview or '')[:255]
+
+        if isinstance(self.transcript_json, list) and self.transcript_json:
+            self.message_count = max(self.message_count, len(self.transcript_json))
+
+        if self.status == 'COMPLETED' and not self.ended_at:
+            self.ended_at = self.last_message_at or timezone.now()
+        elif self.status == 'ONGOING' and self.ended_at is not None:
+            self.ended_at = None
+
+        super().save(*args, **kwargs)

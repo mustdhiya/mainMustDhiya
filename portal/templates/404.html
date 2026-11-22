@@ -1,0 +1,34 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Halaman Tidak Ditemukan (404) — PT Mustdhiya Teknologi Indonesia{% endblock %}
+
+{% block content %}
+<main class="flex min-h-screen items-center justify-center px-4 py-16">
+    <div class="card w-full max-w-lg overflow-hidden rounded-3xl border border-sand-300/80 glass-elevated">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="card-body items-center space-y-5 p-8 text-center sm:p-10">
+            <span class="flex h-14 w-14 items-center justify-center rounded-2xl border border-sand-300 bg-white p-2.5 shadow-sm">
+                <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
+            </span>
+            <div class="space-y-2">
+                <p class="eyebrow text-sage">Error 404</p>
+                <h1 class="text-2xl font-extrabold tracking-tight text-charcoal sm:text-3xl">
+                    Halaman Tidak Ditemukan
+                </h1>
+                <p class="text-sm leading-relaxed text-charcoal-muted">
+                    Tautan yang Anda buka mungkin telah dipindahkan atau sudah tidak tersedia di portal <strong>PT Mustdhiya Teknologi Indonesia</strong>.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <a href="/" class="btn btn-charcoal-luxury btn-sm h-11 gap-2 rounded-xl px-5 text-xs font-bold">
+                    <i data-lucide="home" class="h-4 w-4"></i>Kembali ke Beranda
+                </a>
+                <a href="/login/" class="btn btn-sm h-11 gap-2 rounded-xl border border-sand-300 bg-white px-5 text-xs font-bold text-charcoal hover:bg-sand-100">
+                    <i data-lucide="log-in" class="h-4 w-4 text-sage"></i>Login Portal
+                </a>
+            </div>
+        </div>
+    </div>
+</main>
+{% endblock %}

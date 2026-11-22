@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 from .models import (
     SubscriptionPackage,
@@ -9,6 +10,8 @@ from .models import (
     ReportDocument,
     KnowledgeBaseEmbedding,
     AuditLeadRequest,
+    OmnichannelCSConfig,
+    OmnichannelChatSession,
 )
 
 
@@ -100,6 +103,13 @@ class TenantSerializer(serializers.ModelSerializer):
             'batch_calendar_status',
             'batch_calendar_month',
             'evolution_stage',
+            'business_description',
+            'target_audience',
+            'brand_voice',
+            'marketing_strategy',
+            'content_guidelines',
+            'visual_identity_notes',
+            'is_onboarding_completed',
             'contract_start_date',
             'is_active',
             'current_quota',
@@ -244,3 +254,103 @@ class AuditLeadRequestSerializer(serializers.ModelSerializer):
             'notes',
             'created_at',
         ]
+
+
+class OmnichannelCSConfigSerializer(serializers.ModelSerializer):
+    channel_display = serializers.CharField(source='get_channel_display', read_only=True)
+    auto_reply_mode_display = serializers.CharField(source='get_auto_reply_mode_display', read_only=True)
+    tenant_slug = serializers.CharField(source='tenant.slug', read_only=True)
+    tenant_name = serializers.CharField(source='tenant.company_name', read_only=True)
+    has_custom_webhook_secret = serializers.SerializerMethodField()
+
+    class Meta:
+        model = OmnichannelCSConfig
+        fields = [
+            'id',
+            'tenant',
+            'tenant_slug',
+            'tenant_name',
+            'channel',
+            'channel_display',
+            'is_enabled',
+            'auto_reply_mode',
+            'auto_reply_mode_display',
+            'channel_identifier',
+            'ai_persona_prompt',
+            'use_business_dna',
+            'greeting_message',
+            'fallback_message',
+            'follow_up_keywords',
+            'escalation_target',
+            'sla_target_minutes',
+            'webhook_secret',
+            'has_custom_webhook_secret',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'tenant', 'channel', 'created_at', 'updated_at']
+        extra_kwargs = {
+            'webhook_secret': {'write_only': True, 'required': False, 'allow_blank': True},
+        }
+
+    def get_has_custom_webhook_secret(self, obj) -> bool:
+        return bool((obj.webhook_secret or '').strip())
+
+
+class OmnichannelChatSessionSerializer(serializers.ModelSerializer):
+    channel_display = serializers.CharField(source='get_channel_display', read_only=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    tenant_slug = serializers.CharField(source='tenant.slug', read_only=True)
+    tenant_name = serializers.CharField(source='tenant.company_name', read_only=True)
+    follow_up_label = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = OmnichannelChatSession
+        fields = [
+            'id',
+            'tenant',
+            'tenant_slug',
+            'tenant_name',
+            'config',
+            'channel',
+            'channel_display',
+            'external_session_id',
+            'customer_name',
+            'customer_handle',
+            'status',
+            'status_display',
+            'needs_follow_up',
+            'follow_up_resolved',
+            'follow_up_label',
+            'follow_up_reason',
+            'last_message_preview',
+            'ai_summary',
+            'transcript_json',
+            'message_count',
+            'ai_handled',
+            'source',
+            'started_at',
+            'last_message_at',
+            'ended_at',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id',
+            'tenant',
+            'config',
+            'channel',
+            'external_session_id',
+            'source',
+            'started_at',
+            'created_at',
+            'updated_at',
+        ]
+
+    def update(self, instance, validated_data):
+        new_status = validated_data.get('status', instance.status)
+        if new_status == 'COMPLETED' and not instance.ended_at and 'ended_at' not in validated_data:
+            validated_data['ended_at'] = timezone.now()
+        elif new_status == 'ONGOING' and 'ended_at' not in validated_data:
+            validated_data['ended_at'] = None
+        return super().update(instance, validated_data)

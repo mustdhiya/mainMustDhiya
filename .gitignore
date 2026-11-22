@@ -1,0 +1,25 @@
+# Environment & secrets
+.env
+.env.local
+.env.production
+
+# Python & virtualenv
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+
+# Django local files & logs
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+media/
+stderr.log
+*.log
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

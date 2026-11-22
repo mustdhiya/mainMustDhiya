@@ -1,5 +1,5 @@
 {% extends "portal/base.html" %}
-{% load humanize %}
+{% load humanize static %}
 
 {% block title %}{{ report.document_number }} — {{ report.title }}{% endblock %}
 
@@ -31,7 +31,9 @@
             <!-- Letterhead -->
             <header class="flex flex-col gap-4 border-b border-sand-300 pb-5 sm:flex-row sm:items-start sm:justify-between">
                 <div class="flex min-w-0 items-start gap-3">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl btn-charcoal-luxury font-mono text-sm font-bold">MDT</span>
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white border border-sand-300 p-1.5 shadow-sm">
+                        <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
+                    </span>
                     <div class="min-w-0">
                         <p class="font-extrabold">PT Mustdhiya Teknologi Indonesia</p>
                         <p class="text-xs text-charcoal-subtle">NIB 1609260063203 · Binaan BRIDA Kaltim &amp; FST UMKT</p>

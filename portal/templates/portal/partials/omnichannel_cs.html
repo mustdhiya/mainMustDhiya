@@ -1,0 +1,619 @@
+<!-- ====================================================================== -->
+<!-- OMNICHANNEL AI CUSTOMER SERVICE CONFIGURATION & CHAT SESSION AUDIT     -->
+<!-- ====================================================================== -->
+<section id="omnichannel-cs" class="card scroll-mt-24 overflow-hidden rounded-2xl glass-surface">
+    <div class="champagne-ribbon h-1 w-full"></div>
+    <div class="card-body gap-5 p-4 sm:p-6">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="space-y-1">
+                <span class="eyebrow inline-flex items-center gap-1.5 text-champagne-dark">
+                    <i data-lucide="messages-square" class="h-3.5 w-3.5"></i>
+                    Omnichannel AI Customer Service ({{ omnichannel_enabled_count }}/6 Channel Aktif)
+                </span>
+                <h2 class="text-lg font-bold tracking-tight sm:text-xl">
+                    Konfigurasi 6-Channel &amp; Audit Sesi Percakapan
+                </h2>
+                <p class="max-w-3xl text-xs leading-relaxed text-charcoal-muted">
+                    Kelola persona AI CS untuk WhatsApp, Telegram, Instagram, Shopee, Tokopedia, dan TikTok,
+                    pantau sesi yang <strong>Sedang Berlangsung</strong> vs <strong>Sudah Berlangsung</strong>,
+                    serta audit antrean <strong>Perlu Di-Up</strong> secara real-time atau simulasi lokal.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="document.getElementById('omniSimulateModal').showModal()"
+                        class="btn btn-sm rounded-xl border-0 btn-charcoal-luxury">
+                    <i data-lucide="play-circle" class="h-4 w-4"></i>
+                    Simulasi Chat Masuk
+                </button>
+                <button type="button" onclick="document.getElementById('omniWebhookInfoModal').showModal()"
+                        class="btn btn-outline btn-sm rounded-xl border-sand-300 bg-white/80 text-xs font-semibold">
+                    <i data-lucide="workflow" class="h-4 w-4"></i>
+                    Webhook n8n
+                </button>
+            </div>
+        </div>
+
+        <!-- 5 Aggregate Audit Summary Cards (Unfiltered per Active Tenant) -->
+        <div id="omni-audit-counts" class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+            <div class="rounded-xl border border-sand-200 bg-white/75 p-3">
+                <p class="text-[11px] font-medium text-charcoal-subtle">Total Sesi</p>
+                <p id="omniCountTotal" class="mt-1 font-mono text-2xl font-bold text-charcoal">{{ omnichannel_counts.total }}</p>
+                <p class="text-[11px] text-charcoal-muted">Semua 6 channel</p>
+            </div>
+            <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-3">
+                <p class="text-[11px] font-medium text-sky-900">Sedang Berlangsung</p>
+                <p id="omniCountOngoing" class="mt-1 font-mono text-2xl font-bold text-sky-900">{{ omnichannel_counts.ongoing }}</p>
+                <p class="text-[11px] text-sky-800/80">Sesi aktif terbuka</p>
+            </div>
+            <div class="rounded-xl border border-sage/30 bg-sage-light/35 p-3">
+                <p class="text-[11px] font-medium text-sage">Sudah Berlangsung</p>
+                <p id="omniCountCompleted" class="mt-1 font-mono text-2xl font-bold text-sage">{{ omnichannel_counts.completed }}</p>
+                <p class="text-[11px] text-sage/80">Sesi selesai</p>
+            </div>
+            <div class="rounded-xl border border-amber-300/80 bg-amber-50/80 p-3">
+                <p class="text-[11px] font-semibold text-amber-900">Perlu Di-Up</p>
+                <p id="omniCountNeedsFollowUp" class="mt-1 font-mono text-2xl font-bold text-amber-900">{{ omnichannel_counts.needs_follow_up }}</p>
+                <p class="text-[11px] text-amber-900/80">Menunggu tindak lanjut</p>
+            </div>
+            <div class="col-span-2 rounded-xl border border-sand-200 bg-sand-50/80 p-3 sm:col-span-1">
+                <p class="text-[11px] font-medium text-charcoal-subtle">Sudah Di-Up</p>
+                <p id="omniCountFollowedUp" class="mt-1 font-mono text-2xl font-bold text-charcoal">{{ omnichannel_counts.follow_up_resolved }}</p>
+                <p class="text-[11px] text-charcoal-muted">Follow-up tuntas</p>
+            </div>
+        </div>
+
+        <!-- 6-Channel Independent Configuration Grid -->
+        <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-charcoal">Konfigurasi Independen 6 Channel AI CS</h3>
+                <span class="text-[11px] text-charcoal-subtle">
+                    Bekerja lokal via simulasi &amp; webhook tanpa API key eksternal aktif
+                </span>
+            </div>
+            <div id="omni-channel-configs" class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {% for cfg in omnichannel_configs %}
+                <div class="flex flex-col justify-between gap-3 rounded-xl border border-sand-200/90 bg-white/80 p-3.5 transition hover:border-champagne-dark/50"
+                     data-omni-channel-card="{{ cfg.channel }}">
+                    <div class="space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sand-100 text-charcoal">
+                                    {% if cfg.channel == 'WHATSAPP' %}
+                                    <i data-lucide="message-circle" class="h-4 w-4"></i>
+                                    {% elif cfg.channel == 'TELEGRAM' %}
+                                    <i data-lucide="send" class="h-4 w-4"></i>
+                                    {% elif cfg.channel == 'INSTAGRAM' %}
+                                    <i data-lucide="camera" class="h-4 w-4"></i>
+                                    {% elif cfg.channel == 'SHOPEE' %}
+                                    <i data-lucide="shopping-bag" class="h-4 w-4"></i>
+                                    {% elif cfg.channel == 'TOKOPEDIA' %}
+                                    <i data-lucide="store" class="h-4 w-4"></i>
+                                    {% else %}
+                                    <i data-lucide="video" class="h-4 w-4"></i>
+                                    {% endif %}
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="text-sm font-bold text-charcoal">{{ cfg.get_channel_display }}</p>
+                                    <p class="truncate font-mono text-[11px] text-charcoal-subtle" title="{{ cfg.channel_identifier|default:'Belum diisi' }}">
+                                        {{ cfg.channel_identifier|default:"Identitas belum diisi" }}
+                                    </p>
+                                </div>
+                            </div>
+                            {% if cfg.is_enabled %}
+                            <span class="badge badge-sm shrink-0 border-0 bg-sage-light font-semibold text-sage">Aktif</span>
+                            {% else %}
+                            <span class="badge badge-sm shrink-0 border-0 bg-sand-200 font-medium text-charcoal-muted">Nonaktif</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span class="rounded-lg bg-sand-100 px-2 py-0.5 font-medium text-charcoal">{{ cfg.get_auto_reply_mode_display }}</span>
+                            <span class="rounded-lg bg-sand-100 px-2 py-0.5 font-mono text-charcoal-muted">SLA {{ cfg.sla_target_minutes }}m</span>
+                            {% if cfg.use_business_dna %}
+                            <span class="rounded-lg bg-champagne-light px-2 py-0.5 font-medium text-sand-900">DNA Aktif</span>
+                            {% endif %}
+                        </div>
+
+                        <p class="line-clamp-2 text-xs text-charcoal-muted">
+                            {{ cfg.ai_persona_prompt|default:"Gunakan Business DNA tenant sebagai persona default channel ini." }}
+                        </p>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 border-t border-sand-200/70 pt-2.5">
+                        <span class="truncate text-[11px] text-charcoal-subtle" title="{{ cfg.follow_up_keywords }}">
+                            Trigger: {{ cfg.follow_up_keywords|default:"default" }}
+                        </span>
+                        <button type="button"
+                                onclick="document.getElementById('omni-config-modal-{{ cfg.channel }}').showModal()"
+                                class="btn btn-ghost btn-xs shrink-0 gap-1 rounded-lg border border-sand-200 bg-white font-semibold text-charcoal">
+                            <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5"></i>
+                            Konfigurasi
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Audit Session Filter Bar & Table -->
+        <div id="omni-audit-sessions" class="space-y-3 border-t border-sand-200/80 pt-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-sm font-bold text-charcoal">Audit Sesi Percakapan Pelanggan</h3>
+                    <p class="text-[11px] text-charcoal-subtle">
+                        Menampilkan status Sedang Berlangsung, Sudah Berlangsung, dan prioritas Perlu Di-Up.
+                    </p>
+                </div>
+                <form method="get" action="{% url 'portal:dashboard' %}#omnichannel-cs"
+                      class="flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="tenant" value="{{ active_tenant.slug }}">
+                    {% if division_filter %}<input type="hidden" name="division" value="{{ division_filter }}">{% endif %}
+                    {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+
+                    <select name="omni_channel" aria-label="Filter channel Omnichannel"
+                            class="select select-bordered select-xs rounded-lg bg-white text-xs">
+                        <option value="">Semua Channel</option>
+                        {% for code, label in omnichannel_channel_choices %}
+                        <option value="{{ code }}" {% if omni_channel_filter == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <select name="omni_status" aria-label="Filter status sesi Omnichannel"
+                            class="select select-bordered select-xs rounded-lg bg-white text-xs">
+                        <option value="">Semua Status</option>
+                        {% for code, label in omnichannel_status_choices %}
+                        <option value="{{ code }}" {% if omni_status_filter == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <select name="omni_followup" aria-label="Filter status follow-up"
+                            class="select select-bordered select-xs rounded-lg bg-white text-xs">
+                        <option value="">Semua Follow-Up</option>
+                        <option value="needs" {% if omni_followup_filter == 'needs' %}selected{% endif %}>Perlu Di-Up</option>
+                        <option value="resolved" {% if omni_followup_filter == 'resolved' %}selected{% endif %}>Sudah Di-Up</option>
+                        <option value="none" {% if omni_followup_filter == 'none' %}selected{% endif %}>Normal</option>
+                    </select>
+
+                    <div class="join">
+                        <input id="omniSearchInput" type="text" name="omni_q" value="{{ omni_search }}"
+                               placeholder="Cari nama/ID/pesan..."
+                               oninput="filterOmniSessionsClient()"
+                               class="input input-bordered input-xs join-item w-40 bg-white text-xs">
+                        <button type="submit" class="btn btn-xs join-item border-sand-300 bg-sand-100 text-charcoal">
+                            <i data-lucide="search" class="h-3.5 w-3.5"></i>
+                            Filter
+                        </button>
+                    </div>
+
+                    {% if omni_channel_filter or omni_status_filter or omni_followup_filter or omni_search %}
+                    <a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#omnichannel-cs"
+                       class="btn btn-ghost btn-xs gap-1 text-xs text-charcoal-muted">
+                        <i data-lucide="rotate-ccw" class="h-3 w-3"></i>
+                        Reset
+                    </a>
+                    {% endif %}
+                </form>
+            </div>
+
+            {% if omnichannel_sessions %}
+            <div class="overflow-x-auto rounded-xl border border-sand-200 bg-white/80">
+                <table class="table table-sm w-full">
+                    <thead>
+                        <tr class="border-sand-200 bg-sand-50/80 text-[11px] uppercase text-charcoal-subtle">
+                            <th class="px-3">Channel &amp; Pelanggan</th>
+                            <th class="px-3">Ringkasan Pesan Terakhir</th>
+                            <th class="px-3">Status Sesi</th>
+                            <th class="px-3">Indikator Follow-Up</th>
+                            <th class="px-3 text-right">Aksi Audit</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for session in omnichannel_sessions %}
+                        <tr class="omni-session-row border-sand-200/70 align-top"
+                            data-omni-search="{{ session.channel }} {{ session.get_channel_display }} {{ session.customer_name }} {{ session.customer_handle }} {{ session.external_session_id }} {{ session.last_message_preview }} {{ session.follow_up_reason }}">
+                            <td class="px-3 py-2.5">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="badge badge-xs border-0 bg-sand-200 font-semibold text-sand-900">{{ session.get_channel_display }}</span>
+                                    <span class="font-mono text-[10px] text-charcoal-subtle">{{ session.external_session_id }}</span>
+                                </div>
+                                <p class="mt-1 text-sm font-semibold text-charcoal">{{ session.customer_name }}</p>
+                                {% if session.customer_handle %}
+                                <p class="font-mono text-[11px] text-charcoal-subtle">{{ session.customer_handle }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="max-w-xs px-3 py-2.5">
+                                <p class="line-clamp-2 text-xs text-charcoal">{{ session.last_message_preview|default:"-" }}</p>
+                                {% if session.ai_summary %}
+                                <p class="mt-1 line-clamp-1 text-[11px] text-charcoal-subtle">{{ session.ai_summary }}</p>
+                                {% endif %}
+                                <p class="mt-1 font-mono text-[10px] text-charcoal-subtle">
+                                    {{ session.message_count }} pesan · {{ session.get_source_display }}
+                                </p>
+                            </td>
+                            <td class="px-3 py-2.5">
+                                {% if session.status == 'ONGOING' %}
+                                <span class="badge badge-sm whitespace-nowrap border-0 bg-sky-100 font-semibold text-sky-900">
+                                    <i data-lucide="clock" class="mr-1 h-3 w-3"></i>
+                                    Sedang Berlangsung
+                                </span>
+                                {% else %}
+                                <span class="badge badge-sm whitespace-nowrap border-0 bg-sage-light font-semibold text-sage">
+                                    <i data-lucide="check-circle-2" class="mr-1 h-3 w-3"></i>
+                                    Sudah Berlangsung
+                                </span>
+                                {% endif %}
+                                <p class="mt-1 font-mono text-[10px] text-charcoal-subtle">
+                                    {{ session.last_message_at|date:"d M H:i" }}
+                                </p>
+                            </td>
+                            <td class="px-3 py-2.5">
+                                {% if session.needs_follow_up and not session.follow_up_resolved %}
+                                <span class="badge badge-sm whitespace-nowrap border-0 bg-amber-100 font-bold text-amber-900">
+                                    <i data-lucide="alert-triangle" class="mr-1 h-3 w-3"></i>
+                                    Perlu Di-Up
+                                </span>
+                                {% elif session.follow_up_resolved %}
+                                <span class="badge badge-sm whitespace-nowrap border-0 bg-sage-light font-semibold text-sage">
+                                    <i data-lucide="check" class="mr-1 h-3 w-3"></i>
+                                    Sudah Di-Up
+                                </span>
+                                {% else %}
+                                <span class="badge badge-sm whitespace-nowrap border-0 bg-sand-200 font-medium text-charcoal-muted">
+                                    Normal
+                                </span>
+                                {% endif %}
+                                {% if session.follow_up_reason %}
+                                <p class="mt-1 max-w-[220px] text-[11px] text-charcoal-muted">{{ session.follow_up_reason }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="px-3 py-2.5 text-right">
+                                <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                    <button type="button"
+                                            onclick="document.getElementById('omni-transcript-modal-{{ session.id }}').showModal()"
+                                            class="btn btn-ghost btn-xs gap-1 rounded-lg border border-sand-200 bg-white font-semibold">
+                                        <i data-lucide="eye" class="h-3.5 w-3.5"></i>
+                                        Transkrip
+                                    </button>
+                                    <form method="post" action="{% url 'portal:omnichannel_session_update' session.id %}" class="inline">
+                                        {% csrf_token %}
+                                        {% if session.status == 'ONGOING' %}
+                                        <input type="hidden" name="action" value="complete">
+                                        <button type="submit" class="btn btn-xs rounded-lg border-0 bg-sand-200 font-semibold text-charcoal">
+                                            Selesaikan
+                                        </button>
+                                        {% else %}
+                                        <input type="hidden" name="action" value="reopen">
+                                        <button type="submit" class="btn btn-xs rounded-lg border-0 bg-sky-100 font-semibold text-sky-900">
+                                            Buka Lagi
+                                        </button>
+                                        {% endif %}
+                                    </form>
+                                    {% if session.needs_follow_up and not session.follow_up_resolved %}
+                                    <form method="post" action="{% url 'portal:omnichannel_session_update' session.id %}" class="inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="resolve_follow_up">
+                                        <button type="submit" class="btn btn-xs rounded-lg border-0 bg-amber-100 font-bold text-amber-900">
+                                            Tandai Sudah Di-Up
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="rounded-xl border border-dashed border-sand-300 bg-white/60 p-6 text-center">
+                <p class="text-sm font-semibold text-charcoal">Belum ada sesi percakapan yang cocok dengan filter.</p>
+                <p class="mt-1 text-xs text-charcoal-muted">Gunakan tombol Simulasi Chat Masuk atau ubah filter di atas.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<!-- ====================================================================== -->
+<!-- MODALS: KONFIGURASI PER CHANNEL (6 CHANNEL INDEPENDEN)                 -->
+<!-- ====================================================================== -->
+{% for cfg in omnichannel_configs %}
+<dialog id="omni-config-modal-{{ cfg.channel }}" class="modal">
+    <div class="modal-box modal-luxury max-w-xl p-0">
+        <div class="modal-header-luxury flex items-center justify-between px-5 py-4">
+            <div>
+                <p class="eyebrow text-champagne-dark">Konfigurasi Channel Omnichannel</p>
+                <h3 class="text-base font-bold text-charcoal">AI CS {{ cfg.get_channel_display }}</h3>
+            </div>
+            <button type="button" onclick="this.closest('dialog').close()" class="btn btn-ghost btn-sm btn-circle">
+                <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+        </div>
+
+        <form method="post" action="{% url 'portal:omnichannel_config_update' %}" class="space-y-3 p-5">
+            {% csrf_token %}
+            <input type="hidden" name="tenant_slug" value="{{ active_tenant.slug }}">
+            <input type="hidden" name="channel" value="{{ cfg.channel }}">
+            {% if cfg.id %}<input type="hidden" name="config_id" value="{{ cfg.id }}">{% endif %}
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-sand-200 bg-white/80 p-3">
+                    <input type="checkbox" name="is_enabled" class="checkbox checkbox-sm" {% if cfg.is_enabled %}checked{% endif %}>
+                    <span class="text-xs font-semibold text-charcoal">Aktifkan Channel {{ cfg.get_channel_display }}</span>
+                </label>
+                <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-sand-200 bg-white/80 p-3">
+                    <input type="checkbox" name="use_business_dna" class="checkbox checkbox-sm" {% if cfg.use_business_dna %}checked{% endif %}>
+                    <span class="text-xs font-semibold text-charcoal">Gunakan Business DNA Tenant</span>
+                </label>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="field-luxury">
+                    <label class="label py-1 text-xs font-semibold">Mode Balasan AI</label>
+                    <select name="auto_reply_mode" class="select select-bordered select-sm w-full rounded-xl bg-white">
+                        {% for mode_val, mode_label in omnichannel_mode_choices %}
+                        <option value="{{ mode_val }}" {% if cfg.auto_reply_mode == mode_val %}selected{% endif %}>{{ mode_label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="field-luxury">
+                    <label class="label py-1 text-xs font-semibold">Target SLA (Menit)</label>
+                    <input type="number" step="0.1" min="0.5" name="sla_target_minutes" value="{{ cfg.sla_target_minutes|default:'1.5' }}"
+                           class="input input-bordered input-sm w-full rounded-xl bg-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="field-luxury">
+                    <label class="label py-1 text-xs font-semibold">Identitas Akun / Toko / Nomor</label>
+                    <input type="text" name="channel_identifier" value="{{ cfg.channel_identifier }}"
+                           placeholder="Contoh: +62 811... / @username"
+                           class="input input-bordered input-sm w-full rounded-xl bg-white">
+                </div>
+                <div class="field-luxury">
+                    <label class="label py-1 text-xs font-semibold">Target Eskalasi (PIC)</label>
+                    <input type="text" name="escalation_target" value="{{ cfg.escalation_target }}"
+                           placeholder="Fitri Nur Andriyani (SPOC MDT)"
+                           class="input input-bordered input-sm w-full rounded-xl bg-white">
+                </div>
+            </div>
+
+            <div class="field-luxury">
+                <label class="label py-1 text-xs font-semibold">Persona &amp; Instruksi AI Khusus Channel</label>
+                <textarea name="ai_persona_prompt" rows="2" class="textarea textarea-bordered w-full rounded-xl bg-white text-xs">{{ cfg.ai_persona_prompt }}</textarea>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="field-luxury">
+                    <label class="label py-1 text-xs font-semibold">Pesan Sapaan Awal</label>
+                    <textarea name="greeting_message" rows="2" class="textarea textarea-bordered w-full rounded-xl bg-white text-xs">{{ cfg.greeting_message }}</textarea>
+                </div>
+                <div class="field-luxury">
+                    <label class="label py-1 text-xs font-semibold">Pesan Fallback Eskalasi</label>
+                    <textarea name="fallback_message" rows="2" class="textarea textarea-bordered w-full rounded-xl bg-white text-xs">{{ cfg.fallback_message }}</textarea>
+                </div>
+            </div>
+
+            <div class="field-luxury">
+                <label class="label py-1 text-xs font-semibold">Kata Kunci Pemicu Perlu Di-Up (pisahkan koma)</label>
+                <input type="text" name="follow_up_keywords" value="{{ cfg.follow_up_keywords }}"
+                       class="input input-bordered input-sm w-full rounded-xl bg-white text-xs">
+            </div>
+
+            <div class="modal-footer-luxury flex items-center justify-end gap-2 pt-2">
+                <button type="button" onclick="this.closest('dialog').close()" class="btn btn-ghost btn-sm rounded-xl">Batal</button>
+                <button type="submit" class="btn btn-sm rounded-xl border-0 btn-charcoal-luxury">
+                    <i data-lucide="save" class="h-3.5 w-3.5"></i>
+                    Simpan Konfigurasi
+                </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+{% endfor %}
+
+<!-- ====================================================================== -->
+<!-- MODALS: TRANSKRIP & UPDATE STATUS PER SESI (SERVER-ESCAPED)            -->
+<!-- ====================================================================== -->
+{% for session in omnichannel_sessions %}
+<dialog id="omni-transcript-modal-{{ session.id }}" class="modal">
+    <div class="modal-box modal-luxury max-w-2xl p-0">
+        <div class="modal-header-luxury flex items-center justify-between px-5 py-4">
+            <div>
+                <p class="eyebrow text-champagne-dark">{{ session.get_channel_display }} · {{ session.external_session_id }}</p>
+                <h3 class="text-base font-bold text-charcoal">{{ session.customer_name }}{% if session.customer_handle %} ({{ session.customer_handle }}){% endif %}</h3>
+            </div>
+            <button type="button" onclick="this.closest('dialog').close()" class="btn btn-ghost btn-sm btn-circle">
+                <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+        </div>
+
+        <div class="space-y-4 p-5">
+            <div class="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-sand-200 bg-sand-50/70 p-3">
+                {% for msg in session.transcript_json %}
+                <div class="rounded-xl border border-sand-200/80 bg-white p-2.5">
+                    <div class="flex items-center justify-between gap-2 text-[11px]">
+                        <span class="inline-flex items-center gap-1 font-bold text-charcoal">
+                            {% if msg.role == 'AI' %}
+                            <i data-lucide="bot" class="h-3.5 w-3.5 text-sage"></i>
+                            {% else %}
+                            <i data-lucide="user" class="h-3.5 w-3.5 text-champagne-dark"></i>
+                            {% endif %}
+                            {{ msg.sender|default:msg.role }}
+                        </span>
+                        <span class="font-mono text-[10px] text-charcoal-subtle">{{ msg.timestamp }}</span>
+                    </div>
+                    <p class="mt-1 whitespace-pre-line text-xs text-charcoal">{% if msg.text %}{{ msg.text }}{% elif msg.message %}{{ msg.message }}{% endif %}</p>
+                </div>
+                {% empty %}
+                <p class="text-xs text-charcoal-muted">Belum ada riwayat pesan pada sesi ini.</p>
+                {% endfor %}
+            </div>
+
+            <form method="post" action="{% url 'portal:omnichannel_session_update' session.id %}" class="space-y-3 border-t border-sand-200 pt-3">
+                {% csrf_token %}
+                <input type="hidden" name="update_follow_up_flags" value="1">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div class="field-luxury">
+                        <label class="label py-1 text-xs font-semibold">Status Sesi</label>
+                        <select name="status" class="select select-bordered select-sm w-full rounded-xl bg-white">
+                            {% for st_val, st_label in omnichannel_status_choices %}
+                            <option value="{{ st_val }}" {% if session.status == st_val %}selected{% endif %}>{{ st_label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2">
+                        <input type="checkbox" name="needs_follow_up" class="checkbox checkbox-sm" {% if session.needs_follow_up %}checked{% endif %}>
+                        <span class="text-xs font-semibold text-amber-900">Perlu Di-Up</span>
+                    </label>
+                    <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-sand-200 bg-white px-3 py-2">
+                        <input type="checkbox" name="follow_up_resolved" class="checkbox checkbox-sm" {% if session.follow_up_resolved %}checked{% endif %}>
+                        <span class="text-xs font-semibold text-charcoal">Sudah Di-Up</span>
+                    </label>
+                </div>
+
+                <div class="field-luxury">
+                    <label class="label py-1 text-xs font-semibold">Catatan Alasan Follow-Up</label>
+                    <input type="text" name="follow_up_reason" value="{{ session.follow_up_reason }}"
+                           class="input input-bordered input-sm w-full rounded-xl bg-white text-xs">
+                </div>
+
+                <div class="field-luxury">
+                    <label class="label py-1 text-xs font-semibold">Balasan Tambahan Admin / SPOC (Opsional)</label>
+                    <textarea name="staff_reply" rows="2" placeholder="Catat tindak lanjut atau balasan manual untuk pelanggan..."
+                              class="textarea textarea-bordered w-full rounded-xl bg-white text-xs"></textarea>
+                </div>
+
+                <div class="modal-footer-luxury flex items-center justify-end gap-2">
+                    <button type="button" onclick="this.closest('dialog').close()" class="btn btn-ghost btn-sm rounded-xl">Tutup</button>
+                    <button type="submit" class="btn btn-sm rounded-xl border-0 btn-charcoal-luxury">
+                        <i data-lucide="save" class="h-3.5 w-3.5"></i>
+                        Simpan Audit Sesi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</dialog>
+{% endfor %}
+
+<!-- ====================================================================== -->
+<!-- MODAL: SIMULASI CHAT MASUK LOKAL (TANPA API KEY EKSTERNAL)             -->
+<!-- ====================================================================== -->
+<dialog id="omniSimulateModal" class="modal">
+    <div class="modal-box modal-luxury max-w-lg p-0">
+        <div class="modal-header-luxury flex items-center justify-between px-5 py-4">
+            <div>
+                <p class="eyebrow text-champagne-dark">Simulasi Omnichannel Lokal</p>
+                <h3 class="text-base font-bold text-charcoal">Uji Percakapan &amp; Deteksi Perlu Di-Up</h3>
+            </div>
+            <button type="button" onclick="this.closest('dialog').close()" class="btn btn-ghost btn-sm btn-circle">
+                <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+        </div>
+        <form method="post" action="{% url 'portal:omnichannel_simulate' %}" class="space-y-3 p-5">
+            {% csrf_token %}
+            <input type="hidden" name="tenant_slug" value="{{ active_tenant.slug }}">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="field-luxury">
+                    <label class="label py-1 text-xs font-semibold">Channel</label>
+                    <select name="channel" class="select select-bordered select-sm w-full rounded-xl bg-white">
+                        {% for code, label in omnichannel_channel_choices %}
+                        <option value="{{ code }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="field-luxury">
+                    <label class="label py-1 text-xs font-semibold">Status Awal Sesi</label>
+                    <select name="status" class="select select-bordered select-sm w-full rounded-xl bg-white">
+                        {% for st_val, st_label in omnichannel_status_choices %}
+                        <option value="{{ st_val }}">{{ st_label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="field-luxury">
+                    <label class="label py-1 text-xs font-semibold">Nama Pelanggan</label>
+                    <input type="text" name="customer_name" required placeholder="Contoh: Rina Sari"
+                           class="input input-bordered input-sm w-full rounded-xl bg-white">
+                </div>
+                <div class="field-luxury">
+                    <label class="label py-1 text-xs font-semibold">Handle / Nomor WA</label>
+                    <input type="text" name="customer_handle" placeholder="+62 812... / @username"
+                           class="input input-bordered input-sm w-full rounded-xl bg-white">
+                </div>
+            </div>
+            <div class="field-luxury">
+                <label class="label py-1 text-xs font-semibold">Pesan Pelanggan</label>
+                <textarea name="message" rows="2" required placeholder="Contoh: Kak, saya mau booking jadwal konsultasi dan tanya promo cicilan."
+                          class="textarea textarea-bordered w-full rounded-xl bg-white text-xs"></textarea>
+            </div>
+            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5">
+                <input type="checkbox" name="needs_follow_up" class="checkbox checkbox-sm">
+                <span class="text-xs font-semibold text-amber-900">Tandai eksplisit sebagai Perlu Di-Up</span>
+            </label>
+            <div class="field-luxury">
+                <label class="label py-1 text-xs font-semibold">Alasan Follow-Up (Opsional)</label>
+                <input type="text" name="follow_up_reason" placeholder="Otomatis terisi jika cocok kata kunci follow-up"
+                       class="input input-bordered input-sm w-full rounded-xl bg-white text-xs">
+            </div>
+            <div class="modal-footer-luxury flex items-center justify-end gap-2 pt-2">
+                <button type="button" onclick="this.closest('dialog').close()" class="btn btn-ghost btn-sm rounded-xl">Batal</button>
+                <button type="submit" class="btn btn-sm rounded-xl border-0 btn-charcoal-luxury">
+                    <i data-lucide="play-circle" class="h-3.5 w-3.5"></i>
+                    Jalankan Simulasi
+                </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<!-- ====================================================================== -->
+<!-- MODAL: INFO INTEGRASI WEBHOOK n8n.mustdhiya.com                        -->
+<!-- ====================================================================== -->
+<dialog id="omniWebhookInfoModal" class="modal">
+    <div class="modal-box modal-luxury max-w-lg p-0">
+        <div class="modal-header-luxury flex items-center justify-between px-5 py-4">
+            <div>
+                <p class="eyebrow text-champagne-dark">Integrasi n8n.mustdhiya.com</p>
+                <h3 class="text-base font-bold text-charcoal">Endpoint Webhook Omnichannel AI CS</h3>
+            </div>
+            <button type="button" onclick="this.closest('dialog').close()" class="btn btn-ghost btn-sm btn-circle">
+                <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+        </div>
+        <div class="space-y-3 p-5 text-xs">
+            <div class="rounded-xl border border-sand-200 bg-sand-50 p-3">
+                <p class="font-semibold text-charcoal">Endpoint &amp; Header Autentikasi</p>
+                <p class="mt-1 font-mono text-[11px] text-charcoal">POST {{ omnichannel_webhook_url }}</p>
+                <p class="mt-1 font-mono text-[11px] text-charcoal-muted">Header: X-MDT-Webhook-Token: &lt;MDT_OMNICHANNEL_WEBHOOK_SECRET&gt;</p>
+                <p class="mt-1 text-[11px] text-charcoal-subtle">Tenant aktif: <span class="font-mono font-semibold">{{ active_tenant.slug }}</span></p>
+            </div>
+            <div class="rounded-xl border border-sand-200 bg-white p-3">
+                <p class="font-semibold text-charcoal">Channel Valid</p>
+                <p class="mt-1 font-mono text-[11px] text-charcoal-muted">WHATSAPP, TELEGRAM, INSTAGRAM, SHOPEE, TOKOPEDIA, TIKTOK</p>
+            </div>
+            <div class="rounded-xl border border-sand-200 bg-white p-3">
+                <p class="font-semibold text-charcoal">Workflow Siap Import</p>
+                <p class="mt-1 font-mono text-[11px] text-charcoal-muted">n8n/omnichannel_ai_cs_webhook_n8n_mustdhiya.json</p>
+            </div>
+            <div class="flex justify-end pt-1">
+                <button type="button" onclick="this.closest('dialog').close()" class="btn btn-sm rounded-xl border-0 btn-charcoal-luxury">Tutup</button>
+            </div>
+        </div>
+    </div>
+</dialog>
+
+<script>
+function filterOmniSessionsClient() {
+    var input = document.getElementById('omniSearchInput');
+    if (!input) return;
+    var query = (input.value || '').trim().toLowerCase();
+    var rows = document.querySelectorAll('#omni-audit-sessions .omni-session-row');
+    for (var i = 0; i < rows.length; i++) {
+        var hay = (rows[i].getAttribute('data-omni-search') || '').toLowerCase();
+        rows[i].style.display = (!query || hay.indexOf(query) !== -1) ? '' : 'none';
+    }
+}
+</script>

@@ -1,59 +1,263 @@
 /**
  * ============================================================================
- * MUST DHIYA TECH — NODE-BASED ISOMETRIC VIRTUAL OFFICE ENGINE
+ * MUST DHIYA TECH VIRTUAL OFFICE ENGINE (v9 — 5 Architecturally Distinct
+ * Division Rooms, True Seated-in-Chair Character Rendering & Animation,
+ * 5 Employees per Room (25 Total), 3D Kotak Tugas Ruangan & Web Audio)
  * ============================================================================
- * Architecture:
- * 1. IsometricEngine & CameraController (world <-> screen, pan, zoom-to-cursor)
- * 2. CollisionManager & AStarPathfinder (12x12 walkable grid, furniture avoidance)
- * 3. NodeRegistry & SceneGraph (room-node, furniture-node, equipment-node,
- *    agent-node, decoration-node, interactive-node, effect-node, ui-node)
- * 4. PixelCharacterRenderer (5 distinct human pixel-art agents, 10 animation states,
- *    blinking, typing, coffee mug, headset, hijab/glasses, 4-direction facing)
- * 5. ParticleAndPacketEngine (Kanban-to-desk curved data packets, ripples, confetti)
- * 6. TaskAndQuotaSync (Single-source-of-truth AJAX completion lock, rollback on error)
  */
 (function () {
-    'use strict';
+    const canvas = document.getElementById('officeParticleCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
 
     const stateEl = document.getElementById('mdt-office-state-data');
-    const canvas = document.getElementById('officeParticleCanvas');
-    if (!stateEl || !canvas) return;
-
-    let officeData = {};
-    try {
-        officeData = JSON.parse(stateEl.textContent || '{}');
-    } catch (err) {
-        console.error('Failed to parse office state JSON:', err);
-        return;
+    let officeState = { tenant_name: 'PT MDT', spoc_name: 'Fitri Nur Andriyani', counts: {}, agents: [], tickets: [] };
+    if (stateEl) {
+        try {
+            officeState = JSON.parse(stateEl.textContent);
+        } catch (err) {
+            console.warn('Could not parse mdt-office-state-data:', err);
+        }
     }
 
-    const ctx = canvas.getContext('2d');
-    const avatarCanvas = document.getElementById('inspectorAvatarCanvas');
-    const avatarCtx = avatarCanvas ? avatarCanvas.getContext('2d') : null;
+    // ========================================================================
+    // 1. WEB AUDIO SYNTHESIZER (Footsteps, Task Complete Fanfare, UI Clicks)
+    // ========================================================================
+    let audioCtx = null;
+    let isSoundEnabled = true;
+    let lastFootstepSoundAt = 0;
 
-    // ========================================================================
-    // 1. ASSET LOADER (Loads modular isometric sprites with procedural fallback)
-    // ========================================================================
-    const ASSET_PATHS = {
-        floorWood: '/static/portal/img/assets/tile_floor_wood.png',
-        wallMustDhiya: '/static/portal/img/assets/wall_mustdhiya_logo.png',
-        windowSunset: '/static/portal/img/assets/window_sunset.png',
-        doorOffice: '/static/portal/img/assets/door_office.png',
-        cubicles: '/static/portal/img/assets/workstation_cubicles.png',
-    };
-    const loadedSprites = {};
-    Object.keys(ASSET_PATHS).forEach(function (key) {
-        const img = new Image();
-        img.src = ASSET_PATHS[key];
-        loadedSprites[key] = img;
+    function ensureAudioContext() {
+        if (!isSoundEnabled) return null;
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        if (!audioCtx) {
+            try {
+                audioCtx = new AudioContextClass();
+            } catch (e) {
+                return null;
+            }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(function () {});
+        }
+        return audioCtx;
+    }
+
+    ['pointerdown', 'keydown'].forEach(function (evtName) {
+        window.addEventListener(evtName, function () {
+            ensureAudioContext();
+        }, { passive: true });
     });
 
+    const sfx = {
+        playFootstep: function (nowMs) {
+            if (!isSoundEnabled) return;
+            if (nowMs - lastFootstepSoundAt < 230) return;
+            const ac = ensureAudioContext();
+            if (!ac || ac.state !== 'running') return;
+            lastFootstepSoundAt = nowMs;
+
+            const t = ac.currentTime;
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+
+            const isLeftFoot = Math.floor(nowMs / 230) % 2 === 0;
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(isLeftFoot ? 145 : 168, t);
+            osc.frequency.exponentialRampToValueAtTime(52, t + 0.045);
+
+            gain.gain.setValueAtTime(0.08, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(t);
+            osc.stop(t + 0.055);
+        },
+
+        playTaskComplete: function () {
+            if (!isSoundEnabled) return;
+            const ac = ensureAudioContext();
+            if (!ac) return;
+
+            const notes = [523.25, 659.25, 783.99, 1046.50];
+            notes.forEach(function (freq, idx) {
+                const t = ac.currentTime + idx * 0.085;
+                const osc = ac.createOscillator();
+                const gain = ac.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, t);
+
+                gain.gain.setValueAtTime(0.001, t);
+                gain.gain.linearRampToValueAtTime(0.15, t + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.36);
+
+                osc.connect(gain);
+                gain.connect(ac.destination);
+                osc.start(t);
+                osc.stop(t + 0.38);
+            });
+        },
+
+        playClick: function (pitchMultiplier) {
+            if (!isSoundEnabled) return;
+            const ac = ensureAudioContext();
+            if (!ac) return;
+            const mult = pitchMultiplier || 1.0;
+            const t = ac.currentTime;
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(540 * mult, t);
+            osc.frequency.exponentialRampToValueAtTime(820 * mult, t + 0.045);
+
+            gain.gain.setValueAtTime(0.07, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(t);
+            osc.stop(t + 0.055);
+        },
+
+        playCommandDispatch: function () {
+            if (!isSoundEnabled) return;
+            const ac = ensureAudioContext();
+            if (!ac) return;
+            [440, 660].forEach(function (freq, idx) {
+                const t = ac.currentTime + idx * 0.06;
+                const osc = ac.createOscillator();
+                const gain = ac.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, t);
+                gain.gain.setValueAtTime(0.06, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+                osc.connect(gain);
+                gain.connect(ac.destination);
+                osc.start(t);
+                osc.stop(t + 0.13);
+            });
+        },
+    };
+
     // ========================================================================
-    // 2. ISOMETRIC ENGINE & CAMERA CONTROLLER
+    // 2. SPRITE REGISTRY (128px Isometric + 8-Frame Spin + 6-Frame 25-Agent Sheet)
     // ========================================================================
-    const GRID_SIZE = 12; // 12x12 isometric tile grid (0..11, 0..11)
-    const TILE_W = 64;
-    const TILE_H = 32;
+    const KIT_ISO_BASE = '/static/portal/img/assets/office_kit/isometric/png_128/';
+    const KIT_SPIN_BASE = '/static/portal/img/assets/office_kit/spin/';
+
+    const KIT_ITEMS = {
+        office_desk:       'office_furniture/office_desk',
+        standing_desk:     'office_furniture/standing_desk',
+        office_chair:      'office_furniture/office_chair',
+        filing_cabinet:    'office_furniture/filing_cabinet',
+        bookshelf:         'office_furniture/bookshelf',
+        whiteboard:        'office_furniture/whiteboard',
+        cork_board:        'office_furniture/cork_board',
+        waste_bin:         'office_furniture/waste_bin',
+        coat_rack:         'office_furniture/coat_rack',
+        water_cooler:      'office_furniture/water_cooler',
+
+        office_monitor:    'office_tech/office_monitor',
+        office_keyboard:   'office_tech/office_keyboard',
+        desk_phone:        'office_tech/desk_phone',
+        laser_printer:     'office_tech/laser_printer',
+        desk_lamp:         'office_tech/desk_lamp',
+        paper_shredder:    'office_tech/paper_shredder',
+        projector:         'office_tech/projector',
+        desk_speakerphone: 'office_tech/desk_speakerphone',
+        document_scanner:  'office_tech/document_scanner',
+
+        coffee_machine:    'break_room/coffee_machine',
+        office_mug:        'break_room/office_mug',
+        potted_plant:      'break_room/potted_plant',
+        desk_fan:          'break_room/desk_fan',
+        vending_snack:     'break_room/vending_snack',
+
+        clipboard:         'stationery/clipboard',
+        paper_ream:        'stationery/paper_ream',
+        ring_binder:       'stationery/ring_binder',
+        sticky_notes:      'stationery/sticky_notes',
+        pen_cup:           'stationery/pen_cup',
+    };
+
+    const sprites = {};
+    const spinSprites = {};
+
+    Object.keys(KIT_ITEMS).forEach(function (key) {
+        const rel = KIT_ITEMS[key];
+        const isoImg = new Image();
+        isoImg.src = KIT_ISO_BASE + rel + '.png';
+        sprites[key] = isoImg;
+
+        const spinImg = new Image();
+        spinImg.src = KIT_SPIN_BASE + rel + '_spin.png';
+        spinSprites[key] = spinImg;
+    });
+
+    const wallLeftImg = new Image();
+    wallLeftImg.src = '/static/portal/img/assets/wall_mustdhiya_left.png?v=20261118_v9';
+    sprites.wall_mustdhiya_left = wallLeftImg;
+
+    const agentSheetImg = new Image();
+    agentSheetImg.src = '/static/portal/img/assets/agents_pixel_sheet.png?v=20261118_v9';
+    sprites.agents_pixel_sheet = agentSheetImg;
+
+    function isSpriteReady(key) {
+        const sp = sprites[key];
+        return Boolean(sp && sp.complete && sp.naturalWidth > 0);
+    }
+
+    function isSpinReady(key) {
+        const sp = spinSprites[key];
+        return Boolean(sp && sp.complete && sp.naturalWidth >= 512);
+    }
+
+    function drawKitSpriteRotated(spriteKey, sx, sy, drawW, drawH, rotFrame) {
+        const rot = ((Math.round(rotFrame || 0) % 8) + 8) % 8;
+        const w = drawW;
+        const h = drawH || drawW;
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+
+        if (rot === 0 && isSpriteReady(spriteKey)) {
+            const sp = sprites[spriteKey];
+            ctx.drawImage(sp, sx - w * 0.5, sy - h + h * 0.16, w, h);
+            ctx.restore();
+            return true;
+        }
+
+        if (isSpinReady(spriteKey)) {
+            const spSpin = spinSprites[spriteKey];
+            ctx.drawImage(
+                spSpin,
+                rot * 64, 0, 64, 64,
+                sx - w * 0.5, sy - h + h * 0.16, w, h
+            );
+            ctx.restore();
+            return true;
+        }
+
+        if (isSpriteReady(spriteKey)) {
+            const sp = sprites[spriteKey];
+            ctx.drawImage(sp, sx - w * 0.5, sy - h + h * 0.16, w, h);
+            ctx.restore();
+            return true;
+        }
+
+        ctx.restore();
+        return false;
+    }
+
+    // ========================================================================
+    // 3. 14x14 ISOMETRIC ENGINE & CAMERA
+    // ========================================================================
+    const GRID_SIZE = 14;
+    const TILE_W = 74;
+    const TILE_H = 37;
 
     const camera = {
         zoom: 1.0,
@@ -66,87 +270,376 @@
     };
 
     function getOrigin() {
-        const w = canvas.clientWidth || 900;
-        const h = canvas.clientHeight || 500;
+        const w = canvas.clientWidth || 960;
+        const h = canvas.clientHeight || 520;
+        const autoScale = Math.min(w / 1080, h / 560);
+        const effZoom = camera.zoom * Math.max(0.72, Math.min(1.15, autoScale));
         return {
             x: w * 0.50 + camera.panX,
             y: h * 0.17 + camera.panY,
+            effZoom: effZoom,
         };
     }
 
-    // Convert isometric grid (gx, gy, gz) to screen pixel coordinates
     function isoToScreen(gx, gy, gz) {
-        const origin = getOrigin();
-        const z = gz || 0;
-        const sx = (gx - gy) * (TILE_W * 0.5) * camera.zoom + origin.x;
-        const sy = ((gx + gy) * (TILE_H * 0.5) - z) * camera.zoom + origin.y;
-        return { x: sx, y: sy };
+        const o = getOrigin();
+        const s = o.effZoom;
+        const tw = TILE_W * s;
+        const th = TILE_H * s;
+        return {
+            x: o.x + (gx - gy) * (tw * 0.5),
+            y: o.y + (gx + gy) * (th * 0.5) - (gz || 0) * s,
+            s: s,
+        };
     }
 
-    // Convert screen pixel coordinates (sx, sy) to isometric grid (gx, gy)
     function screenToIso(sx, sy) {
-        const origin = getOrigin();
-        const dx = (sx - origin.x) / camera.zoom;
-        const dy = (sy - origin.y) / camera.zoom;
-        const gx = (dx / (TILE_W * 0.5) + dy / (TILE_H * 0.5)) * 0.5;
-        const gy = (dy / (TILE_H * 0.5) - dx / (TILE_W * 0.5)) * 0.5;
+        const o = getOrigin();
+        const s = o.effZoom;
+        const tw = TILE_W * s;
+        const th = TILE_H * s;
+        const dx = sx - o.x;
+        const dy = sy - o.y;
+        const gx = (dx / (tw * 0.5) + dy / (th * 0.5)) * 0.5;
+        const gy = (dy / (th * 0.5) - dx / (tw * 0.5)) * 0.5;
         return { gx: gx, gy: gy };
     }
 
-    function resizeCanvas() {
-        const rect = canvas.parentElement.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.max(rect.width * dpr, 320);
-        canvas.height = Math.max(rect.height * dpr, 260);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    function roundRect(targetCtx, x, y, w, h, r) {
+        targetCtx.beginPath();
+        targetCtx.moveTo(x + r, y);
+        targetCtx.arcTo(x + w, y, x + w, y + h, r);
+        targetCtx.arcTo(x + w, y + h, x, y + h, r);
+        targetCtx.arcTo(x, y + h, x, y, r);
+        targetCtx.arcTo(x, y, x + w, y, r);
+        targetCtx.closePath();
     }
-    resizeCanvas();
-    window.addEventListener('resize', resizeCanvas);
 
-    // ========================================================================
-    // 3. COLLISION MANAGER & A* PATHFINDING ENGINE
-    // ========================================================================
-    const collisionGrid = Array.from({ length: GRID_SIZE }, function () {
-        return Array(GRID_SIZE).fill(false);
-    });
+    function drawIsoPrism(gx, gy, gz, wTiles, dTiles, hPx, topColor, leftColor, rightColor, strokeColor) {
+        const p00 = isoToScreen(gx, gy, gz);
+        const p10 = isoToScreen(gx + wTiles, gy, gz);
+        const p11 = isoToScreen(gx + wTiles, gy + dTiles, gz);
+        const p01 = isoToScreen(gx, gy + dTiles, gz);
+        const h = hPx * p00.s;
 
-    function setBlocked(gx, gy, blocked) {
-        const ix = Math.round(gx);
-        const iy = Math.round(gy);
-        if (ix >= 0 && ix < GRID_SIZE && iy >= 0 && iy < GRID_SIZE) {
-            collisionGrid[iy][ix] = Boolean(blocked);
+        ctx.fillStyle = leftColor;
+        ctx.beginPath();
+        ctx.moveTo(p01.x, p01.y - h);
+        ctx.lineTo(p11.x, p11.y - h);
+        ctx.lineTo(p11.x, p11.y);
+        ctx.lineTo(p01.x, p01.y);
+        ctx.closePath();
+        ctx.fill();
+        if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.lineWidth = 1; ctx.stroke(); }
+
+        ctx.fillStyle = rightColor;
+        ctx.beginPath();
+        ctx.moveTo(p11.x, p11.y - h);
+        ctx.lineTo(p10.x, p10.y - h);
+        ctx.lineTo(p10.x, p10.y);
+        ctx.lineTo(p11.x, p11.y);
+        ctx.closePath();
+        ctx.fill();
+        if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.lineWidth = 1; ctx.stroke(); }
+
+        ctx.fillStyle = topColor;
+        ctx.beginPath();
+        ctx.moveTo(p00.x, p00.y - h);
+        ctx.lineTo(p10.x, p10.y - h);
+        ctx.lineTo(p11.x, p11.y - h);
+        ctx.lineTo(p01.x, p01.y - h);
+        ctx.closePath();
+        ctx.fill();
+        if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.lineWidth = 1; ctx.stroke(); }
+
+        return {
+            center: { x: p11.x, y: p11.y - h * 0.5 },
+            top: { x: (p00.x + p11.x) * 0.5, y: (p00.y + p11.y) * 0.5 - h },
+            s: p00.s,
+        };
+    }
+
+    function drawIsoFloorZone(gx, gy, wTiles, dTiles, fillColor, strokeColor) {
+        const p00 = isoToScreen(gx, gy, 0);
+        const p10 = isoToScreen(gx + wTiles, gy, 0);
+        const p11 = isoToScreen(gx + wTiles, gy + dTiles, 0);
+        const p01 = isoToScreen(gx, gy + dTiles, 0);
+        ctx.fillStyle = fillColor;
+        ctx.beginPath();
+        ctx.moveTo(p00.x, p00.y);
+        ctx.lineTo(p10.x, p10.y);
+        ctx.lineTo(p11.x, p11.y);
+        ctx.lineTo(p01.x, p01.y);
+        ctx.closePath();
+        ctx.fill();
+        if (strokeColor) {
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
         }
+    }
+
+    // ========================================================================
+    // 4. FIVE ARCHITECTURALLY DISTINCT DIVISION ROOMS (Unique Desk Layouts!)
+    // ========================================================================
+    const ROOM_CONFIGS = {
+        // --------------------------------------------------------------------
+        // ROOM 01: CS WA & AI — Call-Center Parallel Row Formation + Live SLA Wall
+        // --------------------------------------------------------------------
+        CS_AI: {
+            code: 'CS_AI',
+            roomTitle: 'Ruang 01 · Command Center CS WhatsApp & AI RAG',
+            shortTitle: 'Ruang CS WA & AI',
+            accentColor: '#10B981',
+            accentDark: '#047857',
+            carpetColor: 'rgba(16, 185, 129, 0.14)',
+            borderColor: 'rgba(16, 185, 129, 0.45)',
+            badgeBg: 'rgba(6, 95, 70, 0.94)',
+            floorStops: ['#DFB48B', '#CA996B', '#B68352'],
+            rightWallColor: '#ECFDF5',
+            wainscotColor: '#A7F3D0',
+            deskProp: 'desk_phone',
+            wallDisplayTitle: 'WHATSAPP AI QUEUE · SLA 1.2 MENIT · UPTIME 99.9%',
+            // 3 Parallel Call-Pods in Back Row (rot=0) + 2 Supervisor/QA Desks in Front Row (rot=2)
+            deskSlots: [
+                { gx: 3, gy: 4,  rot: 0, approachGx: 2, approachGy: 5,  breakGx: 10, breakGy: 2 },
+                { gx: 6, gy: 4,  rot: 0, approachGx: 5, approachGy: 5,  breakGx: 10, breakGy: 3 },
+                { gx: 9, gy: 4,  rot: 0, approachGx: 8, approachGy: 5,  breakGx: 11, breakGy: 2 },
+                { gx: 4, gy: 9,  rot: 2, approachGx: 3, approachGy: 8,  breakGx: 11, breakGy: 3 },
+                { gx: 8, gy: 9,  rot: 2, approachGx: 7, approachGy: 8,  breakGx: 12, breakGy: 3 },
+            ],
+            members: [
+                { id: 'agent-cs-ai',     name: 'Alya (Lead CS AI)',      role: 'Lead CS WhatsApp & SLA Supervisor', sheetRow: 0 },
+                { id: 'cs-rag-bima',     name: 'Bima (RAG Engineer)',    role: 'Flowise RAG & Prompt Engineer',     sheetRow: 1 },
+                { id: 'cs-triage-citra', name: 'Citra (Medical Triage)', role: 'Clinic Consultation & Triage AI',   sheetRow: 2 },
+                { id: 'cs-book-daffa',   name: 'Daffa (Booking Spec)',   role: 'Reservation & Follow-Up Specialist',sheetRow: 3 },
+                { id: 'cs-qa-elena',     name: 'Elena (QA & Audit)',     role: 'Conversation QA & Escalation Lead', sheetRow: 4 },
+            ],
+        },
+
+        // --------------------------------------------------------------------
+        // ROOM 02: MEDIA & KONTEN — Green-Screen Cyclorama Stage + Editing Bays
+        // --------------------------------------------------------------------
+        MEDIA_CONTENT: {
+            code: 'MEDIA_CONTENT',
+            roomTitle: 'Ruang 02 · Creative Production House & Green-Screen Studio',
+            shortTitle: 'Ruang Media & Konten',
+            accentColor: '#3B82F6',
+            accentDark: '#1D4ED8',
+            carpetColor: 'rgba(59, 130, 246, 0.14)',
+            borderColor: 'rgba(59, 130, 246, 0.45)',
+            badgeBg: 'rgba(30, 64, 175, 0.94)',
+            floorStops: ['#E8CEA8', '#D3B087', '#BC9468'],
+            rightWallColor: '#EFF6FF',
+            wainscotColor: '#BFDBFE',
+            deskProp: 'desk_lamp',
+            wallDisplayTitle: 'CREATIVE STUDIO · GREEN-SCREEN STAGE & REELS BAY',
+            // Left side (gx=1..4) is the Green-Screen Cyclorama Stage! Desks are on the Center & Right Editing Bays!
+            deskSlots: [
+                { gx: 5, gy: 4,  rot: 6, approachGx: 6, approachGy: 5,  breakGx: 10, breakGy: 2 },
+                { gx: 5, gy: 8,  rot: 6, approachGx: 6, approachGy: 9,  breakGx: 10, breakGy: 3 },
+                { gx: 9, gy: 4,  rot: 0, approachGx: 8, approachGy: 5,  breakGx: 11, breakGy: 2 },
+                { gx: 9, gy: 7,  rot: 0, approachGx: 8, approachGy: 8,  breakGx: 11, breakGy: 3 },
+                { gx: 9, gy: 10, rot: 0, approachGx: 8, approachGy: 11, breakGx: 12, breakGy: 3 },
+            ],
+            members: [
+                { id: 'agent-media',       name: 'Raka (Creative Lead)',   role: 'Creative Director & Art Lead',      sheetRow: 5 },
+                { id: 'media-reels-sinta', name: 'Sinta (Reels Editor)',   role: 'Short Video & Reels HTPC Producer', sheetRow: 6 },
+                { id: 'media-des-taufik',  name: 'Taufik (Visual Design)', role: 'Carousel & Key Visual Designer',    sheetRow: 7 },
+                { id: 'media-copy-vina',   name: 'Vina (Copywriter)',      role: 'Direct-Response Hook Copywriter',   sheetRow: 8 },
+                { id: 'media-mot-yoga',    name: 'Yoga (Motion Artist)',   role: 'Motion Graphics & Color Grader',    sheetRow: 9 },
+            ],
+        },
+
+        // --------------------------------------------------------------------
+        // ROOM 03: WORKFLOW N8N — Cyber NOC Data Center + 4 Server Racks Vault
+        // --------------------------------------------------------------------
+        WORKFLOW_AUTO: {
+            code: 'WORKFLOW_AUTO',
+            roomTitle: 'Ruang 03 · NOC Data Center & n8n Automation Lab',
+            shortTitle: 'Ruang Workflow n8n',
+            accentColor: '#F59E0B',
+            accentDark: '#B45309',
+            carpetColor: 'rgba(245, 158, 11, 0.16)',
+            borderColor: 'rgba(245, 158, 11, 0.48)',
+            badgeBg: 'rgba(146, 64, 14, 0.94)',
+            floorStops: ['#334155', '#1E293B', '#0F172A'],
+            rightWallColor: '#1E293B',
+            wainscotColor: '#0F172A',
+            deskProp: 'desk_fan',
+            wallDisplayTitle: 'NOC DATA CENTER · N8N + FLOWISE + PGVECTOR CLUSTER',
+            // Back zone (gy=1..3) is the 4-Rack Server Vault! Desks form a tactical NOC Arc facing NE (rot=4) & SW (rot=0)!
+            deskSlots: [
+                { gx: 3, gy: 6,  rot: 4, approachGx: 4, approachGy: 5,  breakGx: 10, breakGy: 2 },
+                { gx: 3, gy: 10, rot: 4, approachGx: 4, approachGy: 9,  breakGx: 10, breakGy: 3 },
+                { gx: 6, gy: 8,  rot: 4, approachGx: 7, approachGy: 7,  breakGx: 11, breakGy: 2 },
+                { gx: 9, gy: 5,  rot: 0, approachGx: 8, approachGy: 6,  breakGx: 11, breakGy: 3 },
+                { gx: 9, gy: 9,  rot: 0, approachGx: 8, approachGy: 10, breakGx: 12, breakGy: 3 },
+            ],
+            members: [
+                { id: 'agent-workflow', name: 'Dimas (n8n Architect)',  role: 'Principal n8n Workflow Architect',  sheetRow: 10 },
+                { id: 'wf-crm-farah',   name: 'Farah (CRM Integrator)', role: 'CRM & Google Sheets Sync Engineer', sheetRow: 11 },
+                { id: 'wf-wa-gilang',   name: 'Gilang (WA Gateway)',    role: 'WhatsApp Webhook & API Engineer',   sheetRow: 12 },
+                { id: 'wf-db-hana',     name: 'Hana (Vector DBA)',      role: 'PostgreSQL pgvector & RAG DBA',     sheetRow: 13 },
+                { id: 'wf-qa-indra',    name: 'Indra (Reliability)',    role: 'Webhook Latency & Error Monitor',   sheetRow: 14 },
+            ],
+        },
+
+        // --------------------------------------------------------------------
+        // ROOM 04: WEB & SEO — Silicon-Valley Agile Squad Pods + Demo Lounge
+        // --------------------------------------------------------------------
+        WEB_SEO: {
+            code: 'WEB_SEO',
+            roomTitle: 'Ruang 04 · Full-Stack Web Engineering & SEO War Room',
+            shortTitle: 'Ruang Web & SEO',
+            accentColor: '#8B5CF6',
+            accentDark: '#5B21B6',
+            carpetColor: 'rgba(139, 92, 246, 0.14)',
+            borderColor: 'rgba(139, 92, 246, 0.45)',
+            badgeBg: 'rgba(91, 33, 182, 0.94)',
+            floorStops: ['#CE9A69', '#B88250', '#9F6B3B'],
+            rightWallColor: '#F5F3FF',
+            wainscotColor: '#DDD6FE',
+            deskProp: 'desk_speakerphone',
+            wallDisplayTitle: 'CORE WEB VITALS 99/100 · TECHNICAL SEO & CRO LAB',
+            // Back-to-Back Agile Dev Pods + Front CRO Pod
+            deskSlots: [
+                { gx: 3, gy: 4,  rot: 6, approachGx: 4, approachGy: 5,  breakGx: 10, breakGy: 2 },
+                { gx: 6, gy: 4,  rot: 0, approachGx: 5, approachGy: 5,  breakGx: 10, breakGy: 3 },
+                { gx: 6, gy: 8,  rot: 6, approachGx: 7, approachGy: 9,  breakGx: 11, breakGy: 2 },
+                { gx: 9, gy: 5,  rot: 0, approachGx: 8, approachGy: 6,  breakGx: 11, breakGy: 3 },
+                { gx: 9, gy: 10, rot: 2, approachGx: 8, approachGy: 9,  breakGx: 12, breakGy: 3 },
+            ],
+            members: [
+                { id: 'agent-web-seo', name: 'Kevin (Web Architect)',  role: 'Lead Full-Stack Web Architect',     sheetRow: 15 },
+                { id: 'web-ui-laras',  name: 'Laras (UI/UX Engineer)', role: 'Frontend UI/UX & Conversion Dev',   sheetRow: 16 },
+                { id: 'web-seo-miko',  name: 'Miko (SEO Strategist)',  role: 'Technical SEO & Schema Specialist', sheetRow: 17 },
+                { id: 'web-spd-nadia', name: 'Nadia (Cloud DevOps)',   role: 'PageSpeed & Edge Caching Engineer', sheetRow: 18 },
+                { id: 'web-cro-oscar', name: 'Oscar (CRO Analyst)',    role: 'Landing Page Funnel & CRO Analyst', sheetRow: 19 },
+            ],
+        },
+
+        // --------------------------------------------------------------------
+        // ROOM 05: SPOC & HQ — Executive Boardroom Table in Center + Perimeter Suite
+        // --------------------------------------------------------------------
+        HQ_SPOC: {
+            code: 'HQ_SPOC',
+            roomTitle: 'Ruang 05 · Executive Boardroom, SPOC & Kanban Hub',
+            shortTitle: 'Ruang SPOC & HQ',
+            accentColor: '#FBBF24',
+            accentDark: '#B45309',
+            carpetColor: 'rgba(217, 119, 6, 0.14)',
+            borderColor: 'rgba(217, 119, 6, 0.45)',
+            badgeBg: 'rgba(28, 25, 23, 0.94)',
+            floorStops: ['#E3C6A2', '#CEAE86', '#B8956B'],
+            rightWallColor: '#FAF3E8',
+            wainscotColor: '#E8D9C3',
+            deskProp: 'clipboard',
+            wallDisplayTitle: 'EXECUTIVE BOARDROOM · SINGLE POINT OF CONTACT (SPOC)',
+            // Perimeter Executive Desks surrounding the Central Conference Table (gx=5.5, gy=6.5)
+            deskSlots: [
+                { gx: 3, gy: 3,  rot: 6, approachGx: 4, approachGy: 4,  breakGx: 10, breakGy: 2 },
+                { gx: 9, gy: 3,  rot: 0, approachGx: 8, approachGy: 4,  breakGx: 10, breakGy: 3 },
+                { gx: 3, gy: 10, rot: 6, approachGx: 4, approachGy: 11, breakGx: 11, breakGy: 2 },
+                { gx: 9, gy: 7,  rot: 0, approachGx: 8, approachGy: 8,  breakGx: 11, breakGy: 3 },
+                { gx: 9, gy: 10, rot: 0, approachGx: 8, approachGy: 11, breakGx: 12, breakGy: 3 },
+            ],
+            members: [
+                { id: 'spoc-fitri',     name: 'Fitri (Lead SPOC)',      role: 'Dedicated SPOC & Operations Lead', sheetRow: 20 },
+                { id: 'hq-pm-ardian',   name: 'Ardian (Sprint PM)',     role: 'Batch Calendar & Sprint Controller',sheetRow: 21 },
+                { id: 'hq-qa-bella',    name: 'Bella (SOP Auditor)',    role: 'Max 2x Revision Guardrail Auditor', sheetRow: 22 },
+                { id: 'hq-tco-chandra', name: 'Chandra (TCO Analyst)',  role: 'Weekly & Monthly TCO Report Lead',  sheetRow: 23 },
+                { id: 'hq-dna-dewi',    name: 'Dewi (Brand DNA Lead)',  role: 'Client Brand DNA & Onboarding',     sheetRow: 24 },
+            ],
+        },
+    };
+
+    let activeRoomKey = 'CS_AI';
+    let sceneNodes = [];
+    let nodeMap = {};
+    let agentNodes = [];
+    const uiLabelsQueue = [];
+    let isLayoutEditMode = false;
+    let isCleanMode = true;
+    let selectedAgentId = 'agent-cs-ai';
+    let selectedObjectNode = null;
+    let hoveredNode = null;
+    let hoveredTile = null;
+    let highlightedDivision = null;
+    const floorRipples = [];
+    const dataPackets = [];
+    let boxPulseTimer = 0;
+
+    // Collision Grid & A* Pathfinding
+    const collisionGrid = [];
+    for (let y = 0; y < GRID_SIZE; y++) {
+        collisionGrid[y] = [];
+        for (let x = 0; x < GRID_SIZE; x++) {
+            collisionGrid[y][x] = false;
+        }
+    }
+
+    function rebuildCollisionGrid() {
+        for (let y = 0; y < GRID_SIZE; y++) {
+            for (let x = 0; x < GRID_SIZE; x++) {
+                collisionGrid[y][x] = false;
+            }
+        }
+        sceneNodes.forEach(function (n) {
+            if (n.collision) {
+                const rx = Math.round(n.gx);
+                const ry = Math.round(n.gy);
+                if (rx >= 0 && rx < GRID_SIZE && ry >= 0 && ry < GRID_SIZE) {
+                    collisionGrid[ry][rx] = true;
+                }
+            }
+        });
     }
 
     function isWalkable(gx, gy) {
-        const ix = Math.round(gx);
-        const iy = Math.round(gy);
-        if (ix < 1 || ix >= GRID_SIZE - 1 || iy < 1 || iy >= GRID_SIZE - 1) return false;
-        return !collisionGrid[iy][ix];
+        const rx = Math.round(gx);
+        const ry = Math.round(gy);
+        if (rx < 1 || rx >= GRID_SIZE - 1 || ry < 1 || ry >= GRID_SIZE - 1) return false;
+        return !collisionGrid[ry][rx];
     }
 
-    function findNearestWalkable(targetGx, targetGy) {
+    function isTileOccupiedByOtherAgent(gx, gy, excludeAgentId) {
+        for (let i = 0; i < agentNodes.length; i++) {
+            const ag = agentNodes[i];
+            if (ag.id === excludeAgentId || ag.metadata.isSeated) continue;
+            const m = ag.metadata;
+            const dest = (m.path && m.path.length > 0) ? m.path[m.path.length - 1] : { gx: Math.round(ag.gx), gy: Math.round(ag.gy) };
+            if (Math.round(dest.gx) === gx && Math.round(dest.gy) === gy) return true;
+            if (Math.round(ag.gx) === gx && Math.round(ag.gy) === gy) return true;
+        }
+        return false;
+    }
+
+    function findNearestWalkable(targetGx, targetGy, excludeAgentId) {
         const tx = Math.max(1, Math.min(GRID_SIZE - 2, Math.round(targetGx)));
         const ty = Math.max(1, Math.min(GRID_SIZE - 2, Math.round(targetGy)));
-        if (isWalkable(tx, ty)) return { gx: tx, gy: ty };
-        const dirs = [
-            [0, 1], [1, 0], [0, -1], [-1, 0],
-            [1, 1], [-1, 1], [1, -1], [-1, -1],
-            [0, 2], [2, 0], [0, -2], [-2, 0],
-        ];
-        for (let i = 0; i < dirs.length; i++) {
-            const nx = tx + dirs[i][0];
-            const ny = ty + dirs[i][1];
-            if (isWalkable(nx, ny)) return { gx: nx, gy: ny };
+        if (isWalkable(tx, ty) && !isTileOccupiedByOtherAgent(tx, ty, excludeAgentId)) {
+            return { gx: tx, gy: ty };
         }
-        return { gx: 5, gy: 5 };
+        for (let r = 1; r <= 5; r++) {
+            for (let dy = -r; dy <= r; dy++) {
+                for (let dx = -r; dx <= r; dx++) {
+                    if (Math.abs(dx) + Math.abs(dy) === 0) continue;
+                    const nx = tx + dx;
+                    const ny = ty + dy;
+                    if (isWalkable(nx, ny) && !isTileOccupiedByOtherAgent(nx, ny, excludeAgentId)) {
+                        return { gx: nx, gy: ny };
+                    }
+                }
+            }
+        }
+        return { gx: tx, gy: ty };
     }
 
-    // A* Pathfinding on the 12x12 Isometric Grid (8-directional with corner-cut guard)
-    function computeAStarPath(startGx, startGy, goalGx, goalGy) {
+    function computeAStarPath(startGx, startGy, goalGx, goalGy, agentId) {
         const s = { gx: Math.round(startGx), gy: Math.round(startGy) };
-        const g = findNearestWalkable(goalGx, goalGy);
-        if (s.gx === g.gx && s.gy === g.gy) return [{ gx: g.gx, gy: g.gy }];
+        const g = findNearestWalkable(goalGx, goalGy, agentId);
+        if (s.gx === g.gx && s.gy === g.gy) return [];
 
         const open = [{ gx: s.gx, gy: s.gy, g: 0, f: Math.hypot(g.gx - s.gx, g.gy - s.gy), parent: null }];
         const closed = new Set();
@@ -162,7 +655,7 @@
         ];
 
         let iterations = 0;
-        while (open.length > 0 && iterations < 200) {
+        while (open.length > 0 && iterations < 240) {
             iterations++;
             open.sort(function (a, b) { return a.f - b.f; });
             const cur = open.shift();
@@ -184,7 +677,6 @@
                 const ny = cur.gy + nb.dy;
                 const nKey = nx + ',' + ny;
                 if (closed.has(nKey) || !isWalkable(nx, ny)) continue;
-                // Prevent cutting corners through diagonal obstacles
                 if (nb.dx !== 0 && nb.dy !== 0) {
                     if (!isWalkable(cur.gx + nb.dx, cur.gy) || !isWalkable(cur.gx, cur.gy + nb.dy)) continue;
                 }
@@ -208,1019 +700,961 @@
         return [{ gx: g.gx, gy: g.gy }];
     }
 
-    // ========================================================================
-    // 4. NODE-BASED SCENE GRAPH & OBJECT REGISTRY
-    // ========================================================================
-    const sceneNodes = [];
-    const nodeMap = {};
-
     function registerNode(spec) {
         const node = {
             id: spec.id,
             type: spec.type || 'furniture-node',
             name: spec.name || spec.id,
-            zone: spec.zone || 'SHARED',
+            shortLabel: spec.shortLabel || spec.name || spec.id,
+            zone: spec.zone || activeRoomKey,
             gx: spec.gx || 0,
             gy: spec.gy || 0,
             gz: spec.gz || 0,
-            x: 0,
-            y: 0,
-            zIndex: spec.zIndex || 0,
-            width: spec.width || 48,
-            height: spec.height || 48,
+            rot: spec.rot !== undefined ? spec.rot : 0,
+            movable: spec.movable !== false && spec.type !== 'room-node' && spec.type !== 'agent-node',
+            rotatable: spec.rotatable !== false && spec.type !== 'room-node' && spec.type !== 'agent-node',
             sprite: spec.sprite || null,
             animation: spec.animation || 'idle',
             state: spec.state || 'active',
             interactive: Boolean(spec.interactive),
             clickable: Boolean(spec.clickable !== false && spec.interactive),
             hoverable: Boolean(spec.hoverable !== false),
-            draggable: Boolean(spec.draggable),
             collision: Boolean(spec.collision),
             approachGx: spec.approachGx !== undefined ? spec.approachGx : spec.gx,
             approachGy: spec.approachGy !== undefined ? spec.approachGy : spec.gy + 1,
-            parent: spec.parent || null,
             metadata: spec.metadata || {},
             hitBox: { x: 0, y: 0, w: 0, h: 0 },
-            onClick: spec.onClick || null,
-            onHover: spec.onHover || null,
-            onInteract: spec.onInteract || null,
             render: spec.render || null,
         };
-        if (node.collision) {
-            setBlocked(node.gx, node.gy, true);
-        }
         sceneNodes.push(node);
         nodeMap[node.id] = node;
         return node;
     }
 
-    // Helper: Draw an isometric 3D box (used for desks, servers, counters, monitors, cabinets)
-    function drawIsoPrism(gx, gy, gz, wTiles, dTiles, hPx, topColor, leftColor, rightColor, strokeColor) {
-        const s = camera.zoom;
-        const p00 = isoToScreen(gx, gy, gz);
-        const p10 = isoToScreen(gx + wTiles, gy, gz);
-        const p11 = isoToScreen(gx + wTiles, gy + dTiles, gz);
-        const p01 = isoToScreen(gx, gy + dTiles, gz);
-        const h = hPx * s;
-
-        // Left face
-        ctx.fillStyle = leftColor;
-        ctx.beginPath();
-        ctx.moveTo(p01.x, p01.y - h);
-        ctx.lineTo(p11.x, p11.y - h);
-        ctx.lineTo(p11.x, p11.y);
-        ctx.lineTo(p01.x, p01.y);
-        ctx.closePath();
-        ctx.fill();
-        if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.lineWidth = 1; ctx.stroke(); }
-
-        // Right face
-        ctx.fillStyle = rightColor;
-        ctx.beginPath();
-        ctx.moveTo(p11.x, p11.y - h);
-        ctx.lineTo(p10.x, p10.y - h);
-        ctx.lineTo(p10.x, p10.y);
-        ctx.lineTo(p11.x, p11.y);
-        ctx.closePath();
-        ctx.fill();
-        if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.lineWidth = 1; ctx.stroke(); }
-
-        // Top face
-        ctx.fillStyle = topColor;
-        ctx.beginPath();
-        ctx.moveTo(p00.x, p00.y - h);
-        ctx.lineTo(p10.x, p10.y - h);
-        ctx.lineTo(p11.x, p11.y - h);
-        ctx.lineTo(p01.x, p01.y - h);
-        ctx.closePath();
-        ctx.fill();
-        if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.lineWidth = 1; ctx.stroke(); }
-
-        return { center: { x: p11.x, y: p11.y - h * 0.5 }, top: { x: (p00.x + p11.x) * 0.5, y: (p00.y + p11.y) * 0.5 - h } };
+    function registerKitSpriteNode(spec) {
+        return registerNode({
+            id: spec.id,
+            type: spec.type || 'furniture-node',
+            name: spec.name,
+            shortLabel: spec.shortLabel || spec.name,
+            zone: spec.zone || activeRoomKey,
+            gx: spec.gx,
+            gy: spec.gy,
+            gz: spec.gz || 0,
+            rot: spec.rot || 0,
+            sprite: spec.sprite,
+            interactive: Boolean(spec.interactive),
+            hoverable: spec.hoverable !== false,
+            collision: Boolean(spec.collision),
+            approachGx: spec.approachGx !== undefined ? spec.approachGx : spec.gx,
+            approachGy: spec.approachGy !== undefined ? spec.approachGy : spec.gy + 1,
+            metadata: spec.metadata || {},
+            render: function (node) {
+                const pos = isoToScreen(node.gx + 0.5, node.gy + 0.5, node.gz || 0);
+                const size = (spec.size || 64) * pos.s;
+                drawKitSpriteRotated(spec.sprite, pos.x, pos.y, size, size, node.rot);
+                node.hitBox = { x: pos.x - size * 0.36, y: pos.y - size * 0.78, w: size * 0.72, h: size * 0.8 };
+            },
+        });
     }
 
-    function roundRect(ctx, x, y, w, h, r) {
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.arcTo(x + w, y, x + w, y + h, r);
-        ctx.arcTo(x + w, y + h, x, y + h, r);
-        ctx.arcTo(x, y + h, x, y, r);
-        ctx.arcTo(x, y, x + w, y, r);
-        ctx.closePath();
+    function getDivisionTicketStats(roomKey) {
+        const allTickets = officeState.tickets || [];
+        const filtered = (roomKey === 'HQ_SPOC')
+            ? allTickets
+            : allTickets.filter(function (t) { return t.division === roomKey; });
+        const doneList = filtered.filter(function (t) { return t.status === 'DONE'; });
+        const pendingList = filtered.filter(function (t) { return t.status !== 'DONE'; });
+        return {
+            total: filtered.length,
+            done: doneList.length,
+            pending: pendingList.length,
+            pendingList: pendingList,
+            allList: filtered,
+        };
     }
 
-    // ------------------------------------------------------------------------
-    // REGISTER ROOM NODES (Walls, Windows, Brand Wall, Entrance Door)
-    // ------------------------------------------------------------------------
-    // Sunset Windows along Left Wall (gy = 1..9, gx = 0)
-    [2.2, 5.0, 7.8].forEach(function (gyPos, idx) {
+    // ========================================================================
+    // 5. SEATED CHARACTER RENDERING HELPER (Renders Employee Directly ON Chair!)
+    // ========================================================================
+    function drawSeatedEmployeeOnChair(agNode, chairSx, chairSy, scale, now) {
+        if (!agNode) return;
+        const m = agNode.metadata;
+        const isSelected = (selectedAgentId === agNode.id);
+        const isHovered = (hoveredNode && hoveredNode.id === agNode.id);
+
+        if (isSelected || isHovered) {
+            ctx.save();
+            ctx.strokeStyle = isSelected ? '#FBBF24' : '#34D399';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(chairSx, chairSy + 10 * scale, 16 * scale, 8 * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = isSelected ? 'rgba(251, 191, 36, 0.22)' : 'rgba(52, 211, 153, 0.16)';
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // Alternate between Seated Typing Frame 4 and Frame 5!
+        const frameCol = (Math.floor((now + m.walkPhase * 220) / 280) % 2 === 0) ? 4 : 5;
+        const drawW = 42 * scale;
+        const drawH = 52.5 * scale;
+
+        if (isSpriteReady('agents_pixel_sheet')) {
+            const rowIdx = m.sheetRow !== undefined ? m.sheetRow : 0;
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(
+                sprites.agents_pixel_sheet,
+                frameCol * 32, rowIdx * 40, 32, 40,
+                chairSx - drawW * 0.5, chairSy - drawH + 14 * scale, drawW, drawH
+            );
+            ctx.restore();
+        }
+
+        agNode.hitBox = { x: chairSx - 18 * scale, y: chairSy - 34 * scale, w: 36 * scale, h: 48 * scale };
+
+        const dotColor = m.pendingCount > 0 ? '#FBBF24' : '#34D399';
+        ctx.fillStyle = dotColor;
+        ctx.beginPath();
+        ctx.arc(chairSx, chairSy - 32 * scale, 3.0 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0F172A';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        m.ctaBox = null;
+        if (m.pendingCount > 0 && m.nextTicketId && (m.isLead || isSelected) && activeRoomKey !== 'HQ_SPOC') {
+            uiLabelsQueue.push({
+                x: chairSx,
+                y: chairSy - 44 * scale,
+                text: '[KLIK SELESAI] ' + m.nextTicketNumber,
+                bg: '#10B981',
+                fg: '#062E22',
+                border: '#ECFDF5',
+                isCta: true,
+                agentNode: agNode,
+                priority: 3,
+            });
+        }
+
+        const showNameTag = !isCleanMode || isSelected || isHovered;
+        if (showNameTag) {
+            uiLabelsQueue.push({
+                x: chairSx,
+                y: chairSy + 18 * scale,
+                text: m.shortName + ' (Duduk)',
+                bg: isSelected ? 'rgba(251, 191, 36, 0.95)' : 'rgba(15, 23, 42, 0.90)',
+                fg: isSelected ? '#0F172A' : '#F8FAFC',
+                border: isSelected ? '#FEF08A' : 'rgba(248, 250, 252, 0.35)',
+                priority: 2,
+            });
+        }
+    }
+
+    // ========================================================================
+    // 6. BUILD ROOM SCENE (5 Completely Distinct Division Room Layouts!)
+    // ========================================================================
+    function buildRoomScene(roomKey) {
+        activeRoomKey = ROOM_CONFIGS[roomKey] ? roomKey : 'CS_AI';
+        const cfg = ROOM_CONFIGS[activeRoomKey];
+        const stats = getDivisionTicketStats(activeRoomKey);
+
+        sceneNodes = [];
+        nodeMap = {};
+        agentNodes = [];
+        dataPackets.length = 0;
+
+        // 1. Left Wall Center Feature (Varies by Division Room!)
         registerNode({
-            id: 'window-sunset-0' + (idx + 1),
+            id: 'wall-mustdhiya-brand',
             type: 'room-node',
-            name: 'Sunset Panorama Window #' + (idx + 1),
-            zone: 'SHARED',
-            gx: 0.2,
-            gy: gyPos,
-            zIndex: -20,
+            name: 'Must Dhiya Technology Official Brand Wall (NIB: 1609260063203)',
+            shortLabel: 'Must Dhiya Brand Wall',
+            gx: 0.02,
+            gy: 6.8,
+            movable: false,
+            rotatable: false,
+            interactive: true,
+            hoverable: true,
+            collision: false,
+            approachGx: 2,
+            approachGy: 7,
+            render: function (node) {
+                const pBottomLeft = isoToScreen(0, 9.4, 0);
+                const pTopRight = isoToScreen(0, 3.8, 0);
+                const drawW = pTopRight.x - pBottomLeft.x;
+                const drawH = drawW * (893 / 850);
+                const drawX = pBottomLeft.x;
+                const drawY = pBottomLeft.y - drawH * 0.985;
+
+                if (isSpriteReady('wall_mustdhiya_left')) {
+                    ctx.save();
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(sprites.wall_mustdhiya_left, drawX, drawY, drawW, drawH);
+                    ctx.restore();
+                }
+                node.hitBox = { x: drawX, y: drawY, w: drawW, h: drawH };
+            },
+        });
+
+        // 2. Left Wall Division Status Board
+        registerNode({
+            id: 'decor-motto-board',
+            type: 'decoration-node',
+            name: cfg.roomTitle,
+            gx: 0.05,
+            gy: 11.6,
+            movable: false,
+            rotatable: false,
             interactive: false,
             hoverable: true,
             collision: false,
-            metadata: { description: 'Jendela kaca panorama menghadap skyline kota saat senja.' },
             render: function (node) {
-                const pos = isoToScreen(node.gx, node.gy, 0);
-                const s = camera.zoom;
-                const sp = loadedSprites.windowSunset;
-                if (sp && sp.complete && sp.naturalWidth > 0) {
-                    const w = 88 * s;
-                    const h = 132 * s;
-                    ctx.drawImage(sp, pos.x - w * 0.5, pos.y - h + 18 * s, w, h);
-                    node.hitBox = { x: pos.x - w * 0.35, y: pos.y - h + 24 * s, w: w * 0.7, h: h * 0.75 };
+                const pTopRight = isoToScreen(0, 10.2, 16);
+                const s = pTopRight.s;
+                const boardW = 2.8 * (TILE_W * 0.5) * s;
+                const boardH = 56 * s;
+
+                ctx.save();
+                const pLeftEnd = isoToScreen(0, 13.0, 16);
+                ctx.translate(pLeftEnd.x, pLeftEnd.y - boardH);
+                ctx.transform(1, -0.5, 0, 1, 0, 0);
+
+                ctx.fillStyle = '#1E2230';
+                roundRect(ctx, 0, 0, boardW, boardH, 4 * s);
+                ctx.fill();
+                ctx.strokeStyle = cfg.accentColor;
+                ctx.lineWidth = 1.8 * s;
+                ctx.stroke();
+
+                ctx.fillStyle = cfg.accentColor;
+                ctx.fillRect(6 * s, -3 * s, boardW - 12 * s, 2.5 * s);
+
+                ctx.font = '800 ' + Math.max(8, Math.round(9.5 * s)) + 'px "Plus Jakarta Sans", sans-serif';
+                ctx.fillStyle = '#F8FAFC';
+                ctx.textAlign = 'center';
+                ctx.fillText(cfg.shortTitle, boardW * 0.5, 19 * s);
+                ctx.fillStyle = '#FBBF24';
+                ctx.fillText('5 Personel Aktif', boardW * 0.5, 34 * s);
+                ctx.fillStyle = '#94A3B8';
+                ctx.fillText('Klik Kursi = Duduk', boardW * 0.5, 47 * s);
+                ctx.restore();
+
+                node.hitBox = { x: pLeftEnd.x, y: pTopRight.y - boardH, w: boardW, h: boardH + 24 * s };
+            },
+        });
+
+        // 3. Right Wall Entrance Door
+        registerNode({
+            id: 'door-main-entrance',
+            type: 'interactive-node',
+            name: 'Pintu Masuk ' + cfg.shortTitle,
+            shortLabel: 'Entrance Door',
+            gx: 8.6,
+            gy: 0.05,
+            movable: false,
+            rotatable: false,
+            interactive: true,
+            hoverable: true,
+            collision: false,
+            approachGx: 9,
+            approachGy: 2,
+            render: function (node) {
+                const pStart = isoToScreen(8.5, 0, 0);
+                const s = pStart.s;
+                const doorW = 1.5 * (TILE_W * 0.5) * s;
+                const doorH = 94 * s;
+
+                ctx.save();
+                ctx.translate(pStart.x, pStart.y - doorH);
+                ctx.transform(1, 0.5, 0, 1, 0, 0);
+
+                ctx.fillStyle = '#8C5830';
+                ctx.fillRect(0, 0, doorW, doorH);
+                ctx.strokeStyle = '#4A2C14';
+                ctx.lineWidth = 1.5 * s;
+                ctx.strokeRect(0, 0, doorW, doorH);
+
+                const glassGrad = ctx.createLinearGradient(0, 0, doorW, doorH);
+                glassGrad.addColorStop(0, '#BAE6FD');
+                glassGrad.addColorStop(0.5, '#E0F2FE');
+                glassGrad.addColorStop(1, '#93C5FD');
+                ctx.fillStyle = glassGrad;
+                ctx.fillRect(5 * s, 6 * s, doorW - 10 * s, doorH - 10 * s);
+
+                ctx.fillStyle = '#8C5830';
+                ctx.fillRect(4 * s, doorH * 0.52, doorW - 8 * s, 5 * s);
+                ctx.restore();
+
+                node.hitBox = { x: pStart.x, y: pStart.y - doorH, w: doorW, h: doorH + 24 * s };
+            },
+        });
+
+        // 4. 3D KOTAK TUGAS RUANGAN (Division Task Inbox Drop-Box)
+        registerNode({
+            id: 'room-task-inbox',
+            type: 'interactive-node',
+            name: 'Kotak Tugas ' + cfg.shortTitle + ' (Tempat Masuk Tugas Divisi)',
+            shortLabel: 'Kotak Tugas',
+            gx: 7.0,
+            gy: 0.35,
+            movable: false,
+            rotatable: false,
+            interactive: true,
+            hoverable: true,
+            collision: true,
+            approachGx: 7,
+            approachGy: 2,
+            render: function (node, now) {
+                const s = isoToScreen(node.gx, node.gy, 0).s;
+                const pulse = boxPulseTimer > 0 ? Math.sin(now * 0.025) * 3 * s : 0;
+
+                const pBase = isoToScreen(node.gx + 0.45, node.gy + 0.45, 0);
+                ctx.save();
+                ctx.strokeStyle = boxPulseTimer > 0 ? '#FBBF24' : cfg.accentColor;
+                ctx.lineWidth = boxPulseTimer > 0 ? 2.5 : 1.5;
+                ctx.beginPath();
+                ctx.ellipse(pBase.x, pBase.y + 4 * s, (22 + (boxPulseTimer > 0 ? 6 : 0)) * s, 11 * s, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+
+                const box = drawIsoPrism(
+                    node.gx, node.gy, 0,
+                    0.85, 0.75, 24 + (pulse > 0 ? 2 : 0),
+                    cfg.accentColor,
+                    cfg.accentDark,
+                    '#1E293B',
+                    '#F8FAFC'
+                );
+                drawKitSpriteRotated('clipboard', box.top.x, box.top.y + 6 * s, 22 * s, 22 * s, 0);
+
+                const curStats = getDivisionTicketStats(activeRoomKey);
+                uiLabelsQueue.push({
+                    x: box.top.x,
+                    y: box.top.y - 16 * s,
+                    text: 'KOTAK TUGAS: ' + curStats.pending + ' AKTIF / ' + curStats.done + ' SELESAI',
+                    bg: boxPulseTimer > 0 ? '#F59E0B' : cfg.badgeBg,
+                    fg: '#FFFFFF',
+                    border: '#FDE68A',
+                    priority: 3,
+                });
+
+                node.hitBox = { x: pBase.x - 28 * s, y: box.top.y - 24 * s, w: 56 * s, h: 56 * s };
+            },
+        });
+
+        // 5. UNIQUE ARCHITECTURAL ZONE PER DIVISION ROOM!
+        if (activeRoomKey === 'MEDIA_CONTENT') {
+            // MEDIA STUDIO: Green-Screen Cyclorama Stage on the Left Floor (gx=1.2..3.6, gy=4.0..9.2)
+            registerNode({
+                id: 'media-greenscreen-stage',
+                type: 'interactive-node',
+                name: 'Green-Screen Cyclorama Stage & Shooting Rig (Reels & Foto Produk)',
+                shortLabel: 'Green-Screen Stage',
+                gx: 1.5,
+                gy: 6.2,
+                movable: false,
+                rotatable: false,
+                interactive: true,
+                hoverable: true,
+                collision: true,
+                approachGx: 4,
+                approachGy: 6,
+                render: function (node) {
+                    const s = isoToScreen(node.gx, node.gy, 0).s;
+                    // Chroma-key green cyclorama floor mat
+                    drawIsoFloorZone(1.2, 4.2, 2.2, 4.8, 'rgba(16, 185, 129, 0.42)', '#10B981');
+                    // Chroma-key green backdrop wall panel along left side
+                    drawIsoPrism(1.2, 4.2, 0, 0.25, 4.8, 36, '#34D399', '#10B981', '#059669', '#047857');
+                    // Camera & Projector rig facing the green screen
+                    const pCam = isoToScreen(3.1, 6.6, 0);
+                    drawIsoPrism(2.8, 6.3, 0, 0.55, 0.55, 16, '#334155', '#1E293B', '#0F172A', '#64748B');
+                    drawKitSpriteRotated('projector', pCam.x, pCam.y - 12 * s, 28 * s, 28 * s, 2);
+                    // Studio lighting lamps at both ends of green screen
+                    const pLamp1 = isoToScreen(2.2, 4.5, 0);
+                    const pLamp2 = isoToScreen(2.2, 8.6, 0);
+                    drawKitSpriteRotated('desk_lamp', pLamp1.x, pLamp1.y, 34 * s, 34 * s, 6);
+                    drawKitSpriteRotated('desk_lamp', pLamp2.x, pLamp2.y, 34 * s, 34 * s, 6);
+                    node.hitBox = { x: pCam.x - 48 * s, y: pCam.y - 45 * s, w: 80 * s, h: 75 * s };
+                },
+            });
+            registerKitSpriteNode({ id: 'media-cork-1', name: 'Storyboard Reels Corkboard', gx: 2.2, gy: 0.25, rot: 0, sprite: 'cork_board', size: 68, interactive: true, collision: true });
+            registerKitSpriteNode({ id: 'media-cork-2', name: 'Visual Moodboard Corkboard', gx: 3.8, gy: 0.25, rot: 0, sprite: 'cork_board', size: 68, interactive: true, collision: true });
+            registerNode({
+                id: 'media-scanner-table',
+                type: 'interactive-node',
+                name: 'Color-Grading & Flatbed Scanner Station',
+                gx: 5.2,
+                gy: 0.35,
+                interactive: true,
+                collision: true,
+                approachGx: 5,
+                approachGy: 2,
+                render: function (node) {
+                    const pos = isoToScreen(node.gx + 0.5, node.gy + 0.5, 0);
+                    const s = pos.s;
+                    drawIsoPrism(node.gx, node.gy, 0, 0.9, 0.75, 18, '#E2E8F0', '#CBD5E1', '#94A3B8', '#475569');
+                    drawKitSpriteRotated('document_scanner', pos.x, pos.y - 13 * s, 34 * s, 34 * s, 0);
+                    node.hitBox = { x: pos.x - 26 * s, y: pos.y - 32 * s, w: 52 * s, h: 46 * s };
+                },
+            });
+        } else if (activeRoomKey === 'WORKFLOW_AUTO') {
+            // WORKFLOW NOC LAB: 4 High-Density Blinking AI RAG Server Racks along the Back Vault (gx=1.5..6.0, gy=1.4)
+            [1.6, 3.0, 4.4, 5.8].forEach(function (gxPos, rIdx) {
+                registerNode({
+                    id: 'server-rack-' + rIdx,
+                    type: 'interactive-node',
+                    name: 'Server Cluster #' + (rIdx + 1) + ' (' + ['n8n Core', 'Flowise AI', 'pgvector DB', 'Redis Queue'][rIdx] + ')',
+                    gx: gxPos,
+                    gy: 1.2,
+                    interactive: true,
+                    collision: true,
+                    approachGx: Math.round(gxPos),
+                    approachGy: 3,
+                    render: function (node, now) {
+                        const rack = drawIsoPrism(node.gx, node.gy, 0, 0.80, 0.80, 48, '#334155', '#1E293B', '#0F172A', '#F59E0B');
+                        const rp = rack.center;
+                        const s = rack.s;
+                        for (let i = 0; i < 4; i++) {
+                            const blink = Math.sin(now * 0.009 + i * 1.4 + rIdx) > 0;
+                            ctx.fillStyle = blink ? '#F59E0B' : '#38BDF8';
+                            ctx.fillRect(rp.x - 8 * s, rp.y - 14 * s + i * 6 * s, 15 * s, 2.5 * s);
+                        }
+                        node.hitBox = { x: rp.x - 22 * s, y: rp.y - 30 * s, w: 44 * s, h: 54 * s };
+                    },
+                });
+            });
+        } else if (activeRoomKey === 'WEB_SEO') {
+            // WEB & SEO LOFT: Architecture Whiteboards + Front-Left Client Demo & Speed Audit Lounge
+            registerKitSpriteNode({ id: 'web-whiteboard-1', name: 'System Architecture Whiteboard', gx: 2.2, gy: 0.25, rot: 0, sprite: 'whiteboard', size: 76, interactive: true, collision: true });
+            registerKitSpriteNode({ id: 'web-whiteboard-2', name: 'Technical SEO Keyword Board', gx: 4.2, gy: 0.25, rot: 0, sprite: 'cork_board', size: 68, interactive: true, collision: true });
+            registerNode({
+                id: 'web-demo-lounge',
+                type: 'interactive-node',
+                name: 'Website Speed & Conversion Demo Table',
+                gx: 2.5,
+                gy: 9.8,
+                interactive: true,
+                collision: true,
+                approachGx: 4,
+                approachGy: 10,
+                render: function (node) {
+                    const pos = isoToScreen(node.gx + 0.6, node.gy + 0.6, 0);
+                    const s = pos.s;
+                    drawIsoFloorZone(node.gx - 0.3, node.gy - 0.3, 1.8, 1.8, 'rgba(139, 92, 246, 0.18)', '#8B5CF6');
+                    drawIsoPrism(node.gx, node.gy, 0, 1.2, 1.1, 16, '#DDD6FE', '#C4B5FD', '#A78BFA', '#5B21B6');
+                    drawKitSpriteRotated('projector', pos.x - 4 * s, pos.y - 12 * s, 30 * s, 30 * s, 0);
+                    drawKitSpriteRotated('desk_speakerphone', pos.x + 12 * s, pos.y - 10 * s, 22 * s, 22 * s, 0);
+                    node.hitBox = { x: pos.x - 32 * s, y: pos.y - 30 * s, w: 64 * s, h: 50 * s };
+                },
+            });
+        } else if (activeRoomKey === 'HQ_SPOC') {
+            // SPOC & HQ: Large Executive Boardroom Table right in the Center of the Room (gx=5.2, gy=6.2)!
+            registerKitSpriteNode({ id: 'hq-bookshelf', name: 'SOP & Master Contract Library', gx: 1.0, gy: 0.25, rot: 0, sprite: 'bookshelf', size: 74, interactive: true, collision: true });
+            registerKitSpriteNode({ id: 'hq-kanban', name: 'Master Kanban Sprint Whiteboard', gx: 3.2, gy: 0.25, rot: 0, sprite: 'whiteboard', size: 78, interactive: true, collision: true });
+            registerKitSpriteNode({ id: 'hq-cork', name: 'Batch Approval Calendar Board', gx: 5.0, gy: 0.25, rot: 0, sprite: 'cork_board', size: 68, interactive: true, collision: true });
+            registerNode({
+                id: 'hq-executive-board-table',
+                type: 'interactive-node',
+                name: 'Meja Rapat Utama SPOC & Batch Approval Klien',
+                shortLabel: 'Boardroom Table',
+                gx: 5.4,
+                gy: 6.2,
+                movable: false,
+                rotatable: false,
+                interactive: true,
+                hoverable: true,
+                collision: true,
+                approachGx: 5,
+                approachGy: 8,
+                render: function (node) {
+                    const pos = isoToScreen(node.gx + 1.0, node.gy + 0.8, 0);
+                    const s = pos.s;
+                    drawIsoFloorZone(node.gx - 0.4, node.gy - 0.4, 2.6, 2.2, 'rgba(251, 191, 36, 0.16)', '#F59E0B');
+                    drawIsoPrism(node.gx, node.gy, 0, 1.8, 1.4, 18, '#8C5830', '#6E4220', '#523015', '#38200D');
+                    drawKitSpriteRotated('desk_speakerphone', pos.x - 8 * s, pos.y - 14 * s, 26 * s, 26 * s, 0);
+                    drawKitSpriteRotated('clipboard', pos.x + 12 * s, pos.y - 12 * s, 22 * s, 22 * s, 0);
+                    node.hitBox = { x: pos.x - 48 * s, y: pos.y - 34 * s, w: 96 * s, h: 60 * s };
+                },
+            });
+        } else {
+            // CS_AI: Bookshelves, Filing Cabinet, Water Cooler & Live Triage Hub
+            registerKitSpriteNode({ id: 'furniture-bookshelf-01', name: 'Knowledge Base RAG Bookshelf', gx: 1.0, gy: 0.25, rot: 0, sprite: 'bookshelf', size: 74, interactive: true, collision: true });
+            registerKitSpriteNode({ id: 'furniture-filing-01', name: 'Rekam Medis & SOP Filing Cabinet', gx: 2.3, gy: 0.25, rot: 0, sprite: 'filing_cabinet', size: 62, interactive: true, collision: true });
+            registerKitSpriteNode({ id: 'interactive-water-cooler', name: 'Office Water Cooler Dispenser', gx: 3.6, gy: 0.25, rot: 0, sprite: 'water_cooler', size: 62, interactive: true, collision: true });
+            registerKitSpriteNode({ id: 'interactive-kanban-board', name: 'CS SLA & Escalation Whiteboard', gx: 5.2, gy: 0.25, rot: 0, sprite: 'whiteboard', size: 76, interactive: true, collision: true });
+        }
+
+        // 6. Shared Seamless Espresso Coffee & Printer Credenza in Every Room
+        registerNode({
+            id: 'interactive-espresso',
+            type: 'interactive-node',
+            name: 'Espresso Coffee Bar & Laser Printer Credenza',
+            shortLabel: 'Coffee & Print Bar',
+            gx: 10.6,
+            gy: 0.35,
+            rot: 0,
+            interactive: true,
+            hoverable: true,
+            collision: true,
+            approachGx: 11,
+            approachGy: 2,
+            render: function (node, now) {
+                const s = isoToScreen(node.gx, node.gy, 0).s;
+                drawIsoPrism(node.gx, node.gy, 0, 2.2, 0.75, 20, '#D9AB7E', '#B68352', '#8C5830', '#4A2C14');
+
+                const pCoffee = isoToScreen(node.gx + 0.55, node.gy + 0.38, 20);
+                drawKitSpriteRotated('coffee_machine', pCoffee.x - 4 * s, pCoffee.y + 4 * s, 42 * s, 42 * s, node.rot);
+                drawKitSpriteRotated('office_mug', pCoffee.x + 14 * s, pCoffee.y + 6 * s, 12 * s, 12 * s, node.rot);
+
+                const steamY = (now * 0.015) % 8;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.60)';
+                ctx.beginPath();
+                ctx.arc(pCoffee.x - 4 * s, pCoffee.y - 22 * s - steamY * s, 2.2 * s, 0, Math.PI * 2);
+                ctx.fill();
+
+                const pPrinter = isoToScreen(node.gx + 1.65, node.gy + 0.38, 20);
+                drawKitSpriteRotated('laser_printer', pPrinter.x - 2 * s, pPrinter.y + 5 * s, 44 * s, 44 * s, node.rot);
+                drawKitSpriteRotated('paper_ream', pPrinter.x + 16 * s, pPrinter.y + 7 * s, 16 * s, 16 * s, node.rot);
+
+                node.hitBox = { x: pCoffee.x - 28 * s, y: pCoffee.y - 32 * s, w: (pPrinter.x - pCoffee.x) + 56 * s, h: 64 * s };
+            },
+        });
+
+        // Corner Tropical Plants
+        [
+            { id: 'decor-plant-01', gx: 1, gy: 2.5, name: 'Corner Tropical Plant #1' },
+            { id: 'decor-plant-02', gx: 1, gy: 12.2, name: 'Corner Tropical Plant #2' },
+            { id: 'decor-plant-05', gx: 12.2, gy: 12.2, name: 'Corner Tropical Plant #3' },
+        ].forEach(function (pl) {
+            registerKitSpriteNode({
+                id: pl.id,
+                type: 'decoration-node',
+                name: pl.name,
+                gx: pl.gx,
+                gy: pl.gy,
+                rot: 0,
+                sprite: 'potted_plant',
+                size: 54,
+                interactive: false,
+                collision: true,
+            });
+        });
+
+        // 7. 5 Workstations + 5 Employees (With True Seated-in-Chair Rendering!)
+        cfg.members.forEach(function (mem, idx) {
+            const slot = cfg.deskSlots[idx];
+            const deskId = 'desk-' + activeRoomKey.toLowerCase() + '-' + idx;
+
+            const assignedTicket = stats.pendingList[idx % Math.max(1, stats.pendingList.length)] || stats.allList[0] || null;
+            const hasActiveWork = stats.pending > 0 || activeRoomKey === 'HQ_SPOC';
+
+            // Create the Employee node first so the Desk node can reference it for seated rendering
+            const agNode = registerNode({
+                id: mem.id,
+                type: 'agent-node',
+                name: mem.id + ' · ' + mem.name,
+                shortLabel: mem.name,
+                zone: activeRoomKey,
+                gx: hasActiveWork ? slot.approachGx : slot.breakGx,
+                gy: hasActiveWork ? slot.approachGy : slot.breakGy,
+                gz: 0,
+                movable: false,
+                rotatable: false,
+                interactive: true,
+                clickable: true,
+                hoverable: true,
+                collision: false,
+                animation: hasActiveWork ? 'seated' : 'coffee',
+                state: hasActiveWork ? 'SEATED · WORKING' : 'STANDBY',
+                metadata: {
+                    division: activeRoomKey,
+                    shortName: mem.name,
+                    role: mem.role,
+                    sheetRow: mem.sheetRow,
+                    deskNodeId: deskId,
+                    homeGx: slot.approachGx,
+                    homeGy: slot.approachGy,
+                    breakGx: slot.breakGx,
+                    breakGy: slot.breakGy,
+                    shirtColor: cfg.accentColor,
+                    pendingCount: stats.pending,
+                    doneCount: stats.done,
+                    totalCount: stats.total,
+                    isLead: idx === 0,
+                    // Employees with active work start SEATED right in their personal chair!
+                    isSeated: hasActiveWork,
+                    nextTicketId: assignedTicket ? assignedTicket.id : null,
+                    nextTicketNumber: assignedTicket ? assignedTicket.ticket_number : '',
+                    nextTicketTitle: assignedTicket ? assignedTicket.title : 'Semua tugas di Kotak Ruangan ini selesai',
+                    path: [],
+                    walkPhase: idx * 1.3,
+                    celebrateTimer: 0,
+                    ctaBox: null,
+                },
+            });
+            agentNodes.push(agNode);
+
+            registerNode({
+                id: deskId,
+                type: 'furniture-node',
+                name: 'Kursi & Meja Pribadi · ' + mem.name + ' (Klik untuk langsung duduk)',
+                shortLabel: mem.name,
+                gx: slot.gx,
+                gy: slot.gy,
+                rot: slot.rot,
+                movable: true,
+                rotatable: true,
+                interactive: true,
+                hoverable: true,
+                collision: true,
+                approachGx: slot.approachGx,
+                approachGy: slot.approachGy,
+                metadata: {
+                    division: activeRoomKey,
+                    agentId: mem.id,
+                    badgeBg: cfg.badgeBg,
+                },
+                render: function (node, now) {
+                    const pos = isoToScreen(node.gx + 0.5, node.gy + 0.5, 0);
+                    const s = pos.s;
+                    const r = ((Math.round(node.rot || 0) % 8) + 8) % 8;
+                    const ownerAg = nodeMap[mem.id];
+                    const isOwnerSeatedHere = Boolean(ownerAg && ownerAg.metadata.isSeated && (!ownerAg.metadata.path || ownerAg.metadata.path.length === 0));
+
+                    const c00 = isoToScreen(node.gx - 0.35, node.gy - 0.35, 0);
+                    const c10 = isoToScreen(node.gx + 1.45, node.gy - 0.35, 0);
+                    const c11 = isoToScreen(node.gx + 1.45, node.gy + 1.45, 0);
+                    const c01 = isoToScreen(node.gx - 0.35, node.gy + 1.45, 0);
+                    ctx.fillStyle = cfg.carpetColor;
+                    ctx.beginPath();
+                    ctx.moveTo(c00.x, c00.y);
+                    ctx.lineTo(c10.x, c10.y);
+                    ctx.lineTo(c11.x, c11.y);
+                    ctx.lineTo(c01.x, c01.y);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = (selectedObjectNode && selectedObjectNode.id === node.id) ? '#FBBF24' : cfg.borderColor;
+                    ctx.lineWidth = (selectedObjectNode && selectedObjectNode.id === node.id) ? 2.2 : 1.2;
+                    ctx.stroke();
+
+                    if (r === 6) {
+                        // Facing Bottom-Right (SE): Desk -> Tabletop Props -> Chair -> Seated Employee on Chair Cushion!
+                        drawKitSpriteRotated('office_desk', pos.x, pos.y + 2 * s, 94 * s, 94 * s, 6);
+                        drawKitSpriteRotated('office_monitor', pos.x - 10 * s, pos.y - 42 * s, 40 * s, 40 * s, 6);
+                        drawKitSpriteRotated(cfg.deskProp, pos.x + 16 * s, pos.y - 45 * s, 21 * s, 21 * s, 6);
+                        drawKitSpriteRotated('office_keyboard', pos.x + 4 * s, pos.y - 31 * s, 25 * s, 25 * s, 6);
+                        drawKitSpriteRotated('office_chair', pos.x + 18 * s, pos.y + 12 * s, 50 * s, 50 * s, 2);
+                        if (isOwnerSeatedHere) {
+                            drawSeatedEmployeeOnChair(ownerAg, pos.x + 16 * s, pos.y + 2 * s, s, now);
+                        }
+                    } else if (r === 2) {
+                        // Facing Top-Left (NW): Chair is behind desk, so Chair -> Seated Employee -> Desk -> Tabletop Props!
+                        drawKitSpriteRotated('office_chair', pos.x - 16 * s, pos.y - 8 * s, 50 * s, 50 * s, 6);
+                        if (isOwnerSeatedHere) {
+                            drawSeatedEmployeeOnChair(ownerAg, pos.x - 14 * s, pos.y - 16 * s, s, now);
+                        }
+                        drawKitSpriteRotated('office_desk', pos.x, pos.y + 4 * s, 94 * s, 94 * s, 2);
+                        drawKitSpriteRotated('office_keyboard', pos.x - 5 * s, pos.y - 38 * s, 25 * s, 25 * s, 2);
+                        drawKitSpriteRotated('office_monitor', pos.x + 8 * s, pos.y - 34 * s, 40 * s, 40 * s, 2);
+                    } else if (r === 4) {
+                        // Facing Top-Right (NE): Chair is behind desk, so Chair -> Seated Employee -> Desk -> Tabletop Props!
+                        drawKitSpriteRotated('office_chair', pos.x + 16 * s, pos.y - 8 * s, 50 * s, 50 * s, 0);
+                        if (isOwnerSeatedHere) {
+                            drawSeatedEmployeeOnChair(ownerAg, pos.x + 14 * s, pos.y - 16 * s, s, now);
+                        }
+                        drawKitSpriteRotated('office_desk', pos.x, pos.y + 4 * s, 94 * s, 94 * s, 4);
+                        drawKitSpriteRotated('office_keyboard', pos.x + 5 * s, pos.y - 38 * s, 25 * s, 25 * s, 4);
+                        drawKitSpriteRotated('office_monitor', pos.x - 8 * s, pos.y - 34 * s, 40 * s, 40 * s, 4);
+                    } else {
+                        // Default r === 0: Facing Bottom-Left (SW): Desk -> Tabletop Props -> Chair -> Seated Employee on Chair Cushion!
+                        drawKitSpriteRotated('office_desk', pos.x, pos.y + 2 * s, 94 * s, 94 * s, 0);
+                        drawKitSpriteRotated('office_monitor', pos.x + 10 * s, pos.y - 42 * s, 40 * s, 40 * s, 0);
+                        drawKitSpriteRotated(cfg.deskProp, pos.x - 16 * s, pos.y - 45 * s, 21 * s, 21 * s, 0);
+                        drawKitSpriteRotated('office_keyboard', pos.x - 4 * s, pos.y - 31 * s, 25 * s, 25 * s, 0);
+                        drawKitSpriteRotated('office_chair', pos.x - 18 * s, pos.y + 12 * s, 50 * s, 50 * s, 4);
+                        if (isOwnerSeatedHere) {
+                            drawSeatedEmployeeOnChair(ownerAg, pos.x - 16 * s, pos.y + 2 * s, s, now);
+                        }
+                    }
+
+                    node.hitBox = { x: pos.x - 44 * s, y: pos.y - 68 * s, w: 88 * s, h: 86 * s };
+
+                    const isFocused = !isCleanMode ||
+                        (hoveredNode && (hoveredNode.id === node.id || hoveredNode.id === mem.id)) ||
+                        (selectedAgentId === mem.id);
+
+                    if (isFocused && !isOwnerSeatedHere) {
+                        uiLabelsQueue.push({
+                            x: pos.x,
+                            y: pos.y - 72 * s,
+                            text: mem.name,
+                            bg: cfg.badgeBg,
+                            fg: '#FFFFFF',
+                            border: 'rgba(255,255,255,0.8)',
+                            priority: 1,
+                        });
+                    }
+                },
+            });
+        });
+
+        rebuildCollisionGrid();
+        selectedAgentId = agentNodes[0].id;
+        selectedObjectNode = null;
+        updateInspectorPanel(agentNodes[0]);
+        spawnTaskPacketIntoRoomBox();
+    }
+
+    function spawnTaskPacketIntoRoomBox() {
+        const cfg = ROOM_CONFIGS[activeRoomKey];
+        const stats = getDivisionTicketStats(activeRoomKey);
+        const inboxNode = nodeMap['room-task-inbox'];
+        if (!inboxNode) return;
+
+        dataPackets.push({
+            fromGx: 8.8,
+            fromGy: 0.1,
+            fromGz: 88,
+            toGx: inboxNode.gx + 0.4,
+            toGy: inboxNode.gy + 0.4,
+            toGz: 24,
+            progress: 0,
+            color: cfg.accentColor,
+            label: stats.pending > 0 && stats.pendingList[0] ? stats.pendingList[0].ticket_number : cfg.shortTitle,
+            onArrive: function () {
+                boxPulseTimer = 1.1;
+                if (agentNodes.length > 0 && stats.pending > 0) {
+                    const targetAg = agentNodes[Math.floor(Math.random() * agentNodes.length)];
+                    const desk = nodeMap[targetAg.metadata.deskNodeId];
+                    dataPackets.push({
+                        fromGx: inboxNode.gx + 0.4,
+                        fromGy: inboxNode.gy + 0.4,
+                        fromGz: 24,
+                        toGx: desk ? desk.gx + 0.5 : targetAg.gx + 0.5,
+                        toGy: desk ? desk.gy + 0.5 : targetAg.gy + 0.5,
+                        toGz: 26,
+                        progress: 0,
+                        color: '#FBBF24',
+                        label: '',
+                    });
                 }
             },
         });
-    });
-
-    // Must Dhiya Technology Official Brand Wall on Right Wall
-    registerNode({
-        id: 'wall-mustdhiya-brand',
-        type: 'room-node',
-        name: 'Must Dhiya Technology Brand Wall',
-        zone: 'SHARED',
-        gx: 8.5,
-        gy: 0.3,
-        zIndex: -15,
-        interactive: true,
-        hoverable: true,
-        collision: false,
-        approachGx: 8,
-        approachGy: 2,
-        metadata: {
-            description: 'Dinding identitas resmi PT Mustdhiya Teknologi Indonesia (DDaaS & AI Automation).',
-            badge: 'NIB: 1609260063203',
-        },
-        render: function (node) {
-            const pos = isoToScreen(node.gx, node.gy, 0);
-            const s = camera.zoom;
-            const sp = loadedSprites.wallMustDhiya;
-            if (sp && sp.complete && sp.naturalWidth > 0) {
-                const w = 230 * s;
-                const h = 185 * s;
-                ctx.drawImage(sp, pos.x - w * 0.48, pos.y - h * 0.72, w, h);
-                node.hitBox = { x: pos.x - w * 0.4, y: pos.y - h * 0.65, w: w * 0.8, h: h * 0.65 };
-            }
-        },
-    });
-
-    // Main Entrance Glass Door on Back-Right Wall
-    registerNode({
-        id: 'door-main-entrance',
-        type: 'interactive-node',
-        name: 'Main Office Entrance Door',
-        zone: 'SHARED',
-        gx: 5.5,
-        gy: 0.4,
-        zIndex: -14,
-        interactive: true,
-        hoverable: true,
-        collision: false,
-        approachGx: 5,
-        approachGy: 2,
-        metadata: { description: 'Pintu akses utama kantor operasional Must Dhiya Technology.' },
-        render: function (node) {
-            const pos = isoToScreen(node.gx, node.gy, 0);
-            const s = camera.zoom;
-            const sp = loadedSprites.doorOffice;
-            if (sp && sp.complete && sp.naturalWidth > 0) {
-                const w = 68 * s;
-                const h = 112 * s;
-                ctx.drawImage(sp, pos.x - w * 0.5, pos.y - h + 16 * s, w, h);
-                node.hitBox = { x: pos.x - w * 0.4, y: pos.y - h + 20 * s, w: w * 0.8, h: h * 0.8 };
-            }
-        },
-    });
-
-    // ------------------------------------------------------------------------
-    // REGISTER WORKSTATION NODES FOR ALL 5 ZONES
-    // ------------------------------------------------------------------------
-    function createWorkstationZone(spec) {
-        registerNode({
-            id: spec.id,
-            type: 'furniture-node',
-            name: spec.name,
-            zone: spec.zone,
-            gx: spec.gx,
-            gy: spec.gy,
-            zIndex: 0,
-            interactive: true,
-            hoverable: true,
-            collision: true,
-            approachGx: spec.approachGx,
-            approachGy: spec.approachGy,
-            metadata: {
-                division: spec.division,
-                agentId: spec.agentId,
-                description: spec.description,
-                equipment: spec.equipmentList,
-            },
-            render: function (node, now) {
-                const s = camera.zoom;
-                // Zone Carpet Pad under Desk
-                const c00 = isoToScreen(node.gx - 0.3, node.gy - 0.3, 0);
-                const c10 = isoToScreen(node.gx + 1.4, node.gy - 0.3, 0);
-                const c11 = isoToScreen(node.gx + 1.4, node.gy + 1.3, 0);
-                const c01 = isoToScreen(node.gx - 0.3, node.gy + 1.3, 0);
-                ctx.fillStyle = spec.carpetColor;
-                ctx.beginPath();
-                ctx.moveTo(c00.x, c00.y);
-                ctx.lineTo(c10.x, c10.y);
-                ctx.lineTo(c11.x, c11.y);
-                ctx.lineTo(c01.x, c01.y);
-                ctx.closePath();
-                ctx.fill();
-
-                // Isometric Desk Table (Warm Wood & Cream Cabinet)
-                const desk = drawIsoPrism(
-                    node.gx, node.gy, 0,
-                    1.05, 0.75, 18,
-                    '#F5EFE6', '#D6C7B2', '#BFA98E', '#5C4936'
-                );
-
-                // Dual Monitors on Desk (equipment-node visual)
-                const monPos = desk.top;
-                ctx.fillStyle = '#1E293B';
-                roundRect(ctx, monPos.x - 22 * s, monPos.y - 18 * s, 20 * s, 13 * s, 2 * s);
-                ctx.fill();
-                roundRect(ctx, monPos.x + 1 * s, monPos.y - 18 * s, 20 * s, 13 * s, 2 * s);
-                ctx.fill();
-
-                // Animated Screen Code / Analytics Glow
-                const pulse = 0.65 + 0.35 * Math.sin(now * 0.005 + spec.gx);
-                ctx.fillStyle = spec.screenColor;
-                ctx.globalAlpha = pulse;
-                ctx.fillRect(monPos.x - 20 * s, monPos.y - 16 * s, 16 * s, 3 * s);
-                ctx.fillRect(monPos.x - 20 * s, monPos.y - 11 * s, 11 * s, 2.5 * s);
-                ctx.fillRect(monPos.x + 3 * s, monPos.y - 16 * s, 15 * s, 5 * s);
-                ctx.fillRect(monPos.x + 3 * s, monPos.y - 9 * s, 12 * s, 2 * s);
-                ctx.globalAlpha = 1;
-
-                // Monitor Stands & Keyboard
-                ctx.fillStyle = '#475569';
-                ctx.fillRect(monPos.x - 13 * s, monPos.y - 5 * s, 3 * s, 4 * s);
-                ctx.fillRect(monPos.x + 9 * s, monPos.y - 5 * s, 3 * s, 4 * s);
-
-                // Zone Floating Badge Pill
-                ctx.font = '700 ' + Math.round(9.5 * s) + 'px "Plus Jakarta Sans", sans-serif';
-                const label = spec.zoneBadge;
-                const lw = ctx.measureText(label).width + 14 * s;
-                const lh = 16 * s;
-                const lx = monPos.x - lw * 0.5;
-                const ly = monPos.y - 36 * s;
-                ctx.fillStyle = spec.badgeBg;
-                roundRect(ctx, lx, ly, lw, lh, 8 * s);
-                ctx.fill();
-                ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-                ctx.lineWidth = 1;
-                ctx.stroke();
-                ctx.fillStyle = '#FFFFFF';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(label, monPos.x, ly + lh * 0.5);
-
-                node.hitBox = { x: monPos.x - 34 * s, y: ly, w: 68 * s, h: 58 * s };
-            },
-        });
     }
 
-    // ZONE 01 — Customer Service & AI
-    createWorkstationZone({
-        id: 'desk-cs-01',
-        name: 'ZONE 01 · CS WhatsApp & AI Workstation',
-        zone: 'ZONE_01_CS_AI',
-        zoneBadge: 'Zone 01 · CS & AI',
-        division: 'CS_AI',
-        agentId: 'agent-cs-ai',
-        gx: 2,
-        gy: 7,
-        approachGx: 3,
-        approachGy: 7,
-        carpetColor: 'rgba(16, 185, 129, 0.14)',
-        screenColor: '#34D399',
-        badgeBg: 'rgba(16, 124, 91, 0.90)',
-        description: 'Dual monitor CS WhatsApp AI <1,2m SLA, headset, & live RAG notification.',
-        equipmentList: 'Dual Monitor, Headset, WA SLA Indicator',
-    });
-
-    // ZONE 02 — Media & Creative
-    createWorkstationZone({
-        id: 'desk-media-01',
-        name: 'ZONE 02 · Media & Creative Studio Desk',
-        zone: 'ZONE_02_MEDIA',
-        zoneBadge: 'Zone 02 · Media & Konten',
-        division: 'MEDIA_CONTENT',
-        agentId: 'agent-media',
-        gx: 2,
-        gy: 3,
-        approachGx: 3,
-        approachGy: 3,
-        carpetColor: 'rgba(59, 130, 246, 0.14)',
-        screenColor: '#60A5FA',
-        badgeBg: 'rgba(37, 99, 235, 0.90)',
-        description: 'Workstation desain poster/carousel, editing Reels HTPC, & kamera produksi.',
-        equipmentList: 'Ultrawide Design Monitor, Editing Deck, Camera Rig',
-    });
-
-    // ZONE 03 — Workflow & Automation
-    createWorkstationZone({
-        id: 'desk-workflow-01',
-        name: 'ZONE 03 · Workflow & n8n Automation Desk',
-        zone: 'ZONE_03_WORKFLOW',
-        zoneBadge: 'Zone 03 · Workflow n8n',
-        division: 'WORKFLOW_AUTO',
-        agentId: 'agent-workflow',
-        gx: 5,
-        gy: 5,
-        approachGx: 5,
-        approachGy: 6,
-        carpetColor: 'rgba(245, 158, 11, 0.14)',
-        screenColor: '#FBBF24',
-        badgeBg: 'rgba(180, 83, 9, 0.90)',
-        description: 'Workstation integrasi webhook n8n, Flowise RAG, & sinkronisasi CRM.',
-        equipmentList: 'Triple Monitor n8n Node Graph, Webhook Bridge',
-    });
-
-    // ZONE 04 — Web Development & SEO
-    createWorkstationZone({
-        id: 'desk-web-01',
-        name: 'ZONE 04 · Web Development & SEO Desk',
-        zone: 'ZONE_04_WEB_SEO',
-        zoneBadge: 'Zone 04 · Web & SEO',
-        division: 'WEB_SEO',
-        agentId: 'agent-web-seo',
-        gx: 7,
-        gy: 7,
-        approachGx: 7,
-        approachGy: 8,
-        carpetColor: 'rgba(139, 92, 246, 0.14)',
-        screenColor: '#A78BFA',
-        badgeBg: 'rgba(109, 40, 217, 0.90)',
-        description: 'Workstation pengembangan aplikasi web, landing page, & analitik SEO.',
-        equipmentList: 'Coding Monitor, Web Preview Display, SEO Console',
-    });
-
-    // ZONE 05 — Management & Project Control (Kanban Whiteboard + Meeting Table)
-    registerNode({
-        id: 'interactive-kanban-board',
-        type: 'interactive-node',
-        name: 'ZONE 05 · SPOC Kanban Board & Management Control',
-        zone: 'ZONE_05_MANAGEMENT',
-        gx: 3,
-        gy: 1,
-        zIndex: -8,
-        interactive: true,
-        hoverable: true,
-        collision: true,
-        approachGx: 3,
-        approachGy: 2,
-        metadata: {
-            division: 'ALL',
-            agentId: 'spoc-fitri',
-            description: 'Papan kontrol Kanban SPOC Fitri Nur Andriyani & layar status batch bulanan.',
-        },
-        render: function (node) {
-            const s = camera.zoom;
-            const board = drawIsoPrism(
-                node.gx, node.gy, 10,
-                1.5, 0.25, 36,
-                '#F8FAFC', '#E2E8F0', '#CBD5E1', '#334155'
-            );
-            const bp = board.center;
-            // Sticky notes on Kanban board
-            const colors = ['#FBBF24', '#34D399', '#60A5FA', '#F87171'];
-            for (let i = 0; i < 4; i++) {
-                ctx.fillStyle = colors[i];
-                ctx.fillRect(bp.x - 18 * s + i * 9 * s, bp.y - 6 * s, 6 * s, 6 * s);
-            }
-            ctx.font = '700 ' + Math.round(9.5 * s) + 'px "Plus Jakarta Sans", sans-serif';
-            const lbl = 'Zone 05 · Kanban & SPOC';
-            const lw = ctx.measureText(lbl).width + 12 * s;
-            ctx.fillStyle = 'rgba(28, 25, 23, 0.90)';
-            roundRect(ctx, bp.x - lw * 0.5, bp.y - 30 * s, lw, 15 * s, 7 * s);
-            ctx.fill();
-            ctx.fillStyle = '#FDE68A';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(lbl, bp.x, bp.y - 22.5 * s);
-            node.hitBox = { x: bp.x - 36 * s, y: bp.y - 32 * s, w: 72 * s, h: 48 * s };
-        },
-    });
-
-    // ------------------------------------------------------------------------
-    // REGISTER SHARED FACILITY NODES (Server Rack, Espresso, Water Cooler, Lounge, Plants)
-    // ------------------------------------------------------------------------
-    // Central Server Rack (n8n + PostgreSQL pgvector)
-    registerNode({
-        id: 'interactive-server-rack',
-        type: 'interactive-node',
-        name: 'Self-Hosted AI RAG Server Rack (n8n + pgvector)',
-        zone: 'SHARED',
-        gx: 6,
-        gy: 3,
-        zIndex: 0,
-        interactive: true,
-        hoverable: true,
-        collision: true,
-        approachGx: 6,
-        approachGy: 4,
-        metadata: {
-            description: 'Server Rack untuk workflow n8n, Flowise AI Copilot, & database PostgreSQL pgvector (Uptime 99.9%).',
-        },
-        render: function (node, now) {
-            const s = camera.zoom;
-            const rack = drawIsoPrism(
-                node.gx, node.gy, 0,
-                0.7, 0.7, 44,
-                '#334155', '#1E293B', '#0F172A', '#475569'
-            );
-            const rp = rack.center;
-            // Blinking Server LEDs
-            for (let i = 0; i < 4; i++) {
-                const blink = Math.sin(now * 0.008 + i * 1.5) > 0;
-                ctx.fillStyle = blink ? '#10B981' : '#38BDF8';
-                ctx.fillRect(rp.x - 8 * s, rp.y - 12 * s + i * 6 * s, 14 * s, 2.5 * s);
-            }
-            node.hitBox = { x: rp.x - 22 * s, y: rp.y - 28 * s, w: 44 * s, h: 52 * s };
-        },
-    });
-
-    // Espresso Machine & Coffee Counter
-    registerNode({
-        id: 'interactive-espresso',
-        type: 'interactive-node',
-        name: 'Espresso Machine & Coffee Break Bar',
-        zone: 'SHARED',
-        gx: 9,
-        gy: 3,
-        zIndex: 0,
-        interactive: true,
-        hoverable: true,
-        collision: true,
-        approachGx: 9,
-        approachGy: 4,
-        metadata: {
-            description: 'Mesin kopi espresso tempat agen merayakan tugas yang selesai (Coffee Break).',
-        },
-        render: function (node, now) {
-            const s = camera.zoom;
-            const counter = drawIsoPrism(
-                node.gx, node.gy, 0,
-                1.1, 0.65, 20,
-                '#E7DAC7', '#C8B69E', '#A8947A', '#5C4936'
-            );
-            // Espresso Machine on top of counter
-            drawIsoPrism(
-                node.gx + 0.2, node.gy + 0.1, 20,
-                0.45, 0.4, 14,
-                '#475569', '#334155', '#1E293B', '#0F172A'
-            );
-            // Rising steam particle
-            const steamY = (now * 0.015) % 10;
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-            ctx.beginPath();
-            ctx.arc(counter.top.x, counter.top.y - 16 * s - steamY * s, 3 * s, 0, Math.PI * 2);
-            ctx.fill();
-
-            node.hitBox = { x: counter.top.x - 28 * s, y: counter.top.y - 26 * s, w: 56 * s, h: 46 * s };
-        },
-    });
-
-    // Water Cooler Dispenser
-    registerNode({
-        id: 'interactive-water-cooler',
-        type: 'interactive-node',
-        name: 'Office Water Cooler Dispenser',
-        zone: 'SHARED',
-        gx: 7,
-        gy: 2,
-        zIndex: 0,
-        interactive: true,
-        hoverable: true,
-        collision: true,
-        approachGx: 7,
-        approachGy: 3,
-        metadata: { description: 'Dispenser air minum kantor untuk penyegaran agen.' },
-        render: function (node) {
-            const s = camera.zoom;
-            drawIsoPrism(node.gx, node.gy, 0, 0.45, 0.45, 22, '#F8FAFC', '#E2E8F0', '#CBD5E1', '#64748B');
-            const jug = drawIsoPrism(node.gx + 0.05, node.gy + 0.05, 22, 0.35, 0.35, 14, '#7DD3FC', '#38BDF8', '#0284C7', '#0369A1');
-            node.hitBox = { x: jug.center.x - 16 * s, y: jug.center.y - 16 * s, w: 32 * s, h: 42 * s };
-        },
-    });
-
-    // Front Collaboration Lounge Sofa
-    registerNode({
-        id: 'furniture-lounge-sofa',
-        type: 'furniture-node',
-        name: 'Discussion & Collaboration Lounge',
-        zone: 'SHARED',
-        gx: 4,
-        gy: 9,
-        zIndex: 0,
-        interactive: true,
-        hoverable: true,
-        collision: true,
-        approachGx: 5,
-        approachGy: 9,
-        metadata: { description: 'Area sofa diskusi santai & kolaborasi tim.' },
-        render: function (node) {
-            const s = camera.zoom;
-            const sofa = drawIsoPrism(
-                node.gx, node.gy, 0,
-                1.3, 0.75, 14,
-                '#9A8C98', '#7A6C78', '#5E505C', '#3D343B'
-            );
-            node.hitBox = { x: sofa.center.x - 32 * s, y: sofa.center.y - 18 * s, w: 64 * s, h: 36 * s };
-        },
-    });
-
-    // Indoor Potted Plants (decoration-node)
-    [
-        { id: 'decor-plant-01', gx: 1, gy: 1, name: 'Monstera Office Plant' },
-        { id: 'decor-plant-02', gx: 1, gy: 9, name: 'Ficus Corner Plant' },
-        { id: 'decor-plant-03', gx: 10, gy: 5, name: 'Palm Indoor Plant' },
-        { id: 'decor-plant-04', gx: 9, gy: 9, name: 'Rubber Fig Plant' },
-    ].forEach(function (pl) {
-        registerNode({
-            id: pl.id,
-            type: 'decoration-node',
-            name: pl.name,
-            zone: 'SHARED',
-            gx: pl.gx,
-            gy: pl.gy,
-            zIndex: 0,
-            interactive: false,
-            hoverable: true,
-            collision: true,
-            metadata: { description: 'Tanaman hijau dekorasi ruangan kantor.' },
-            render: function (node) {
-                const s = camera.zoom;
-                const pot = drawIsoPrism(node.gx, node.gy, 0, 0.4, 0.4, 12, '#FAF8F5', '#E2D9CB', '#C8B69E', '#7D6349');
-                ctx.fillStyle = '#15803D';
-                ctx.beginPath();
-                ctx.arc(pot.top.x, pot.top.y - 8 * s, 9 * s, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = '#22C55E';
-                ctx.beginPath();
-                ctx.arc(pot.top.x - 4 * s, pot.top.y - 11 * s, 6 * s, 0, Math.PI * 2);
-                ctx.arc(pot.top.x + 5 * s, pot.top.y - 10 * s, 6 * s, 0, Math.PI * 2);
-                ctx.fill();
-                node.hitBox = { x: pot.top.x - 14 * s, y: pot.top.y - 18 * s, w: 28 * s, h: 30 * s };
-            },
-        });
-    });
+    setInterval(function () {
+        spawnTaskPacketIntoRoomBox();
+    }, 3600);
 
     // ========================================================================
-    // 5. PIXEL-ART CHARACTER ENGINE (5 Agents, 10 States, A* Movement)
+    // 7. STANDING / WALKING PIXEL-ART CHARACTER RENDERER
     // ========================================================================
-    const AGENT_CONFIGS = {
-        'agent-cs-ai': {
-            homeNodeId: 'desk-cs-01',
-            gx: 3, gy: 7,
-            shirtColor: '#10B981',
-            hairColor: '#0F172A',
-            skinColor: '#FDE68A',
-            accessory: 'headset',
-        },
-        'agent-media': {
-            homeNodeId: 'desk-media-01',
-            gx: 3, gy: 3,
-            shirtColor: '#3B82F6',
-            hairColor: '#92400E',
-            skinColor: '#FDE68A',
-            accessory: 'hijab',
-        },
-        'agent-workflow': {
-            homeNodeId: 'desk-workflow-01',
-            gx: 5, gy: 6,
-            shirtColor: '#F59E0B',
-            hairColor: '#1E1B4B',
-            skinColor: '#FDE68A',
-            accessory: 'glasses',
-        },
-        'agent-web-seo': {
-            homeNodeId: 'desk-web-01',
-            gx: 7, gy: 8,
-            shirtColor: '#8B5CF6',
-            hairColor: '#1C1917',
-            skinColor: '#FDE68A',
-            accessory: 'glasses',
-        },
-        'spoc-fitri': {
-            homeNodeId: 'interactive-kanban-board',
-            gx: 3, gy: 2,
-            shirtColor: '#D97706',
-            hairColor: '#78350F',
-            skinColor: '#FDE68A',
-            accessory: 'hijab',
-        },
-    };
-
-    const agentNodes = [];
-    (officeData.agents || []).forEach(function (a, idx) {
-        const cfg = AGENT_CONFIGS[a.agent_id] || { homeNodeId: 'desk-cs-01', gx: 4, gy: 6, shirtColor: '#3B82F6', hairColor: '#1E293B', accessory: 'none' };
-        const isIdle = a.pending_count === 0;
-        const startGx = isIdle ? 8 : cfg.gx;
-        const startGy = isIdle ? (3 + idx) : cfg.gy;
-        const initialAnim = a.approval_count > 0 ? 'waiting' : (a.pending_count > 0 ? 'working' : 'sleeping');
-
-        const agNode = registerNode({
-            id: a.agent_id,
-            type: 'agent-node',
-            name: a.name,
-            zone: a.division_code,
-            gx: startGx,
-            gy: startGy,
-            interactive: true,
-            clickable: true,
-            hoverable: true,
-            collision: false,
-            animation: initialAnim,
-            state: a.pending_count > 0 ? 'WORKING' : 'IDLE',
-            metadata: {
-                division: a.division_code,
-                roleTitle: a.role_title || a.name,
-                shirtColor: cfg.shirtColor,
-                hairColor: cfg.hairColor,
-                accessory: cfg.accessory,
-                homeNodeId: cfg.homeNodeId,
-                homeGx: cfg.gx,
-                homeGy: cfg.gy,
-                path: [],
-                facing: 'SW',
-                walkPhase: idx * 1.3,
-                celebrateTimer: 0,
-                totalCount: a.total_count || 0,
-                doneCount: a.done_count || 0,
-                pendingCount: a.pending_count || 0,
-                approvalCount: a.approval_count || 0,
-                nextTicketId: a.next_ticket_id || null,
-                nextTicketNumber: a.next_ticket_number || '',
-                nextTicketTitle: a.next_ticket_title || 'Menunggu instruksi baru',
-                progressPercent: a.pending_count > 0 ? 68 : 100,
-                ctaBox: null,
-            },
-        });
-        agentNodes.push(agNode);
-    });
-
-    // Register SPOC Fitri character node
-    const spocCfg = AGENT_CONFIGS['spoc-fitri'];
-    const totalAll = (officeData.counts && officeData.counts.total) || 0;
-    const doneAll = (officeData.counts && officeData.counts.done) || 0;
-    const spocNode = registerNode({
-        id: 'spoc-fitri',
-        type: 'agent-node',
-        name: 'Fitri Nur Andriyani (SPOC)',
-        zone: 'ZONE_05_MANAGEMENT',
-        gx: spocCfg.gx,
-        gy: spocCfg.gy,
-        interactive: true,
-        clickable: true,
-        hoverable: true,
-        collision: false,
-        animation: 'interacting',
-        state: 'WORKING',
-        metadata: {
-            division: 'ALL',
-            roleTitle: 'Dedicated SPOC & Project Control Lead',
-            shirtColor: spocCfg.shirtColor,
-            hairColor: spocCfg.hairColor,
-            accessory: spocCfg.accessory,
-            homeNodeId: spocCfg.homeNodeId,
-            homeGx: spocCfg.gx,
-            homeGy: spocCfg.gy,
-            path: [],
-            facing: 'SE',
-            walkPhase: 0,
-            celebrateTimer: 0,
-            totalCount: totalAll,
-            doneCount: doneAll,
-            pendingCount: Math.max(0, totalAll - doneAll),
-            approvalCount: (officeData.counts && officeData.counts.client_approval) || 0,
-            nextTicketId: null,
-            nextTicketNumber: 'KANBAN',
-            nextTicketTitle: 'Orkestrasi & distribusi seluruh tiket instruksi Owner',
-            progressPercent: totalAll > 0 ? Math.round((doneAll / totalAll) * 100) : 100,
-            ctaBox: null,
-        },
-    });
-    agentNodes.push(spocNode);
-
-    let selectedAgentId = agentNodes[0] ? agentNodes[0].id : 'agent-cs-ai';
-    let hoveredNode = null;
-    let highlightedDivision = null;
-
-    // Command an agent to walk along an A* path to (destGx, destGy) and enter targetAnim
-    function sendAgentToGrid(agentNode, destGx, destGy, targetAnim, targetStateLabel) {
-        if (!agentNode) return;
-        const path = computeAStarPath(agentNode.gx, agentNode.gy, destGx, destGy);
-        agentNode.metadata.path = path;
-        agentNode.metadata.postWalkAnim = targetAnim || (agentNode.metadata.pendingCount > 0 ? 'working' : 'idle');
-        if (path.length > 0) {
-            agentNode.animation = 'walking';
-        } else {
-            agentNode.animation = agentNode.metadata.postWalkAnim;
-        }
-        if (targetStateLabel) {
-            agentNode.state = targetStateLabel;
-        }
-    }
-
-    // Draw a pixel-art character sprite onto any 2D context (used on main canvas AND Inspector Avatar)
     function drawPixelCharacterSprite(targetCtx, agNode, sx, sy, scale, now, includeUiOverlays) {
         const m = agNode.metadata;
         const anim = agNode.animation;
-        const isSelected = agNode.id === selectedAgentId;
-        const isHovered = (hoveredNode && hoveredNode.id === agNode.id) || (highlightedDivision && m.division === highlightedDivision);
+        const isWalking = anim === 'walking';
+        const isWorking = anim === 'working' || anim === 'reviewing' || anim === 'seated';
+        const isCelebrating = anim === 'celebrating' || m.celebrateTimer > 0;
 
-        let bobY = 0;
-        let legOffset = 0;
-        let armLeftY = 0;
-        let armRightY = 0;
-
-        if (anim === 'walking') {
-            bobY = Math.abs(Math.sin(now * 0.015 + m.walkPhase)) * -4.5 * scale;
-            legOffset = Math.sin(now * 0.02 + m.walkPhase) * 4 * scale;
-            armLeftY = -legOffset * 0.6;
-            armRightY = legOffset * 0.6;
-        } else if (anim === 'working' || anim === 'waiting') {
-            bobY = Math.sin(now * 0.008 + m.walkPhase) * 1 * scale;
-            armLeftY = Math.sin(now * 0.03 + m.walkPhase) * 2.2 * scale;
-            armRightY = -armLeftY;
-        } else if (anim === 'celebrating') {
-            bobY = Math.abs(Math.sin(now * 0.025)) * -9 * scale;
-            armLeftY = -7 * scale;
-            armRightY = -7 * scale;
+        let frameCol = 0;
+        let jumpY = 0;
+        if (isWalking) {
+            frameCol = (Math.floor(now / 180) % 2 === 0) ? 1 : 2;
+        } else if (isCelebrating) {
+            frameCol = (Math.floor(now / 140) % 2 === 0) ? 1 : 2;
+            jumpY = -Math.abs(Math.sin(now * 0.018)) * 6.5 * scale;
+        } else if (isWorking) {
+            frameCol = (Math.floor((now + m.walkPhase * 200) / 320) % 2 === 0) ? 0 : 3;
         } else {
-            bobY = Math.sin(now * 0.004 + m.walkPhase) * 1.5 * scale;
+            frameCol = 0;
         }
 
-        // 1. Golden Selection Ring or Hover Glow under feet
+        const isSelected = (selectedAgentId === agNode.id);
+        const isHovered = (hoveredNode && hoveredNode.id === agNode.id);
+
         if (includeUiOverlays && (isSelected || isHovered)) {
             targetCtx.save();
             targetCtx.strokeStyle = isSelected ? '#FBBF24' : '#34D399';
-            targetCtx.lineWidth = isSelected ? 2.5 : 1.8;
+            targetCtx.lineWidth = 2;
             targetCtx.beginPath();
-            targetCtx.ellipse(sx, sy + 11 * scale, 18 * scale, 9 * scale, 0, 0, Math.PI * 2);
+            targetCtx.ellipse(sx, sy + 10 * scale, 16 * scale, 8 * scale, 0, 0, Math.PI * 2);
             targetCtx.stroke();
             targetCtx.fillStyle = isSelected ? 'rgba(251, 191, 36, 0.22)' : 'rgba(52, 211, 153, 0.16)';
             targetCtx.fill();
             targetCtx.restore();
         }
 
-        // 2. Ground Shadow
-        targetCtx.fillStyle = 'rgba(15, 23, 42, 0.40)';
-        targetCtx.beginPath();
-        targetCtx.ellipse(sx, sy + 10 * scale, 11 * scale, 5.5 * scale, 0, 0, Math.PI * 2);
-        targetCtx.fill();
+        const cy = sy + jumpY;
+        const drawW = 42 * scale;
+        const drawH = 52.5 * scale;
 
-        const cy = sy + bobY;
-
-        // 3. Pixel Legs & Shoes
-        targetCtx.fillStyle = '#1E293B';
-        targetCtx.fillRect(sx - 5 * scale, cy + 1 * scale + legOffset, 4 * scale, 8 * scale);
-        targetCtx.fillRect(sx + 1 * scale, cy + 1 * scale - legOffset, 4 * scale, 8 * scale);
-        targetCtx.fillStyle = '#0F172A';
-        targetCtx.fillRect(sx - 6 * scale, cy + 8.5 * scale + legOffset, 5 * scale, 2.5 * scale);
-        targetCtx.fillRect(sx + 1 * scale, cy + 8.5 * scale - legOffset, 5 * scale, 2.5 * scale);
-
-        // 4. Pixel Torso (Outfit)
-        targetCtx.fillStyle = m.shirtColor;
-        roundRect(targetCtx, sx - 7.5 * scale, cy - 11 * scale, 15 * scale, 13 * scale, 3 * scale);
-        targetCtx.fill();
-        targetCtx.strokeStyle = '#0F172A';
-        targetCtx.lineWidth = 1.1;
-        targetCtx.stroke();
-
-        // Collar / Lanyard ID badge
-        targetCtx.fillStyle = '#F8FAFC';
-        targetCtx.fillRect(sx - 2 * scale, cy - 10.5 * scale, 4 * scale, 3 * scale);
-        targetCtx.fillStyle = '#E2E8F0';
-        targetCtx.fillRect(sx - 1.5 * scale, cy - 5 * scale, 3 * scale, 4 * scale);
-
-        // 5. Pixel Arms
-        targetCtx.fillStyle = m.shirtColor;
-        targetCtx.fillRect(sx - 10.5 * scale, cy - 9 * scale + armLeftY, 3 * scale, 8 * scale);
-        targetCtx.fillRect(sx + 7.5 * scale, cy - 9 * scale + armRightY, 3 * scale, 8 * scale);
-
-        // Coffee Mug when in 'coffee' state
-        if (anim === 'coffee') {
-            targetCtx.fillStyle = '#FEF3C7';
-            targetCtx.fillRect(sx + 9.5 * scale, cy - 6 * scale, 4.5 * scale, 5 * scale);
-            targetCtx.strokeStyle = '#92400E';
-            targetCtx.strokeRect(sx + 9.5 * scale, cy - 6 * scale, 4.5 * scale, 5 * scale);
-        }
-
-        // 6. Pixel Head & Hair/Hijab/Glasses/Headset
-        targetCtx.fillStyle = m.skinColor || '#FDE68A';
-        roundRect(targetCtx, sx - 6.5 * scale, cy - 23 * scale, 13 * scale, 12 * scale, 3 * scale);
-        targetCtx.fill();
-        targetCtx.strokeStyle = '#0F172A';
-        targetCtx.lineWidth = 1.1;
-        targetCtx.stroke();
-
-        // Hair or Hijab
-        targetCtx.fillStyle = m.hairColor;
-        roundRect(targetCtx, sx - 7 * scale, cy - 25 * scale, 14 * scale, 5 * scale, 2 * scale);
-        targetCtx.fill();
-        if (m.accessory === 'hijab') {
-            targetCtx.fillRect(sx - 7.5 * scale, cy - 22 * scale, 2 * scale, 10 * scale);
-            targetCtx.fillRect(sx + 5.5 * scale, cy - 22 * scale, 2 * scale, 10 * scale);
-        }
-
-        // Blinking Eyes
-        const isBlinking = (anim === 'sleeping') || Math.sin(now * 0.0032 + m.walkPhase) > 0.96;
-        targetCtx.fillStyle = '#0F172A';
-        if (!isBlinking) {
-            targetCtx.fillRect(sx - 3.5 * scale, cy - 18 * scale, 2 * scale, 2.5 * scale);
-            targetCtx.fillRect(sx + 1.5 * scale, cy - 18 * scale, 2 * scale, 2.5 * scale);
-        } else {
-            targetCtx.fillRect(sx - 4 * scale, cy - 17 * scale, 2.5 * scale, 1 * scale);
-            targetCtx.fillRect(sx + 1.5 * scale, cy - 17 * scale, 2.5 * scale, 1 * scale);
-        }
-
-        // Glasses or Headset
-        if (m.accessory === 'glasses') {
-            targetCtx.strokeStyle = '#1E293B';
-            targetCtx.lineWidth = 1;
-            targetCtx.strokeRect(sx - 4.5 * scale, cy - 19 * scale, 4 * scale, 3.5 * scale);
-            targetCtx.strokeRect(sx + 0.5 * scale, cy - 19 * scale, 4 * scale, 3.5 * scale);
-        } else if (m.accessory === 'headset') {
-            targetCtx.strokeStyle = '#047857';
-            targetCtx.lineWidth = 1.5;
-            targetCtx.beginPath();
-            targetCtx.arc(sx, cy - 19 * scale, 7.5 * scale, Math.PI, 0);
-            targetCtx.stroke();
-            targetCtx.fillStyle = '#10B981';
-            targetCtx.fillRect(sx - 8.5 * scale, cy - 19 * scale, 2.5 * scale, 4 * scale);
+        if (isSpriteReady('agents_pixel_sheet')) {
+            const rowIdx = m.sheetRow !== undefined ? m.sheetRow : 0;
+            targetCtx.save();
+            targetCtx.imageSmoothingEnabled = false;
+            targetCtx.drawImage(
+                sprites.agents_pixel_sheet,
+                frameCol * 32, rowIdx * 40, 32, 40,
+                sx - drawW * 0.5, cy - drawH + 14 * scale, drawW, drawH
+            );
+            targetCtx.restore();
         }
 
         if (!includeUiOverlays) return;
 
-        // 7. UI Node: Nameplate Pill Below Character
-        targetCtx.font = '700 ' + Math.round(10 * scale) + 'px "JetBrains Mono", monospace';
-        const tagText = agNode.id + (m.totalCount > 0 ? ' [' + m.doneCount + '/' + m.totalCount + ']' : '');
-        const tagW = targetCtx.measureText(tagText).width + 14 * scale;
-        const tagH = 16 * scale;
-        const tagX = sx - tagW * 0.5;
-        const tagY = sy + 14 * scale;
+        agNode.hitBox = { x: sx - 18 * scale, y: cy - 34 * scale, w: 36 * scale, h: 48 * scale };
 
-        targetCtx.fillStyle = isSelected ? 'rgba(28, 25, 23, 0.96)' : 'rgba(20, 22, 30, 0.88)';
-        roundRect(targetCtx, tagX, tagY, tagW, tagH, 5 * scale);
+        const dotColor = m.pendingCount > 0 ? '#FBBF24' : '#34D399';
+        targetCtx.fillStyle = dotColor;
+        targetCtx.beginPath();
+        targetCtx.arc(sx, cy - 36 * scale, 3.0 * scale, 0, Math.PI * 2);
         targetCtx.fill();
-        targetCtx.strokeStyle = isSelected ? '#FBBF24' : 'rgba(255, 232, 196, 0.45)';
-        targetCtx.lineWidth = isSelected ? 1.5 : 1;
+        targetCtx.strokeStyle = '#0F172A';
+        targetCtx.lineWidth = 1;
         targetCtx.stroke();
 
-        targetCtx.fillStyle = m.pendingCount > 0 ? '#FBBF24' : '#34D399';
-        targetCtx.beginPath();
-        targetCtx.arc(tagX + 6 * scale, tagY + tagH * 0.5, 2.5 * scale, 0, Math.PI * 2);
-        targetCtx.fill();
-
-        targetCtx.fillStyle = '#F7EFE2';
-        targetCtx.textAlign = 'left';
-        targetCtx.textBaseline = 'middle';
-        targetCtx.fillText(tagText, tagX + 11 * scale, tagY + tagH * 0.5 + 0.5);
-
-        // 8. UI Node: Action Bubble & Progress Bar Above Head
         m.ctaBox = null;
-        if (m.pendingCount > 0 && agNode.id !== 'spoc-fitri') {
-            const ctaText = '[KLIK SELESAI] ' + m.nextTicketNumber;
-            targetCtx.font = '700 ' + Math.round(10 * scale) + 'px "JetBrains Mono", monospace';
-            const bw = targetCtx.measureText(ctaText).width + 16 * scale;
-            const bh = 19 * scale;
-            const bx = sx - bw * 0.5;
-            const by = cy - 46 * scale;
-
-            targetCtx.fillStyle = (isHovered || isSelected) ? '#10B981' : 'rgba(16, 185, 129, 0.92)';
-            roundRect(targetCtx, bx, by, bw, bh, 9 * scale);
-            targetCtx.fill();
-            targetCtx.strokeStyle = '#ECFDF5';
-            targetCtx.lineWidth = 1.2;
-            targetCtx.stroke();
-
-            targetCtx.fillStyle = '#062E22';
-            targetCtx.textAlign = 'center';
-            targetCtx.textBaseline = 'middle';
-            targetCtx.fillText(ctaText, sx, by + bh * 0.5 + 0.5);
-
-            // Progress bar under bubble
-            const pw = 36 * scale;
-            const px = sx - pw * 0.5;
-            const py = by + bh + 2.5 * scale;
-            targetCtx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-            targetCtx.fillRect(px, py, pw, 3.5 * scale);
-            targetCtx.fillStyle = '#FBBF24';
-            targetCtx.fillRect(px, py, pw * (m.progressPercent / 100), 3.5 * scale);
-
-            m.ctaBox = { x: bx, y: by, w: bw, h: bh };
-        } else if (agNode.id !== 'spoc-fitri') {
-            const idleLabel = anim === 'coffee' ? 'COFFEE BREAK' : (anim === 'meeting' ? 'MEETING' : 'zZZ · STANDBY');
-            targetCtx.font = '700 ' + Math.round(9.5 * scale) + 'px "JetBrains Mono", monospace';
-            const iw = targetCtx.measureText(idleLabel).width + 12 * scale;
-            const ih = 16 * scale;
-            const ix = sx - iw * 0.5;
-            const iy = cy - 42 * scale;
-            targetCtx.fillStyle = 'rgba(15, 23, 42, 0.84)';
-            roundRect(targetCtx, ix, iy, iw, ih, 7 * scale);
-            targetCtx.fill();
-            targetCtx.fillStyle = '#7DD3FC';
-            targetCtx.textAlign = 'center';
-            targetCtx.textBaseline = 'middle';
-            targetCtx.fillText(idleLabel, sx, iy + ih * 0.5);
-        }
-
-        agNode.hitBox = { x: sx - 20 * scale, y: cy - 28 * scale, w: 40 * scale, h: 48 * scale };
-    }
-
-    // ========================================================================
-    // 6. REAL-TIME DATA PACKETS, RIPPLES & CELEBRATION PARTICLES
-    // ========================================================================
-    const dataPackets = [];
-    const floorRipples = [];
-    const particles = [];
-    const floatingTexts = [];
-    let hoveredTile = null;
-
-    function spawnTaskDispatchPacket(targetAgentNode, label) {
-        if (!targetAgentNode || !spocNode) return;
-        dataPackets.push({
-            fromGx: spocNode.gx,
-            fromGy: spocNode.gy,
-            toNode: targetAgentNode,
-            progress: 0,
-            color: targetAgentNode.metadata.shirtColor || '#34D399',
-            label: label || targetAgentNode.metadata.nextTicketNumber || 'TASK',
-            trail: [],
-        });
-    }
-
-    function spawnCelebrationEffect(gx, gy, text) {
-        const pos = isoToScreen(gx, gy, 18);
-        for (let i = 0; i < 28; i++) {
-            const angle = (Math.PI * 2 * i) / 28;
-            const speed = 1.6 + Math.random() * 2.6;
-            particles.push({
-                x: pos.x,
-                y: pos.y,
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed - 1.5,
-                life: 1.0,
-                color: i % 2 === 0 ? '#10B981' : '#FBBF24',
-                size: 3 + (i % 3),
+        if (m.pendingCount > 0 && m.nextTicketId && (m.isLead || isSelected) && activeRoomKey !== 'HQ_SPOC') {
+            uiLabelsQueue.push({
+                x: sx,
+                y: cy - 48 * scale,
+                text: '[KLIK SELESAI] ' + m.nextTicketNumber,
+                bg: '#10B981',
+                fg: '#062E22',
+                border: '#ECFDF5',
+                isCta: true,
+                agentNode: agNode,
+                priority: 3,
             });
         }
-        floatingTexts.push({
-            x: pos.x,
-            y: pos.y - 16,
-            text: text || '+1 SELESAI!',
-            life: 1.0,
+
+        const showNameTag = !isCleanMode || isSelected || isHovered || m.celebrateTimer > 0;
+        if (showNameTag) {
+            uiLabelsQueue.push({
+                x: sx,
+                y: sy + 18 * scale,
+                text: m.shortName,
+                bg: isSelected ? 'rgba(251, 191, 36, 0.95)' : 'rgba(15, 23, 42, 0.90)',
+                fg: isSelected ? '#0F172A' : '#F8FAFC',
+                border: isSelected ? '#FEF08A' : 'rgba(248, 250, 252, 0.35)',
+                priority: 2,
+            });
+        }
+    }
+
+    // ========================================================================
+    // 8. SCREEN-SPACE LABEL DE-OVERLAPPING ENGINE
+    // ========================================================================
+    function renderDeoverlappedLabels() {
+        ctx.font = '700 10px "JetBrains Mono", monospace';
+        const boxes = uiLabelsQueue.map(function (lbl) {
+            const w = ctx.measureText(lbl.text).width + 16;
+            const h = 19;
+            return {
+                lbl: lbl,
+                x: lbl.x - w * 0.5,
+                y: lbl.y - h * 0.5,
+                w: w,
+                h: h,
+            };
+        });
+
+        boxes.sort(function (a, b) { return (b.lbl.priority || 1) - (a.lbl.priority || 1); });
+
+        for (let iter = 0; iter < 5; iter++) {
+            for (let i = 0; i < boxes.length; i++) {
+                for (let j = i + 1; j < boxes.length; j++) {
+                    const a = boxes[i];
+                    const b = boxes[j];
+                    const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+                    const overlapY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+                    if (overlapX > -4 && overlapY > -3) {
+                        const pushY = (overlapY + 4) * 0.55;
+                        if (a.y <= b.y) {
+                            a.y -= pushY;
+                            b.y += pushY;
+                        } else {
+                            a.y += pushY;
+                            b.y -= pushY;
+                        }
+                    }
+                }
+            }
+        }
+
+        boxes.forEach(function (box) {
+            const lbl = box.lbl;
+            ctx.save();
+            ctx.fillStyle = lbl.bg;
+            roundRect(ctx, box.x, box.y, box.w, box.h, 6);
+            ctx.fill();
+            ctx.strokeStyle = lbl.border;
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            ctx.font = '700 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = lbl.fg;
+            ctx.textAlign = 'center';
+            ctx.fillText(lbl.text, box.x + box.w * 0.5, box.y + 13);
+            ctx.restore();
+
+            if (lbl.isCta && lbl.agentNode) {
+                lbl.agentNode.metadata.ctaBox = { x: box.x, y: box.y, w: box.w, h: box.h };
+            }
         });
     }
 
-    // Periodic task dispatch animation from SPOC Fitri to active working agents
-    setInterval(function () {
-        const activeAgents = agentNodes.filter(function (a) {
-            return a.id !== 'spoc-fitri' && a.metadata.pendingCount > 0;
-        });
-        if (activeAgents.length > 0) {
-            const target = activeAgents[Math.floor(Math.random() * activeAgents.length)];
-            spawnTaskDispatchPacket(target, target.metadata.nextTicketNumber);
-        }
-    }, 3600);
-
     // ========================================================================
-    // 7. MAIN SCENE RENDER LOOP (Depth-Sorted Isometric Scene Graph)
+    // 9. MAIN 60-FPS RENDER LOOP
     // ========================================================================
     let lastTime = performance.now();
 
-    function renderScene(now) {
+    function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function renderFrame(now) {
         const dt = Math.min((now - lastTime) / 1000, 0.1);
         lastTime = now;
+        if (boxPulseTimer > 0) boxPulseTimer = Math.max(0, boxPulseTimer - dt);
 
-        const w = canvas.clientWidth || 900;
-        const h = canvas.clientHeight || 500;
+        const cfg = ROOM_CONFIGS[activeRoomKey];
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
         ctx.clearRect(0, 0, w, h);
+        uiLabelsQueue.length = 0;
 
-        // 1. Draw Isometric Room Floor & Walls (Procedural + Sprite Tiles)
-        const s = camera.zoom;
         const pTop = isoToScreen(0, 0, 0);
         const pRight = isoToScreen(GRID_SIZE, 0, 0);
         const pBottom = isoToScreen(GRID_SIZE, GRID_SIZE, 0);
         const pLeft = isoToScreen(0, GRID_SIZE, 0);
+        const s = pTop.s;
 
-        // Left & Right Back Walls
-        const wallH = 115 * s;
-        ctx.fillStyle = '#2B3040';
+        const wallH = 122 * s;
+
+        // 1. Left Wall
+        const leftGrad = ctx.createLinearGradient(pTop.x, pTop.y - wallH, pLeft.x, pLeft.y);
+        if (activeRoomKey === 'WORKFLOW_AUTO') {
+            leftGrad.addColorStop(0, '#0F172A');
+            leftGrad.addColorStop(0.5, '#1E293B');
+            leftGrad.addColorStop(1, '#0F172A');
+        } else {
+            leftGrad.addColorStop(0, '#93C5FD');
+            leftGrad.addColorStop(0.28, '#FDBA74');
+            leftGrad.addColorStop(0.68, '#FB923C');
+            leftGrad.addColorStop(0.76, '#1E293B');
+            leftGrad.addColorStop(1, '#0F172A');
+        }
+        ctx.fillStyle = leftGrad;
         ctx.beginPath();
         ctx.moveTo(pLeft.x, pLeft.y);
         ctx.lineTo(pTop.x, pTop.y);
@@ -1229,7 +1663,31 @@
         ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = '#F2E8DC';
+        ctx.save();
+        const pWinStart = isoToScreen(0, 9.6, 0);
+        const winSpanW = 9.6 * (TILE_W * 0.5) * s;
+        ctx.translate(pWinStart.x, pWinStart.y - wallH);
+        ctx.transform(1, -0.5, 0, 1, 0, 0);
+        ctx.fillStyle = 'rgba(71, 85, 105, 0.45)';
+        [0.06, 0.18, 0.72, 0.85].forEach(function (t, idx) {
+            const bw = (18 + (idx % 3) * 6) * s;
+            const bh = (40 + (idx % 4) * 14) * s;
+            ctx.fillRect(winSpanW * t, wallH - bh, bw, bh);
+        });
+        ctx.restore();
+
+        ctx.strokeStyle = '#1E293B';
+        ctx.lineWidth = 2.5 * s;
+        [0, 2, 3.8, 9.4, 10].forEach(function (gy) {
+            const wp = isoToScreen(0, gy, 0);
+            ctx.beginPath();
+            ctx.moveTo(wp.x, wp.y);
+            ctx.lineTo(wp.x, wp.y - wallH);
+            ctx.stroke();
+        });
+
+        // 2. Right Wall
+        ctx.fillStyle = cfg.rightWallColor;
         ctx.beginPath();
         ctx.moveTo(pTop.x, pTop.y);
         ctx.lineTo(pRight.x, pRight.y);
@@ -1238,8 +1696,48 @@
         ctx.closePath();
         ctx.fill();
 
-        // Warm Wood Parquet Floor Base
-        ctx.fillStyle = '#C89B6E';
+        ctx.fillStyle = cfg.wainscotColor;
+        ctx.beginPath();
+        ctx.moveTo(pTop.x, pTop.y);
+        ctx.lineTo(pRight.x, pRight.y);
+        ctx.lineTo(pRight.x, pRight.y - 18 * s);
+        ctx.lineTo(pTop.x, pTop.y - 18 * s);
+        ctx.closePath();
+        ctx.fill();
+
+        // Division LED Wall Header Display
+        ctx.save();
+        const pBannerStart = isoToScreen(1.2, 0, 78);
+        const bannerW = 6.8 * (TILE_W * 0.5) * s;
+        const bannerH = 20 * s;
+        ctx.translate(pBannerStart.x, pBannerStart.y - bannerH);
+        ctx.transform(1, 0.5, 0, 1, 0, 0);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+        roundRect(ctx, 0, 0, bannerW, bannerH, 4 * s);
+        ctx.fill();
+        ctx.strokeStyle = cfg.accentColor;
+        ctx.lineWidth = 1.4 * s;
+        ctx.stroke();
+        ctx.font = '700 ' + Math.max(7, Math.round(8.5 * s)) + 'px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#F8FAFC';
+        ctx.textAlign = 'center';
+        ctx.fillText(cfg.wallDisplayTitle, bannerW * 0.5, 13 * s);
+        ctx.restore();
+
+        ctx.strokeStyle = cfg.accentColor;
+        ctx.lineWidth = 3.5 * s;
+        ctx.beginPath();
+        ctx.moveTo(pLeft.x, pLeft.y - wallH);
+        ctx.lineTo(pTop.x, pTop.y - wallH);
+        ctx.lineTo(pRight.x, pRight.y - wallH);
+        ctx.stroke();
+
+        // 3. Floor
+        const floorGrad = ctx.createLinearGradient(pTop.x, pTop.y, pBottom.x, pBottom.y);
+        floorGrad.addColorStop(0, cfg.floorStops[0]);
+        floorGrad.addColorStop(0.5, cfg.floorStops[1]);
+        floorGrad.addColorStop(1, cfg.floorStops[2]);
+        ctx.fillStyle = floorGrad;
         ctx.beginPath();
         ctx.moveTo(pTop.x, pTop.y);
         ctx.lineTo(pRight.x, pRight.y);
@@ -1248,55 +1746,49 @@
         ctx.closePath();
         ctx.fill();
 
-        // Floor Bevel Edge
-        ctx.fillStyle = '#8C6239';
+        ctx.fillStyle = '#9C7A58';
         ctx.beginPath();
         ctx.moveTo(pLeft.x, pLeft.y);
         ctx.lineTo(pBottom.x, pBottom.y);
-        ctx.lineTo(pBottom.x, pBottom.y + 8 * s);
-        ctx.lineTo(pLeft.x, pLeft.y + 8 * s);
+        ctx.lineTo(pBottom.x, pBottom.y + 9 * s);
+        ctx.lineTo(pLeft.x, pLeft.y + 9 * s);
         ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = '#734F2C';
+        ctx.fillStyle = '#7D6043';
         ctx.beginPath();
         ctx.moveTo(pBottom.x, pBottom.y);
         ctx.lineTo(pRight.x, pRight.y);
-        ctx.lineTo(pRight.x, pRight.y + 8 * s);
-        ctx.lineTo(pBottom.x, pBottom.y + 8 * s);
+        ctx.lineTo(pRight.x, pRight.y + 9 * s);
+        ctx.lineTo(pBottom.x, pBottom.y + 9 * s);
         ctx.closePath();
         ctx.fill();
 
-        // Isometric Grid Tile Lines & Walkable Highlight
-        for (let gx = 0; gx < GRID_SIZE; gx++) {
-            for (let gy = 0; gy < GRID_SIZE; gy++) {
-                const t00 = isoToScreen(gx, gy, 0);
-                const t10 = isoToScreen(gx + 1, gy, 0);
-                const t11 = isoToScreen(gx + 1, gy + 1, 0);
-                const t01 = isoToScreen(gx, gy + 1, 0);
+        ctx.strokeStyle = isLayoutEditMode ? 'rgba(251, 191, 36, 0.30)' : (activeRoomKey === 'WORKFLOW_AUTO' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(92, 64, 38, 0.12)');
+        ctx.lineWidth = isLayoutEditMode ? 1.0 : 0.7;
+        for (let i = 1; i < GRID_SIZE; i++) {
+            const a1 = isoToScreen(i, 0, 0);
+            const a2 = isoToScreen(i, GRID_SIZE, 0);
+            ctx.beginPath();
+            ctx.moveTo(a1.x, a1.y);
+            ctx.lineTo(a2.x, a2.y);
+            ctx.stroke();
 
-                ctx.fillStyle = (gx + gy) % 2 === 0 ? 'rgba(255, 244, 228, 0.12)' : 'rgba(120, 78, 40, 0.08)';
-                ctx.beginPath();
-                ctx.moveTo(t00.x, t00.y);
-                ctx.lineTo(t10.x, t10.y);
-                ctx.lineTo(t11.x, t11.y);
-                ctx.lineTo(t01.x, t01.y);
-                ctx.closePath();
-                ctx.fill();
-                ctx.strokeStyle = 'rgba(92, 64, 38, 0.16)';
-                ctx.lineWidth = 0.8;
-                ctx.stroke();
-            }
+            const b1 = isoToScreen(0, i, 0);
+            const b2 = isoToScreen(GRID_SIZE, i, 0);
+            ctx.beginPath();
+            ctx.moveTo(b1.x, b1.y);
+            ctx.lineTo(b2.x, b2.y);
+            ctx.stroke();
         }
 
-        // Hovered Floor Tile Highlight
-        if (hoveredTile && !hoveredNode) {
+        if (hoveredTile && (!hoveredNode || isLayoutEditMode)) {
             const h00 = isoToScreen(hoveredTile.gx, hoveredTile.gy, 0);
             const h10 = isoToScreen(hoveredTile.gx + 1, hoveredTile.gy, 0);
             const h11 = isoToScreen(hoveredTile.gx + 1, hoveredTile.gy + 1, 0);
             const h01 = isoToScreen(hoveredTile.gx, hoveredTile.gy + 1, 0);
             const walkable = isWalkable(hoveredTile.gx, hoveredTile.gy);
-            ctx.fillStyle = walkable ? 'rgba(52, 211, 153, 0.28)' : 'rgba(239, 68, 68, 0.25)';
+            ctx.fillStyle = walkable ? 'rgba(52, 211, 153, 0.25)' : 'rgba(239, 68, 68, 0.20)';
             ctx.beginPath();
             ctx.moveTo(h00.x, h00.y);
             ctx.lineTo(h10.x, h10.y);
@@ -1306,7 +1798,6 @@
             ctx.fill();
         }
 
-        // 2. Floor Click Target Ripples
         for (let i = floorRipples.length - 1; i >= 0; i--) {
             const rp = floorRipples[i];
             rp.r += 28 * dt;
@@ -1323,21 +1814,32 @@
             ctx.stroke();
         }
 
-        // 3. Update Agent Movement along A* Paths & Compute Dynamic Isometric zIndex
+        // 4. Update Movement & Seated State Transitions
+        let anyAgentWalking = false;
         agentNodes.forEach(function (ag) {
             const m = ag.metadata;
             if (m.path && m.path.length > 0) {
+                anyAgentWalking = true;
+                m.isSeated = false;
                 const nextWp = m.path[0];
                 const dx = nextWp.gx - ag.gx;
                 const dy = nextWp.gy - ag.gy;
                 const dist = Math.hypot(dx, dy);
-                const step = 2.6 * dt;
+                const step = 3.2 * dt;
                 if (dist <= step) {
                     ag.gx = nextWp.gx;
                     ag.gy = nextWp.gy;
                     m.path.shift();
                     if (m.path.length === 0) {
-                        ag.animation = m.postWalkAnim || (m.pendingCount > 0 ? 'working' : 'idle');
+                        if (m.seatOnArrival) {
+                            m.isSeated = true;
+                            m.seatOnArrival = false;
+                            ag.animation = 'seated';
+                            ag.state = 'SEATED · WORKING';
+                            updateInspectorPanel(ag);
+                        } else {
+                            ag.animation = m.postWalkAnim || 'idle';
+                        }
                     }
                 } else {
                     ag.gx += (dx / dist) * step;
@@ -1348,16 +1850,18 @@
             if (m.celebrateTimer > 0) {
                 m.celebrateTimer -= dt;
                 if (m.celebrateTimer <= 0 && m.pendingCount === 0) {
-                    // Walk to Espresso Machine after celebrating!
-                    const esp = nodeMap['interactive-espresso'];
-                    if (esp) sendAgentToGrid(ag, esp.approachGx, esp.approachGy, 'coffee', 'COFFEE BREAK');
+                    m.isSeated = false;
+                    sendAgentToGrid(ag, m.breakGx || 10, m.breakGy || 2, 'coffee', 'COFFEE BREAK', false);
                 }
             }
         });
 
-        // Compute dynamic isometric depth zIndex for every scene node
+        if (anyAgentWalking) {
+            sfx.playFootstep(now);
+        }
+
         sceneNodes.forEach(function (node) {
-            if (node.type === 'room-node' || node.id === 'door-main-entrance') {
+            if (node.type === 'room-node' || node.id === 'door-main-entrance' || node.id === 'decor-motto-board') {
                 node.depthKey = -100 + (node.gx + node.gy);
             } else if (node.type === 'agent-node') {
                 node.depthKey = (node.gx + node.gy) + 0.35;
@@ -1366,13 +1870,16 @@
             }
         });
 
-        // Sort nodes back-to-front so characters walk behind and in front of furniture naturally
         const sortedNodes = sceneNodes.slice().sort(function (a, b) {
             return a.depthKey - b.depthKey;
         });
 
         sortedNodes.forEach(function (node) {
             if (node.type === 'agent-node') {
+                // Skip floor rendering if the employee is currently SEATED in their personal chair (rendered inside desk node!)
+                if (node.metadata.isSeated && (!node.metadata.path || node.metadata.path.length === 0)) {
+                    return;
+                }
                 const pos = isoToScreen(node.gx + 0.5, node.gy + 0.5, 0);
                 drawPixelCharacterSprite(ctx, node, pos.x, pos.y, s, now, true);
             } else if (typeof node.render === 'function') {
@@ -1380,598 +1887,613 @@
             }
         });
 
-        // 4. Connection Line when Hovering a Task Card in Dashboard Dock
-        if (highlightedDivision) {
-            const targetAg = agentNodes.find(function (a) { return a.metadata.division === highlightedDivision; });
-            if (targetAg && spocNode) {
-                const p1 = isoToScreen(spocNode.gx + 0.5, spocNode.gy + 0.5, 20);
-                const p2 = isoToScreen(targetAg.gx + 0.5, targetAg.gy + 0.5, 20);
-                ctx.save();
-                ctx.strokeStyle = '#10B981';
-                ctx.lineWidth = 2.2;
-                ctx.setLineDash([6, 4]);
-                ctx.beginPath();
-                ctx.moveTo(p1.x, p1.y);
-                ctx.quadraticCurveTo((p1.x + p2.x) * 0.5, Math.min(p1.y, p2.y) - 45 * s, p2.x, p2.y);
-                ctx.stroke();
-                ctx.restore();
-            }
-        }
-
-        // 5. Render Real-Time Task Dispatch Data Packets
+        // 5. Render Thrown Task Envelopes Landing into the Room's "Kotak Tugas Ruangan"
         for (let i = dataPackets.length - 1; i >= 0; i--) {
             const pkt = dataPackets[i];
-            pkt.progress += 0.65 * dt;
+            pkt.progress += 0.72 * dt;
             if (pkt.progress >= 1) {
+                if (typeof pkt.onArrive === 'function') pkt.onArrive();
                 dataPackets.splice(i, 1);
                 continue;
             }
-            const fromP = isoToScreen(pkt.fromGx + 0.5, pkt.fromGy + 0.5, 22);
-            const toP = isoToScreen(pkt.toNode.gx + 0.5, pkt.toNode.gy + 0.5, 22);
+            const p1 = isoToScreen(pkt.fromGx, pkt.fromGy, pkt.fromGz || 22);
+            const p2 = isoToScreen(pkt.toGx, pkt.toGy, pkt.toGz || 22);
             const t = pkt.progress;
-            const arc = -48 * s * Math.sin(Math.PI * t);
-            const px = fromP.x + (toP.x - fromP.x) * t;
-            const py = fromP.y + (toP.y - fromP.y) * t + arc;
+            const cx = (p1.x + p2.x) * 0.5;
+            const cy = Math.min(p1.y, p2.y) - 52 * s;
+            const x = (1 - t) * (1 - t) * p1.x + 2 * (1 - t) * t * cx + t * t * p2.x;
+            const y = (1 - t) * (1 - t) * p1.y + 2 * (1 - t) * t * cy + t * t * p2.y;
 
-            pkt.trail.push({ x: px, y: py });
-            if (pkt.trail.length > 8) pkt.trail.shift();
-
-            for (let j = 0; j < pkt.trail.length; j++) {
-                const tr = pkt.trail[j];
-                ctx.fillStyle = pkt.color;
-                ctx.globalAlpha = ((j + 1) / pkt.trail.length) * 0.45;
-                ctx.beginPath();
-                ctx.arc(tr.x, tr.y, 3 * s, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            ctx.globalAlpha = 1;
-            ctx.fillStyle = pkt.color;
-            ctx.beginPath();
-            ctx.arc(px, py, 5 * s, 0, Math.PI * 2);
+            ctx.save();
+            ctx.fillStyle = pkt.color || '#FBBF24';
+            roundRect(ctx, x - 7 * s, y - 5 * s, 14 * s, 10 * s, 2 * s);
             ctx.fill();
             ctx.strokeStyle = '#FFFFFF';
-            ctx.lineWidth = 1.5;
+            ctx.lineWidth = 1.3;
             ctx.stroke();
-        }
-
-        // 6. Confetti Particles & Floating Text
-        for (let i = particles.length - 1; i >= 0; i--) {
-            const pt = particles[i];
-            pt.x += pt.vx;
-            pt.y += pt.vy;
-            pt.vy += 0.08;
-            pt.life -= 1.2 * dt;
-            if (pt.life <= 0) {
-                particles.splice(i, 1);
-                continue;
+            if (pkt.label) {
+                ctx.font = '700 8px "JetBrains Mono", monospace';
+                ctx.fillStyle = '#FEF08A';
+                ctx.textAlign = 'center';
+                ctx.fillText(pkt.label, x, y - 8 * s);
             }
-            ctx.fillStyle = pt.color;
-            ctx.globalAlpha = Math.max(0, pt.life);
-            ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
-            ctx.globalAlpha = 1;
-        }
-
-        for (let i = floatingTexts.length - 1; i >= 0; i--) {
-            const ft = floatingTexts[i];
-            ft.y -= 35 * dt;
-            ft.life -= 0.9 * dt;
-            if (ft.life <= 0) {
-                floatingTexts.splice(i, 1);
-                continue;
-            }
-            ctx.save();
-            ctx.globalAlpha = Math.max(0, ft.life);
-            ctx.font = '800 12px "JetBrains Mono", monospace';
-            ctx.fillStyle = '#34D399';
-            ctx.strokeStyle = '#0F172A';
-            ctx.lineWidth = 3;
-            ctx.textAlign = 'center';
-            ctx.strokeText(ft.text, ft.x, ft.y);
-            ctx.fillText(ft.text, ft.x, ft.y);
             ctx.restore();
         }
 
-        // 7. Contextual Node Tooltip on Hover
-        if (hoveredNode && hoveredNode.type !== 'agent-node') {
+        // 6. Render De-Overlapped Screen-Space Labels
+        renderDeoverlappedLabels();
+
+        // 7. Hover Tooltip at Cursor
+        if (hoveredNode && hoveredNode.name) {
             const hb = hoveredNode.hitBox;
-            const tipX = hb.x + hb.w * 0.5;
-            const tipY = Math.max(24, hb.y - 10);
-            ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
-            const txt = hoveredNode.name;
-            const tw = ctx.measureText(txt).width + 16;
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-            roundRect(ctx, tipX - tw * 0.5, tipY - 20, tw, 20, 6);
+            const tx = hb.x + hb.w * 0.5;
+            const ty = Math.max(26, hb.y - 22);
+            const tipText = (hoveredNode.movable && isLayoutEditMode)
+                ? hoveredNode.name + ' (Klik lantai untuk pindah · Tekan R untuk putar)'
+                : hoveredNode.name;
+            ctx.save();
+            ctx.font = '600 10px "Plus Jakarta Sans", sans-serif';
+            const tw = ctx.measureText(tipText).width + 16;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+            roundRect(ctx, tx - tw * 0.5, ty - 18, tw, 19, 6);
             ctx.fill();
-            ctx.strokeStyle = '#FBBF24';
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
             ctx.lineWidth = 1;
             ctx.stroke();
-            ctx.fillStyle = '#F8FAFC';
+            ctx.fillStyle = '#FDE68A';
             ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(txt, tipX, tipY - 10);
+            ctx.fillText(tipText, tx, ty - 5);
+            ctx.restore();
         }
 
-        // 8. Render Selected Agent Pixel Avatar inside Inspector Panel
-        if (avatarCtx && avatarCanvas) {
-            avatarCtx.clearRect(0, 0, avatarCanvas.width, avatarCanvas.height);
-            const selAg = nodeMap[selectedAgentId] || agentNodes[0];
-            if (selAg) {
-                drawPixelCharacterSprite(avatarCtx, selAg, avatarCanvas.width * 0.5, avatarCanvas.height * 0.72, 1.15, now, false);
-            }
-        }
-
-        requestAnimationFrame(renderScene);
+        requestAnimationFrame(renderFrame);
     }
 
     // ========================================================================
-    // 8. INSPECTOR PANEL & DASHBOARD SYNCHRONIZATION
+    // 10. POINTER, KEYBOARD & DIRECT SEAT-ON-CHAIR INTERACTION
     // ========================================================================
-    function pushOfficeLog(msg) {
-        const el = document.getElementById('officeLiveLogText');
-        if (el) el.textContent = msg;
-    }
-
-    function updateInspectorPanel() {
-        const ag = nodeMap[selectedAgentId] || agentNodes[0];
-        if (!ag) return;
-        const m = ag.metadata;
-
-        const nameEl = document.getElementById('inspectorAgentName');
-        const roleEl = document.getElementById('inspectorAgentRole');
-        const statusEl = document.getElementById('inspectorAgentStatus');
-        const taskTitleEl = document.getElementById('inspectorTaskTitle');
-        const statsEl = document.getElementById('inspectorAgentStats');
-        const progBarEl = document.getElementById('inspectorProgressBar');
-        const completeBtn = document.getElementById('inspectorCompleteBtn');
-
-        if (nameEl) nameEl.textContent = ag.id + ' · ' + ag.name;
-        if (roleEl) roleEl.textContent = m.roleTitle;
-        if (statsEl) statsEl.textContent = m.doneCount + ' selesai / ' + m.totalCount + ' diberikan (' + m.pendingCount + ' aktif)';
-        if (progBarEl) progBarEl.value = m.progressPercent || 0;
-
-        if (m.pendingCount > 0 && m.nextTicketId) {
-            if (statusEl) {
-                statusEl.textContent = ag.state === 'MEETING' ? 'MEETING' : 'WORKING';
-                statusEl.className = 'badge badge-xs border-0 bg-amber-400/20 text-amber-300 font-mono py-2 px-2';
-            }
-            if (taskTitleEl) taskTitleEl.textContent = '[' + m.nextTicketNumber + '] ' + m.nextTicketTitle;
-            if (completeBtn) {
-                completeBtn.classList.remove('hidden');
-                completeBtn.setAttribute('data-ticket-id', m.nextTicketId);
-                completeBtn.setAttribute('data-agent-id', ag.id);
-            }
-        } else {
-            if (statusEl) {
-                const stText = ag.animation === 'coffee' ? 'COFFEE BREAK' : (ag.animation === 'meeting' ? 'MEETING' : 'IDLE / COMPLETED');
-                statusEl.textContent = stText;
-                statusEl.className = 'badge badge-xs border-0 bg-emerald-400/20 text-emerald-300 font-mono py-2 px-2';
-            }
-            if (taskTitleEl) taskTitleEl.textContent = m.nextTicketTitle;
-            if (completeBtn) completeBtn.classList.add('hidden');
-        }
-    }
-
-    // ========================================================================
-    // 9. SINGLE-SOURCE-OF-TRUTH TASK COMPLETION HANDLER (Duplicate-Safe Lock)
-    // ========================================================================
-    const inFlightTicketIds = new Set();
-
-    function completeTaskById(ticketId, agentId, fallbackFormEl) {
-        const numericId = parseInt(ticketId, 10);
-        if (!numericId || inFlightTicketIds.has(numericId)) return;
-
-        // Check if already DONE in local source of truth
-        const allTickets = officeData.tickets || [];
-        const ticketRecord = allTickets.find(function (t) { return t.id === numericId; });
-        if (ticketRecord && ticketRecord.status === 'DONE') {
-            pushOfficeLog('Tiket ' + ticketRecord.ticket_number + ' sudah berstatus Done.');
-            return;
-        }
-
-        inFlightTicketIds.add(numericId);
-        const csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
-        const csrfToken = csrfInput ? csrfInput.value : '';
-
-        fetch('/api/v1/tickets/' + numericId + '/transition/', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrfToken,
-            },
-            body: JSON.stringify({ status: 'DONE' }),
-        })
-        .then(function (res) {
-            if (!res.ok) throw new Error('Gagal mengubah status tiket (HTTP ' + res.status + ')');
-            return res.json();
-        })
-        .then(function (data) {
-            inFlightTicketIds.delete(numericId);
-            const t = data.ticket || {};
-            if (ticketRecord) ticketRecord.status = 'DONE';
-
-            // 1. Update Agent Node State & Trigger Celebration -> Walk to Espresso Machine
-            const ag = agentNodes.find(function (a) {
-                return a.id === agentId || a.metadata.division === t.division;
-            });
-            if (ag) {
-                const m = ag.metadata;
-                m.doneCount += 1;
-                m.pendingCount = Math.max(0, m.pendingCount - 1);
-                ag.animation = 'celebrating';
-                ag.state = 'COMPLETED';
-                m.celebrateTimer = 2.2;
-                spawnCelebrationEffect(ag.gx, ag.gy, '+1 SELESAI! (' + (t.ticket_number || 'DONE') + ')');
-
-                // Find next pending ticket for this division
-                const nextPending = allTickets.find(function (item) {
-                    return item.division === m.division && item.status !== 'DONE';
-                });
-                if (nextPending) {
-                    m.nextTicketId = nextPending.id;
-                    m.nextTicketNumber = nextPending.ticket_number;
-                    m.nextTicketTitle = nextPending.title;
-                    m.progressPercent = 65;
-                } else {
-                    m.nextTicketId = null;
-                    m.nextTicketNumber = '';
-                    m.nextTicketTitle = 'Semua tugas divisi ini selesai · Coffee Break';
-                    m.progressPercent = 100;
-                }
-
-                const pillCountEl = document.querySelector('[data-div-pill-count="' + m.division + '"]');
-                if (pillCountEl) {
-                    pillCountEl.textContent = '(' + m.doneCount + '/' + m.totalCount + ')';
-                }
-            }
-
-            // 2. Update SPOC Fitri global counters
-            if (spocNode && officeData.counts) {
-                officeData.counts.done = (officeData.counts.done || 0) + 1;
-                const activeNow = Math.max(0, (officeData.counts.total || 0) - officeData.counts.done);
-                spocNode.metadata.doneCount = officeData.counts.done;
-                spocNode.metadata.pendingCount = activeNow;
-
-                const activeCountEl = document.getElementById('hudActiveTasksCount');
-                const doneCountEl = document.getElementById('hudDoneTasksCount');
-                const dockSummaryEl = document.getElementById('dockSummarySubtext');
-                if (activeCountEl) activeCountEl.textContent = activeNow;
-                if (doneCountEl) doneCountEl.textContent = officeData.counts.done;
-                if (dockSummaryEl) {
-                    dockSummaryEl.textContent = activeNow + ' dikerjakan · ' + officeData.counts.done + ' selesai (klik tombol selesai untuk potong kuota otomatis)';
-                }
-            }
-
-            // 3. Synchronize Task Card in Dashboard Dock & Ticket Table Row
-            const dockCard = document.querySelector('[data-dock-ticket-id="' + numericId + '"]');
-            if (dockCard) {
-                dockCard.classList.remove('border-sand-300/80', 'bg-white/90');
-                dockCard.classList.add('border-sage/30', 'bg-sage-light/40');
-                const badgeEl = dockCard.querySelector('.dock-status-badge');
-                if (badgeEl) {
-                    badgeEl.textContent = 'Done';
-                    badgeEl.className = 'dock-status-badge badge badge-sm whitespace-nowrap border-0 font-medium bg-sage-light text-sage';
-                }
-                const actionWrap = dockCard.querySelector('.dock-action-wrap');
-                if (actionWrap) {
-                    actionWrap.innerHTML = '<span class="btn btn-xs sm:btn-sm btn-ghost rounded-full text-sage gap-1 px-2.5 font-mono">Done</span>';
-                }
-            }
-
-            // 4. Synchronize Quota Progress Bars from Backend Response
-            if (data.updated_quota) {
-                const q = data.updated_quota;
-                const pText = document.getElementById('quotaPosterText');
-                const pBar = document.getElementById('quotaPosterBar');
-                const vText = document.getElementById('quotaVideoText');
-                const vBar = document.getElementById('quotaVideoBar');
-                const aText = document.getElementById('quotaAutoText');
-                const aBar = document.getElementById('quotaAutoBar');
-                if (pText) pText.innerHTML = q.poster_remaining + '<span class="text-charcoal-subtle">/' + q.poster_total + '</span>';
-                if (pBar) pBar.value = q.poster_remaining_percent;
-                if (vText) vText.innerHTML = q.video_remaining + '<span class="text-charcoal-subtle">/' + q.video_total + '</span>';
-                if (vBar) vBar.value = q.video_remaining_percent;
-                if (aText) aText.innerHTML = q.automation_remaining + '<span class="text-charcoal-subtle">/' + q.automation_total + '</span>';
-                if (aBar) aBar.value = q.automation_remaining_percent;
-            }
-
-            pushOfficeLog('Tugas [' + (t.ticket_number || numericId) + '] selesai! Agen merayakan & berjalan ke Espresso Machine.');
-            updateInspectorPanel();
-        })
-        .catch(function (err) {
-            inFlightTicketIds.delete(numericId);
-            pushOfficeLog('Gagal menyelesaikan tiket: ' + err.message);
-        });
-    }
-
-    // ========================================================================
-    // 10. CANVAS POINTER, HOVER, DRAG-PAN & WHEEL-ZOOM EVENTS
-    // ========================================================================
-    function getPointerPos(evt) {
+    function getCanvasMouse(e) {
         const rect = canvas.getBoundingClientRect();
-        const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
-        const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
-        return { x: clientX - rect.left, y: clientY - rect.top };
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
     }
 
-    function hitTestSceneNodes(px, py) {
-        // 1. Check Agent CTA Bubbles first
-        for (let i = agentNodes.length - 1; i >= 0; i--) {
+    function hitTestBox(mx, my, box) {
+        return box && mx >= box.x && mx <= box.x + box.w && my >= box.y && my <= box.y + box.h;
+    }
+
+    function findNodeAtScreen(mx, my) {
+        for (let i = 0; i < agentNodes.length; i++) {
             const ag = agentNodes[i];
-            const b = ag.metadata.ctaBox;
-            if (b && px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) {
-                return { type: 'cta-bubble', node: ag };
+            if (hitTestBox(mx, my, ag.metadata.ctaBox)) {
+                return { type: 'cta', node: ag };
             }
         }
-        // 2. Check Nodes front-to-back
-        const sorted = sceneNodes.slice().sort(function (a, b) { return b.depthKey - a.depthKey; });
-        for (let i = 0; i < sorted.length; i++) {
-            const n = sorted[i];
-            if (!n.hoverable) continue;
-            const hb = n.hitBox;
-            if (hb && px >= hb.x && px <= hb.x + hb.w && py >= hb.y && py <= hb.y + hb.h) {
+        const reversed = sceneNodes.slice().sort(function (a, b) { return (b.depthKey || 0) - (a.depthKey || 0); });
+        for (let i = 0; i < reversed.length; i++) {
+            const n = reversed[i];
+            if ((n.interactive || n.hoverable) && hitTestBox(mx, my, n.hitBox)) {
                 return { type: 'node', node: n };
             }
         }
         return null;
     }
 
-    canvas.addEventListener('mousemove', function (evt) {
-        const pos = getPointerPos(evt);
-        if (camera.isDragging) {
-            const dx = pos.x - camera.dragStartX;
-            const dy = pos.y - camera.dragStartY;
-            if (Math.hypot(dx, dy) > 4) camera.movedDuringDrag = true;
-            camera.panX += dx;
-            camera.panY += dy;
-            camera.dragStartX = pos.x;
-            camera.dragStartY = pos.y;
-            return;
-        }
-
-        const hit = hitTestSceneNodes(pos.x, pos.y);
-        hoveredNode = hit ? hit.node : null;
-
-        const iso = screenToIso(pos.x, pos.y);
-        const gx = Math.floor(iso.gx);
-        const gy = Math.floor(iso.gy);
-        if (gx >= 0 && gx < GRID_SIZE && gy >= 0 && gy < GRID_SIZE) {
-            hoveredTile = { gx: gx, gy: gy };
-        } else {
-            hoveredTile = null;
-        }
-        canvas.style.cursor = hit ? 'pointer' : 'grab';
-    });
-
-    canvas.addEventListener('mousedown', function (evt) {
-        const pos = getPointerPos(evt);
+    canvas.addEventListener('mousedown', function (e) {
+        ensureAudioContext();
+        const pt = getCanvasMouse(e);
         camera.isDragging = true;
+        camera.dragStartX = pt.x - camera.panX;
+        camera.dragStartY = pt.y - camera.panY;
         camera.movedDuringDrag = false;
-        camera.dragStartX = pos.x;
-        camera.dragStartY = pos.y;
         canvas.style.cursor = 'grabbing';
     });
 
     window.addEventListener('mouseup', function () {
-        camera.isDragging = false;
-        canvas.style.cursor = hoveredNode ? 'pointer' : 'grab';
+        if (camera.isDragging) {
+            camera.isDragging = false;
+            canvas.style.cursor = hoveredNode ? 'pointer' : 'grab';
+        }
     });
 
-    // Mouse wheel zoom toward cursor
-    canvas.addEventListener('wheel', function (evt) {
-        evt.preventDefault();
-        const pos = getPointerPos(evt);
-        const prevZoom = camera.zoom;
-        const delta = evt.deltaY < 0 ? 0.12 : -0.12;
-        const nextZoom = Math.max(0.75, Math.min(1.65, prevZoom + delta));
-        if (nextZoom !== prevZoom) {
-            const scaleChange = nextZoom / prevZoom;
-            const w = canvas.clientWidth || 900;
-            const h = canvas.clientHeight || 500;
-            const ox = w * 0.50 + camera.panX;
-            const oy = h * 0.17 + camera.panY;
-            camera.panX -= (pos.x - ox) * (scaleChange - 1);
-            camera.panY -= (pos.y - oy) * (scaleChange - 1);
-            camera.zoom = nextZoom;
+    canvas.addEventListener('mousemove', function (e) {
+        const pt = getCanvasMouse(e);
+        if (camera.isDragging) {
+            const dx = (pt.x - camera.dragStartX) - camera.panX;
+            const dy = (pt.y - camera.dragStartY) - camera.panY;
+            if (Math.hypot(dx, dy) > 4) {
+                camera.movedDuringDrag = true;
+                camera.panX = Math.max(-280, Math.min(280, pt.x - camera.dragStartX));
+                camera.panY = Math.max(-180, Math.min(220, pt.y - camera.dragStartY));
+            }
+            return;
         }
+
+        const hit = findNodeAtScreen(pt.x, pt.y);
+        hoveredNode = hit ? hit.node : null;
+        const iso = screenToIso(pt.x, pt.y);
+        const rx = Math.floor(iso.gx);
+        const ry = Math.floor(iso.gy);
+        if (rx >= 1 && rx < GRID_SIZE - 1 && ry >= 1 && ry < GRID_SIZE - 1) {
+            hoveredTile = { gx: rx, gy: ry };
+        } else {
+            hoveredTile = null;
+        }
+        canvas.style.cursor = hit ? 'pointer' : (hoveredTile ? 'crosshair' : 'grab');
+    });
+
+    canvas.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.1 : -0.1;
+        camera.zoom = Math.max(0.65, Math.min(1.65, camera.zoom + delta));
     }, { passive: false });
 
-    canvas.addEventListener('click', function (evt) {
+    function sendAgentToGrid(agNode, targetGx, targetGy, postWalkAnim, statusLabel, seatWhenDone) {
+        agNode.metadata.isSeated = false;
+        agNode.metadata.seatOnArrival = Boolean(seatWhenDone);
+        const dest = findNearestWalkable(targetGx, targetGy, agNode.id);
+        const path = computeAStarPath(agNode.gx, agNode.gy, dest.gx, dest.gy, agNode.id);
+        agNode.metadata.path = path;
+        agNode.metadata.postWalkAnim = postWalkAnim || 'working';
+        if (statusLabel) {
+            agNode.state = statusLabel;
+        }
+        if (path.length === 0 && seatWhenDone) {
+            agNode.metadata.isSeated = true;
+            agNode.metadata.seatOnArrival = false;
+            agNode.animation = 'seated';
+            agNode.state = 'SEATED · WORKING';
+        }
+        floorRipples.push({ gx: dest.gx, gy: dest.gy, r: 2, alpha: 0.95 });
+    }
+
+    // Directly seat an employee onto their personal chair!
+    function seatEmployeeAtPersonalChair(agNode, deskNode) {
+        if (!agNode || !deskNode) return;
+        agNode.metadata.path = [];
+        agNode.metadata.seatOnArrival = false;
+        agNode.metadata.isSeated = true;
+        agNode.gx = deskNode.approachGx;
+        agNode.gy = deskNode.approachGy;
+        agNode.animation = 'seated';
+        agNode.state = 'SEATED · WORKING';
+        floorRipples.push({ gx: deskNode.gx, gy: deskNode.gy, r: 3, alpha: 1.0 });
+        updateInspectorPanel(agNode, deskNode);
+        setLiveLog(agNode.metadata.shortName + ' langsung duduk di kursi kerja pribadinya & melanjutkan tugas.');
+    }
+
+    window.addEventListener('keydown', function (e) {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+        if (e.key === 'r' || e.key === 'R') {
+            window.rotateSelectedOfficeNode();
+        }
+    });
+
+    canvas.addEventListener('click', function (e) {
         if (camera.movedDuringDrag) return;
-        const pos = getPointerPos(evt);
-        const hit = hitTestSceneNodes(pos.x, pos.y);
+        const pt = getCanvasMouse(e);
+        const hit = findNodeAtScreen(pt.x, pt.y);
 
-        // A. Clicked `[KLIK SELESAI]` bubble above an agent
-        if (hit && hit.type === 'cta-bubble' && hit.node.metadata.nextTicketId) {
-            selectedAgentId = hit.node.id;
-            updateInspectorPanel();
-            completeTaskById(hit.node.metadata.nextTicketId, hit.node.id, null);
-            return;
-        }
-
-        // B. Clicked an Agent character node
-        if (hit && hit.node.type === 'agent-node') {
-            selectedAgentId = hit.node.id;
-            updateInspectorPanel();
-            window.filterOfficeDivision(hit.node.metadata.division, hit.node.id);
-            pushOfficeLog('Agen terpilih: ' + hit.node.id + ' (' + hit.node.name + '). Klik lantai atau objek untuk bergerak.');
-            return;
-        }
-
-        // C. Clicked an Interactive Furniture / Equipment Node (Workstation, Server, Espresso, Kanban, Water Cooler)
-        if (hit && hit.node.interactive) {
-            const obj = hit.node;
-            if (obj.metadata && obj.metadata.agentId) {
-                selectedAgentId = obj.metadata.agentId;
-            }
-            const selAg = nodeMap[selectedAgentId] || agentNodes[0];
-            if (selAg) {
-                let targetAnim = 'interacting';
-                let targetState = 'INTERACTING';
-                if (obj.id === 'interactive-espresso' || obj.id === 'interactive-water-cooler') {
-                    targetAnim = 'coffee';
-                    targetState = 'COFFEE BREAK';
-                } else if (obj.id === 'interactive-kanban-board') {
-                    targetAnim = 'meeting';
-                    targetState = 'MEETING';
-                } else if (obj.id.indexOf('desk-') === 0) {
-                    targetAnim = 'working';
-                    targetState = 'WORKING';
-                }
-                sendAgentToGrid(selAg, obj.approachGx, obj.approachGy, targetAnim, targetState);
-                floorRipples.push({ gx: obj.approachGx, gy: obj.approachGy, r: 4, alpha: 0.9 });
-                pushOfficeLog(selAg.id + ' berinteraksi dengan ' + obj.name + '.');
-                updateInspectorPanel();
+        if (hit && hit.type === 'cta') {
+            const ag = hit.node;
+            if (ag.metadata.nextTicketId) {
+                completeTaskById(ag.metadata.nextTicketId);
             }
             return;
         }
 
-        // D. Clicked Floor Tile -> Walk Selected Agent along A* Path avoiding obstacles
-        const iso = screenToIso(pos.x, pos.y);
-        const gx = Math.floor(iso.gx);
-        const gy = Math.floor(iso.gy);
-        if (gx >= 1 && gx < GRID_SIZE - 1 && gy >= 1 && gy < GRID_SIZE - 1) {
-            const selAg = nodeMap[selectedAgentId] || agentNodes[0];
-            if (selAg) {
-                const dest = findNearestWalkable(gx, gy);
-                sendAgentToGrid(selAg, dest.gx, dest.gy, 'idle', 'IDLE');
-                floorRipples.push({ gx: dest.gx, gy: dest.gy, r: 4, alpha: 0.95 });
-                pushOfficeLog(selAg.id + ' berjalan menuju tile (' + dest.gx + ', ' + dest.gy + ').');
-                updateInspectorPanel();
+        if (hit && hit.type === 'node') {
+            const n = hit.node;
+            sfx.playClick(1.1);
+            if (n.id === 'room-task-inbox') {
+                spawnTaskPacketIntoRoomBox();
+                setLiveLog('Kotak Tugas ' + ROOM_CONFIGS[activeRoomKey].shortTitle + ' mendistribusikan tugas ke 5 anggota tim di ruangan ini.');
+                return;
+            }
+            if (n.type === 'agent-node') {
+                selectedAgentId = n.id;
+                selectedObjectNode = null;
+                updateInspectorPanel(n);
+                setLiveLog('Memilih ' + n.metadata.shortName + ' (' + n.metadata.role + '). Klik lantai untuk berdiri & berjalan, atau klik kursinya untuk duduk.');
+                return;
+            }
+            if (n.movable) {
+                selectedObjectNode = n;
+            }
+            // If the user clicked a personal Desk & Chair node, immediately seat its owner right into the chair!
+            if (n.metadata && n.metadata.agentId && nodeMap[n.metadata.agentId] && !isLayoutEditMode) {
+                const ownerAg = nodeMap[n.metadata.agentId];
+                selectedAgentId = ownerAg.id;
+                seatEmployeeAtPersonalChair(ownerAg, n);
+                return;
+            }
+
+            const activeAg = nodeMap[selectedAgentId] || agentNodes[0];
+            if (activeAg && !isLayoutEditMode) {
+                sendAgentToGrid(activeAg, n.approachGx, n.approachGy, 'working', 'AT ' + (n.shortLabel || n.name).toUpperCase(), false);
+                updateInspectorPanel(activeAg, n);
+                setLiveLog(activeAg.metadata.shortName + ' berdiri dari kursi & menuju ' + n.name + '.');
+            } else if (activeAg) {
+                updateInspectorPanel(activeAg, n);
+                setLiveLog('Objek dipilih: ' + n.name + '. Klik lantai untuk pindah posisi atau klik Putar 90°.');
+            }
+            return;
+        }
+
+        const iso = screenToIso(pt.x, pt.y);
+        const rx = Math.floor(iso.gx);
+        const ry = Math.floor(iso.gy);
+
+        if (isLayoutEditMode && selectedObjectNode && selectedObjectNode.movable) {
+            if (rx >= 1 && rx < GRID_SIZE - 1 && ry >= 1 && ry < GRID_SIZE - 1 && isWalkable(rx, ry)) {
+                selectedObjectNode.gx = rx;
+                selectedObjectNode.gy = ry;
+                selectedObjectNode.approachGx = rx;
+                selectedObjectNode.approachGy = Math.min(GRID_SIZE - 2, ry + 1);
+                rebuildCollisionGrid();
+                sfx.playCommandDispatch();
+                floorRipples.push({ gx: rx, gy: ry, r: 3, alpha: 1.0 });
+                setLiveLog(selectedObjectNode.name + ' dipindahkan ke tile (' + rx + ', ' + ry + ').');
+                return;
+            }
+        }
+
+        if (isWalkable(rx, ry)) {
+            const activeAg = nodeMap[selectedAgentId] || agentNodes[0];
+            if (activeAg) {
+                sfx.playClick(0.9);
+                sendAgentToGrid(activeAg, rx, ry, 'idle', 'MOVING', false);
+                setLiveLog(activeAg.metadata.shortName + ' berdiri & berjalan menuju tile (' + rx + ', ' + ry + ').');
             }
         }
     });
 
     // ========================================================================
-    // 11. GLOBAL COMMAND HANDLERS (Room Switcher, Quick Actions, Dock Sync)
+    // 11. INSPECTOR PANEL, ROOM SWITCHER & REAL-TIME AJAX COMPLETION
     // ========================================================================
-    window.filterOfficeDivision = function (divCode, agentId) {
-        if (agentId && agentId !== 'all' && nodeMap[agentId]) {
-            selectedAgentId = agentId;
-            updateInspectorPanel();
+    const avatarCanvas = document.getElementById('inspectorAvatarCanvas');
+    const avatarCtx = avatarCanvas ? avatarCanvas.getContext('2d') : null;
+
+    function setLiveLog(text) {
+        const el = document.getElementById('officeLiveLogText');
+        if (el) el.textContent = text;
+    }
+
+    function updateInspectorPanel(agNode, focusObjectNode) {
+        if (!agNode) return;
+        const m = agNode.metadata;
+        const obj = focusObjectNode || selectedObjectNode || (m.deskNodeId ? nodeMap[m.deskNodeId] : null);
+        if (obj && obj.movable) {
+            selectedObjectNode = obj;
         }
-        document.querySelectorAll('.office-dock-card').forEach(function (card) {
-            const cardDiv = card.getAttribute('data-task-division');
-            card.style.display = (divCode === 'ALL' || cardDiv === divCode) ? '' : 'none';
-        });
-        document.querySelectorAll('.office-div-pill').forEach(function (pill) {
-            const isMatch = pill.getAttribute('data-div-pill') === divCode;
-            pill.classList.toggle('btn-charcoal-luxury', isMatch);
-            pill.classList.toggle('bg-white', !isMatch);
-        });
+
+        const nameEl = document.getElementById('inspectorAgentName');
+        const statusEl = document.getElementById('inspectorAgentStatus');
+        const roleEl = document.getElementById('inspectorAgentRole');
+        const statsEl = document.getElementById('inspectorAgentStats');
+        const titleEl = document.getElementById('inspectorTaskTitle');
+        const progEl = document.getElementById('inspectorProgressBar');
+        const btnEl = document.getElementById('inspectorCompleteBtn');
+
+        if (nameEl) nameEl.textContent = m.shortName;
+        if (statusEl) {
+            statusEl.textContent = agNode.state;
+            statusEl.className = 'badge badge-xs border-0 font-mono py-2 px-2 ' +
+                (m.pendingCount > 0 ? 'bg-amber-400/20 text-amber-300' : 'bg-emerald-400/20 text-emerald-300');
+        }
+        if (roleEl) {
+            roleEl.textContent = m.role;
+        }
+        if (statsEl) {
+            statsEl.textContent = 'Kotak Ruangan: ' + m.doneCount + ' selesai / ' + m.totalCount + ' tugas (' + m.pendingCount + ' aktif)';
+        }
+        if (titleEl) {
+            if (m.pendingCount > 0 && m.nextTicketNumber) {
+                titleEl.textContent = '[' + m.nextTicketNumber + '] ' + m.nextTicketTitle;
+            } else {
+                titleEl.textContent = m.nextTicketTitle;
+            }
+        }
+        if (progEl) {
+            const pct = m.totalCount > 0 ? Math.round((m.doneCount / m.totalCount) * 100) : 100;
+            progEl.value = m.pendingCount > 0 ? Math.max(35, pct) : 100;
+        }
+        if (btnEl) {
+            if (m.pendingCount > 0 && m.nextTicketId && activeRoomKey !== 'HQ_SPOC') {
+                btnEl.classList.remove('hidden');
+                btnEl.disabled = false;
+                btnEl.innerHTML = '<i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i><span>Selesai ' + m.nextTicketNumber + ' (Potong Kuota)</span>';
+            } else {
+                btnEl.classList.add('hidden');
+            }
+        }
+        if (avatarCtx && avatarCanvas) {
+            avatarCtx.clearRect(0, 0, avatarCanvas.width, avatarCanvas.height);
+            drawPixelCharacterSprite(avatarCtx, agNode, 22, 33, 1.0, performance.now(), false);
+        }
+        if (window.lucide) window.lucide.createIcons();
+    }
+
+    window.rotateSelectedOfficeNode = function () {
+        const activeAg = nodeMap[selectedAgentId] || agentNodes[0];
+        const targetObj = selectedObjectNode || (activeAg && activeAg.metadata.deskNodeId ? nodeMap[activeAg.metadata.deskNodeId] : null);
+        if (!targetObj || !targetObj.rotatable) {
+            setLiveLog('Pilih meja kerja atau objek furnitur terlebih dahulu untuk diputar.');
+            return;
+        }
+        targetObj.rot = ((Math.round(targetObj.rot || 0) + 2) % 8);
+        sfx.playClick(1.25);
+        floorRipples.push({ gx: targetObj.gx, gy: targetObj.gy, r: 3, alpha: 0.95 });
+        const dirNames = { 0: 'Barat Daya (SW)', 2: 'Barat Laut (NW)', 4: 'Timur Laut (NE)', 6: 'Tenggara (SE)' };
+        setLiveLog(targetObj.name + ' diputar menghadap ' + (dirNames[targetObj.rot] || ('Frame ' + targetObj.rot)) + '.');
     };
 
-    window.switchOfficeRoom = function (roomName, btnEl) {
-        document.querySelectorAll('.office-room-btn').forEach(function (b) { b.classList.remove('active'); });
-        if (btnEl) btnEl.classList.add('active');
-
-        if (roomName === 'Meeting') {
-            const spots = [
-                { gx: 2, gy: 2 },
-                { gx: 3, gy: 2 },
-                { gx: 4, gy: 2 },
-                { gx: 4, gy: 3 },
-                { gx: 2, gy: 1 },
-            ];
-            agentNodes.forEach(function (ag, idx) {
-                const sp = spots[idx % spots.length];
-                sendAgentToGrid(ag, sp.gx, sp.gy, 'meeting', 'MEETING');
-            });
-            pushOfficeLog('Room Switcher [MEETING]: Seluruh agen berkumpul di depan Kanban Whiteboard bersama SPOC Fitri.');
-        } else if (roomName === 'Server') {
-            const srvSpots = [
-                { gx: 6, gy: 4 },
-                { gx: 5, gy: 3 },
-                { gx: 7, gy: 4 },
-                { gx: 5, gy: 4 },
-            ];
-            agentNodes.forEach(function (ag, idx) {
-                if (ag.id !== 'spoc-fitri') {
-                    const sp = srvSpots[idx % srvSpots.length];
-                    sendAgentToGrid(ag, sp.gx, sp.gy, 'interacting', 'WORKING');
-                }
-            });
-            pushOfficeLog('Room Switcher [SERVER]: Pemeriksaan sistem n8n & PostgreSQL pgvector di Server Rack Tengah.');
-        } else if (roomName === 'Lunch') {
-            const breakSpots = [
-                { gx: 9, gy: 4 },
-                { gx: 8, gy: 4 },
-                { gx: 7, gy: 3 },
-                { gx: 8, gy: 3 },
-                { gx: 9, gy: 5 },
-            ];
-            agentNodes.forEach(function (ag, idx) {
-                const sp = breakSpots[idx % breakSpots.length];
-                sendAgentToGrid(ag, sp.gx, sp.gy, 'coffee', 'COFFEE BREAK');
-            });
-            pushOfficeLog('Room Switcher [LUNCH]: Seluruh agen beristirahat di Espresso Machine & Water Cooler.');
-        } else {
-            // Office: return all agents to their respective workstation desks
-            agentNodes.forEach(function (ag) {
-                const m = ag.metadata;
-                sendAgentToGrid(ag, m.homeGx, m.homeGy, m.pendingCount > 0 ? 'working' : 'idle', m.pendingCount > 0 ? 'WORKING' : 'IDLE');
-            });
-            pushOfficeLog('Room Switcher [OFFICE]: Seluruh agen kembali ke workstation divisi masing-masing.');
+    window.toggleOfficeLayoutMode = function (btnEl) {
+        isLayoutEditMode = !isLayoutEditMode;
+        sfx.playClick(isLayoutEditMode ? 1.3 : 0.85);
+        const label = document.getElementById('layoutModeBtnLabel');
+        if (label) {
+            label.textContent = isLayoutEditMode ? 'Tata Ruang: ON' : 'Tata Ruang: OFF';
         }
-        updateInspectorPanel();
+        if (btnEl) {
+            btnEl.classList.toggle('border-amber-400', isLayoutEditMode);
+            btnEl.classList.toggle('bg-amber-500/20', isLayoutEditMode);
+        }
+        setLiveLog(isLayoutEditMode
+            ? 'Mode Tata Ruang ON: Klik meja/objek lalu klik lantai untuk pindah posisi, atau tekan R untuk putar 90°.'
+            : 'Mode Tata Ruang OFF.');
     };
 
-    window.commandSelectedAgentMove = function (stationKey) {
-        const ag = nodeMap[selectedAgentId] || agentNodes[0];
-        if (!ag) return;
-        const m = ag.metadata;
-        if (stationKey === 'HOME') {
-            sendAgentToGrid(ag, m.homeGx, m.homeGy, m.pendingCount > 0 ? 'working' : 'idle', 'WORKING');
-            pushOfficeLog(ag.id + ' kembali ke workstation divisinya.');
-        } else if (stationKey === 'KANBAN') {
-            const kb = nodeMap['interactive-kanban-board'];
-            if (kb) sendAgentToGrid(ag, kb.approachGx, kb.approachGy, 'meeting', 'MEETING');
-            pushOfficeLog(ag.id + ' menuju Kanban Whiteboard.');
-        } else if (stationKey === 'WORKFLOW_AUTO') {
-            const srv = nodeMap['interactive-server-rack'];
-            if (srv) sendAgentToGrid(ag, srv.approachGx, srv.approachGy, 'interacting', 'WORKING');
-            pushOfficeLog(ag.id + ' menuju Server Rack n8n & pgvector.');
-        } else if (stationKey === 'COFFEE') {
-            const esp = nodeMap['interactive-espresso'];
-            if (esp) sendAgentToGrid(ag, esp.approachGx, esp.approachGy, 'coffee', 'COFFEE BREAK');
-            pushOfficeLog(ag.id + ' menuju Espresso Machine untuk Coffee Break.');
+    window.toggleOfficeSound = function (btnEl) {
+        isSoundEnabled = !isSoundEnabled;
+        if (isSoundEnabled) {
+            ensureAudioContext();
+            sfx.playClick(1.2);
         }
-        updateInspectorPanel();
+        const label = document.getElementById('soundModeBtnLabel');
+        if (label) {
+            label.textContent = isSoundEnabled ? 'Suara: ON' : 'Suara: OFF';
+        }
+        if (btnEl) {
+            btnEl.classList.toggle('border-amber-300', isSoundEnabled);
+            btnEl.classList.toggle('opacity-60', !isSoundEnabled);
+        }
+    };
+
+    window.toggleOfficeCleanMode = function (btnEl) {
+        isCleanMode = !isCleanMode;
+        sfx.playClick(isCleanMode ? 1.15 : 0.85);
+        const label = document.getElementById('cleanModeBtnLabel');
+        if (label) {
+            label.textContent = isCleanMode ? 'Mode Bersih: ON' : 'Mode Bersih: OFF';
+        }
+        if (btnEl) {
+            btnEl.classList.toggle('border-emerald-400', isCleanMode);
+        }
     };
 
     window.zoomOfficeCanvas = function (delta) {
+        sfx.playClick(delta >= 0 ? 1.1 : 0.9);
         if (delta === 0) {
             camera.zoom = 1.0;
             camera.panX = 0;
             camera.panY = 20;
         } else {
-            camera.zoom = Math.max(0.75, Math.min(1.65, camera.zoom + delta));
+            camera.zoom = Math.max(0.65, Math.min(1.65, camera.zoom + delta));
         }
+    };
+
+    window.commandSelectedAgentMove = function (targetType) {
+        const ag = nodeMap[selectedAgentId] || agentNodes[0];
+        if (!ag) return;
+        sfx.playCommandDispatch();
+        if (targetType === 'HOME') {
+            const desk = nodeMap[ag.metadata.deskNodeId];
+            if (desk) {
+                seatEmployeeAtPersonalChair(ag, desk);
+            }
+        } else if (targetType === 'KANBAN') {
+            sendAgentToGrid(ag, 7, 2, 'reviewing', 'AT INBOX', false);
+            setLiveLog(ag.metadata.shortName + ' berdiri & memeriksa Kotak Tugas Ruangan.');
+        } else if (targetType === 'WORKFLOW_AUTO') {
+            sendAgentToGrid(ag, 11, 4, 'working', 'CHECK STATION', false);
+            setLiveLog(ag.metadata.shortName + ' berdiri & memeriksa fasilitas teknis ruangan.');
+        } else if (targetType === 'COFFEE') {
+            sendAgentToGrid(ag, ag.metadata.breakGx || 10, ag.metadata.breakGy || 2, 'coffee', 'COFFEE BREAK', false);
+            setLiveLog(ag.metadata.shortName + ' berdiri & menuju Espresso Coffee Bar.');
+        }
+        updateInspectorPanel(ag);
+    };
+
+    window.switchOfficeRoom = function (roomCode, btnEl) {
+        sfx.playCommandDispatch();
+        const targetRoom = ROOM_CONFIGS[roomCode] ? roomCode : 'CS_AI';
+        buildRoomScene(targetRoom);
+
+        document.querySelectorAll('[data-room-box]').forEach(function (b) {
+            b.classList.toggle('active', b.getAttribute('data-room-box') === targetRoom);
+        });
+
+        const divFilter = targetRoom === 'HQ_SPOC' ? 'ALL' : targetRoom;
+        document.querySelectorAll('.office-div-pill').forEach(function (pill) {
+            const isMatch = pill.getAttribute('data-div-pill') === divFilter;
+            pill.classList.toggle('btn-charcoal-luxury', isMatch);
+            pill.classList.toggle('text-sand-50', isMatch);
+            pill.classList.toggle('bg-white', !isMatch);
+            pill.classList.toggle('text-charcoal', !isMatch);
+        });
+        document.querySelectorAll('.office-dock-card').forEach(function (card) {
+            const cardDiv = card.getAttribute('data-task-division');
+            card.style.display = (divFilter === 'ALL' || cardDiv === divFilter) ? '' : 'none';
+        });
+
+        const cfg = ROOM_CONFIGS[targetRoom];
+        const st = getDivisionTicketStats(targetRoom);
+        setLiveLog('Memasuki ' + cfg.roomTitle + ' (Klik kursi/meja pribadi karyawan agar langsung duduk).');
+    };
+
+    window.filterOfficeDivision = function (divCode) {
+        const targetRoom = (divCode === 'ALL' || !ROOM_CONFIGS[divCode]) ? 'HQ_SPOC' : divCode;
+        const roomBtn = document.querySelector('[data-room-box="' + targetRoom + '"]');
+        window.switchOfficeRoom(targetRoom, roomBtn);
     };
 
     window.highlightAgentFromDock = function (divCode) {
-        highlightedDivision = divCode || null;
-        if (divCode) {
-            const ag = agentNodes.find(function (a) { return a.metadata.division === divCode; });
-            if (ag) {
-                floorRipples.push({ gx: ag.gx, gy: ag.gy, r: 4, alpha: 0.85 });
-            }
-        }
+        highlightedDivision = divCode;
     };
 
-    window.completeTicketViaAjax = function (evt, formEl, ticketId, agentId) {
+    function getCsrfToken() {
+        const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        if (input) return input.value;
+        const match = document.cookie.match(/csrftoken=([^;]+)/);
+        return match ? match[1] : '';
+    }
+
+    const inFlightTicketIds = new Set();
+
+    function completeTaskById(ticketId) {
+        if (!ticketId || inFlightTicketIds.has(ticketId)) return;
+        inFlightTicketIds.add(ticketId);
+
+        const dockCard = document.querySelector('[data-dock-ticket-id="' + ticketId + '"]');
+        const submitBtn = dockCard ? dockCard.querySelector('button[type="submit"]') : null;
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="loading loading-spinner loading-xs"></span>';
+        }
+
+        fetch('/api/v1/tickets/' + ticketId + '/transition/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrfToken(),
+            },
+            body: JSON.stringify({ status: 'DONE' }),
+        })
+            .then(function (res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(function (data) {
+                applyTicketCompletionToScene(ticketId, data);
+            })
+            .catch(function () {
+                const form = dockCard ? dockCard.querySelector('form') : null;
+                if (form) form.submit();
+            });
+    }
+
+    function applyTicketCompletionToScene(ticketId, apiData) {
+        sfx.playTaskComplete();
+        boxPulseTimer = 1.4;
+
+        const ticketObj = (officeState.tickets || []).find(function (t) { return t.id === ticketId; });
+        if (ticketObj) {
+            ticketObj.status = 'DONE';
+            ticketObj.status_display = 'Done';
+        }
+
+        const dockCard = document.querySelector('[data-dock-ticket-id="' + ticketId + '"]');
+        if (dockCard) {
+            dockCard.classList.remove('border-sand-300/80', 'bg-white/90');
+            dockCard.classList.add('border-sage/30', 'bg-sage-light/40');
+            const badge = dockCard.querySelector('.dock-status-badge');
+            if (badge) {
+                badge.className = 'dock-status-badge badge badge-sm whitespace-nowrap border-0 font-medium bg-sage-light text-sage';
+                badge.textContent = 'Done';
+            }
+            const actionWrap = dockCard.querySelector('.dock-action-wrap');
+            if (actionWrap) {
+                actionWrap.innerHTML =
+                    '<button type="button" onclick="document.getElementById(\'ticket-modal-' + ticketId + '\').showModal()" ' +
+                    'class="btn btn-xs sm:btn-sm btn-ghost rounded-full text-sage gap-1 px-2.5 font-mono">' +
+                    '<i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i><span>Done</span></button>';
+            }
+        }
+
+        ['CS_AI', 'MEDIA_CONTENT', 'WORKFLOW_AUTO', 'WEB_SEO', 'HQ_SPOC'].forEach(function (rKey) {
+            const st = getDivisionTicketStats(rKey);
+            const pillCount = document.querySelector('[data-div-pill-count="' + rKey + '"]');
+            if (pillCount) {
+                pillCount.textContent = '(' + st.done + '/' + st.total + ')';
+            }
+            const boxCount = document.querySelector('[data-room-box-count="' + rKey + '"]');
+            if (boxCount) {
+                boxCount.textContent = (rKey === 'HQ_SPOC' ? 'Semua: ' : 'Kotak: ') + st.pending + ' aktif / ' + st.done + ' selesai';
+            }
+        });
+
+        const curStats = getDivisionTicketStats(activeRoomKey);
+        agentNodes.forEach(function (ag, idx) {
+            ag.metadata.totalCount = curStats.total;
+            ag.metadata.doneCount = curStats.done;
+            ag.metadata.pendingCount = curStats.pending;
+
+            const nextT = curStats.pendingList[idx % Math.max(1, curStats.pendingList.length)] || null;
+            ag.metadata.nextTicketId = nextT ? nextT.id : null;
+            ag.metadata.nextTicketNumber = nextT ? nextT.ticket_number : '';
+            ag.metadata.nextTicketTitle = nextT ? nextT.title : 'Semua tugas di Kotak Ruangan ini selesai · Coffee Break';
+
+            if (curStats.pending === 0) {
+                ag.metadata.isSeated = false;
+                ag.animation = 'celebrating';
+                ag.metadata.celebrateTimer = 1.6;
+                ag.state = 'STANDBY';
+            } else {
+                ag.state = 'SEATED · WORKING';
+            }
+        });
+
+        setLiveLog('Tugas [' + (ticketObj ? ticketObj.ticket_number : '#' + ticketId) + '] selesai! Kuota otomatis terpotong.');
+
+        const allStats = getDivisionTicketStats('HQ_SPOC');
+        const hudActive = document.getElementById('hudActiveTasksCount');
+        const hudDone = document.getElementById('hudDoneTasksCount');
+        const dockSub = document.getElementById('dockSummarySubtext');
+        if (hudActive) hudActive.textContent = allStats.pending;
+        if (hudDone) hudDone.textContent = allStats.done;
+        if (dockSub) {
+            dockSub.textContent = allStats.pending + ' dikerjakan · ' + allStats.done + ' selesai (klik tombol selesai untuk potong kuota otomatis)';
+        }
+
+        if (apiData && apiData.updated_quota) {
+            const q = apiData.updated_quota;
+            const posterTxt = document.getElementById('quotaPosterText');
+            const posterBar = document.getElementById('quotaPosterBar');
+            const videoTxt = document.getElementById('quotaVideoText');
+            const videoBar = document.getElementById('quotaVideoBar');
+            const autoTxt = document.getElementById('quotaAutoText');
+            const autoBar = document.getElementById('quotaAutoBar');
+
+            if (posterTxt) posterTxt.innerHTML = q.poster_remaining + '<span class="text-charcoal-subtle">/' + q.poster_total + '</span>';
+            if (posterBar) posterBar.value = q.poster_remaining_percent;
+            if (videoTxt) videoTxt.innerHTML = q.video_remaining + '<span class="text-charcoal-subtle">/' + q.video_total + '</span>';
+            if (videoBar) videoBar.value = q.video_remaining_percent;
+            if (autoTxt) autoTxt.innerHTML = q.automation_remaining + '<span class="text-charcoal-subtle">/' + q.automation_total + '</span>';
+            if (autoBar) autoBar.value = q.automation_remaining_percent;
+        }
+
+        updateInspectorPanel(nodeMap[selectedAgentId] || agentNodes[0]);
+        if (window.lucide) window.lucide.createIcons();
+    }
+
+    window.completeTicketViaAjax = function (evt, formEl, ticketId) {
         if (evt) evt.preventDefault();
-        completeTaskById(ticketId, agentId, formEl);
+        completeTaskById(ticketId);
         return false;
     };
 
     window.completeInspectorActiveTicket = function () {
-        const btn = document.getElementById('inspectorCompleteBtn');
-        if (!btn) return;
-        const tid = parseInt(btn.getAttribute('data-ticket-id'), 10);
-        const aid = btn.getAttribute('data-agent-id');
-        if (tid) completeTaskById(tid, aid, null);
+        const ag = nodeMap[selectedAgentId] || agentNodes[0];
+        if (ag && ag.metadata.nextTicketId) {
+            completeTaskById(ag.metadata.nextTicketId);
+        }
     };
 
-    updateInspectorPanel();
-    requestAnimationFrame(renderScene);
+    const firstActiveRoom = ['MEDIA_CONTENT', 'WORKFLOW_AUTO', 'WEB_SEO', 'CS_AI'].find(function (rk) {
+        return getDivisionTicketStats(rk).pending > 0;
+    }) || 'CS_AI';
+    const initialRoomBtn = document.querySelector('[data-room-box="' + firstActiveRoom + '"]');
+    window.switchOfficeRoom(firstActiveRoom, initialRoomBtn);
+
+    requestAnimationFrame(renderFrame);
 })();

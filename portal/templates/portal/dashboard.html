@@ -66,7 +66,14 @@
                 </div>
 
                 <div class="flex shrink-0 items-center gap-1.5">
-                    <button type="button" onclick="briefModal.showModal()" class="btn btn-sm btn-charcoal-luxury gap-1.5 px-3">
+                    <button type="button" onclick="document.getElementById('businessConfigModal').showModal()"
+                            class="btn btn-sm gap-1.5 rounded-full border border-sand-300 bg-white/90 px-3 text-xs font-bold text-charcoal hover:bg-white"
+                            title="Konfigurasi Profil Bisnis, Strategi Marketing & Panduan Konten">
+                        <span class="h-2 w-2 rounded-full {% if active_tenant.is_onboarding_completed %}bg-sage{% else %}bg-amber-500 animate-pulse{% endif %}"></span>
+                        <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5 text-sand-800"></i>
+                        <span class="hidden md:inline">Konfigurasi Bisnis</span>
+                    </button>
+                    <button type="button" onclick="openBriefOrConfigModal()" class="btn btn-sm btn-charcoal-luxury gap-1.5 px-3">
                         <i data-lucide="plus" class="h-4 w-4"></i>
                         <span class="hidden sm:inline">Brief Baru</span>
                     </button>
@@ -125,14 +132,47 @@
                             </div>
                         </div>
 
-                        <!-- Top-Right Camera Zoom & Quick Task Controls -->
-                        <div class="absolute right-3 top-3 z-20 flex items-center gap-1.5">
+                        <!-- Top-Right Sound Toggle, Clean Mode Toggle, Camera Zoom & Quick Task Controls -->
+                        <div class="absolute right-3 top-3 z-20 flex flex-wrap items-center justify-end gap-1.5">
+                            <button type="button" onclick="toggleOfficeLayoutMode(this)"
+                                    class="office-pixel-tag flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 hover:border-amber-300 transition"
+                                    title="Aktifkan mode pindah posisi & putar arah meja/furnitur (atau tekan R)">
+                                <i data-lucide="move" class="h-3.5 w-3.5 text-sky-300"></i>
+                                <span id="layoutModeBtnLabel">Tata Ruang: OFF</span>
+                            </button>
+                            <button type="button" onclick="rotateSelectedOfficeNode()"
+                                    class="office-pixel-tag flex items-center gap-1 rounded-xl px-2.5 py-1.5 hover:border-amber-300 transition"
+                                    title="Putar arah meja/objek yang dipilih sebesar 90 derajat (Shortcut: R)">
+                                <i data-lucide="rotate-cw" class="h-3.5 w-3.5 text-amber-300"></i>
+                                <span class="hidden md:inline">Putar 90°</span>
+                            </button>
+                            <button type="button" onclick="toggleOfficeSound(this)"
+                                    class="office-pixel-tag flex items-center gap-1.5 rounded-xl border-amber-300 px-2.5 py-1.5 hover:border-amber-200 transition"
+                                    title="Aktifkan/matikan efek suara langkah kaki & fanfare tugas selesai">
+                                <i data-lucide="volume-2" class="h-3.5 w-3.5 text-amber-300"></i>
+                                <span id="soundModeBtnLabel">Suara: ON</span>
+                            </button>
+                            <button type="button" onclick="toggleOfficeCleanMode(this)"
+                                    class="office-pixel-tag flex items-center gap-1.5 rounded-xl border-emerald-400 px-2.5 py-1.5 hover:border-amber-300 transition"
+                                    title="Sembunyikan label yang tidak sedang dipilih agar tampilan kantor bersih">
+                                <i data-lucide="sparkles" class="h-3.5 w-3.5 text-emerald-400"></i>
+                                <span id="cleanModeBtnLabel">Mode Bersih: ON</span>
+                            </button>
                             <div class="office-pixel-tag hidden sm:flex items-center rounded-xl overflow-hidden">
                                 <button type="button" onclick="zoomOfficeCanvas(0.15)" class="px-2 py-1 hover:bg-white/10" title="Zoom In">+</button>
                                 <button type="button" onclick="zoomOfficeCanvas(0)" class="px-2 py-1 border-x border-white/10 text-[10px] hover:bg-white/10" title="Reset Kamera">1:1</button>
                                 <button type="button" onclick="zoomOfficeCanvas(-0.15)" class="px-2 py-1 hover:bg-white/10" title="Zoom Out">-</button>
                             </div>
-                            <button type="button" onclick="briefModal.showModal()"
+                            <form method="post" action="{% url 'portal:reset_demo_tickets' %}" class="inline">
+                                {% csrf_token %}
+                                <button type="submit"
+                                        class="office-pixel-tag flex items-center gap-1 rounded-xl px-2.5 py-1.5 hover:border-amber-300 transition"
+                                        title="Reset kembali 4 tugas demo aktif untuk mencoba simulasi dari awal">
+                                    <i data-lucide="rotate-ccw" class="h-3.5 w-3.5 text-sky-300"></i>
+                                    <span class="hidden md:inline">Reset Simulasi</span>
+                                </button>
+                            </form>
+                            <button type="button" onclick="openBriefOrConfigModal()"
                                     class="office-pixel-tag flex items-center gap-1.5 rounded-xl px-3 py-1.5 hover:border-amber-300 transition">
                                 <i data-lucide="plus-circle" class="h-3.5 w-3.5 text-amber-300"></i>
                                 <span>Beri Tugas</span>
@@ -156,12 +196,13 @@
                                 Pilih agen atau objek di atas canvas untuk melihat status &amp; berinteraksi.
                             </p>
                             <progress id="inspectorProgressBar" class="progress progress-warning h-1.5 w-full" value="68" max="100"></progress>
-                            <!-- Command Agent Movement Buttons -->
-                            <div class="grid grid-cols-4 gap-1 pt-0.5 text-[10px]">
+                            <!-- Command Agent Movement & Rotate Object Buttons -->
+                            <div class="grid grid-cols-5 gap-1 pt-0.5 text-[10px]">
                                 <button type="button" onclick="commandSelectedAgentMove('HOME')" class="rounded bg-white/10 py-1 hover:bg-white/20 text-center" title="Kirim ke Meja Kerja">Meja</button>
                                 <button type="button" onclick="commandSelectedAgentMove('KANBAN')" class="rounded bg-white/10 py-1 hover:bg-white/20 text-center" title="Panggil ke Whiteboard">Board</button>
                                 <button type="button" onclick="commandSelectedAgentMove('WORKFLOW_AUTO')" class="rounded bg-white/10 py-1 hover:bg-white/20 text-center" title="Kirim ke Server">Server</button>
                                 <button type="button" onclick="commandSelectedAgentMove('COFFEE')" class="rounded bg-white/10 py-1 hover:bg-white/20 text-center" title="Kirim Coffee Break">Kopi</button>
+                                <button type="button" onclick="rotateSelectedOfficeNode()" class="rounded bg-amber-400/20 text-amber-200 py-1 hover:bg-amber-400/35 text-center font-bold" title="Putar arah meja/objek 90° (R)">Putar</button>
                             </div>
                             <button type="button" id="inspectorCompleteBtn" onclick="completeInspectorActiveTicket()"
                                     class="btn btn-xs w-full rounded-lg bg-emerald-500 text-slate-950 hover:bg-emerald-400 border-0 font-bold gap-1 mt-1">
@@ -170,26 +211,36 @@
                             </button>
                         </div>
 
-                        <!-- Bottom-Left Room Switcher (Meeting | Server | Lunch | Office) -->
-                        <div class="office-room-bar absolute bottom-3 left-3 z-20 flex items-center divide-x divide-amber-200/20 rounded-lg overflow-hidden text-[11px] shadow-xl">
-                            <button type="button" onclick="switchOfficeRoom('Meeting', this)" class="office-room-btn px-2.5 py-1.5 flex flex-col items-center">
-                                <span>Meeting</span>
-                                <span class="mt-0.5 h-1 w-1 rounded-full bg-amber-400"></span>
+                        <!-- Bottom-Left 5 Division Room Boxes (Kotak Ruangan per Divisi · 5 Orang/Ruang) -->
+                        <div id="officeRoomBoxesBar" class="office-room-bar absolute bottom-3 left-3 z-20 flex flex-wrap items-center divide-x divide-amber-200/20 rounded-xl overflow-hidden text-[10px] sm:text-[11px] shadow-2xl max-w-[calc(100%-18rem)]">
+                            {% for agent in office_agents %}
+                            <button type="button"
+                                    onclick="switchOfficeRoom('{{ agent.division_code }}', this)"
+                                    data-room-box="{{ agent.division_code }}"
+                                    class="office-room-btn {% if forloop.first %}active{% endif %} px-2.5 py-1.5 flex flex-col items-start gap-0.5 transition">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="h-2 w-2 rounded-full" style="background: {{ agent.shirt_color }}"></span>
+                                    <span class="font-bold text-white">{{ agent.name }}</span>
+                                    <span class="rounded bg-white/10 px-1 py-0.2 text-[9px] text-amber-200">5 org</span>
+                                </div>
+                                <div class="flex items-center gap-1 text-[9px] text-sand-300">
+                                    <i data-lucide="inbox" class="h-2.5 w-2.5 text-amber-300"></i>
+                                    <span data-room-box-count="{{ agent.division_code }}">Kotak: {{ agent.pending_count }} aktif / {{ agent.done_count }} selesai</span>
+                                </div>
                             </button>
-                            <button type="button" onclick="switchOfficeRoom('Server', this)" class="office-room-btn px-2.5 py-1.5 flex flex-col items-center">
-                                <span>Server</span>
-                                <span class="mt-0.5 h-1 w-1 rounded-full bg-emerald-400"></span>
-                            </button>
-                            <button type="button" onclick="switchOfficeRoom('Lunch', this)" class="office-room-btn px-2.5 py-1.5 flex flex-col items-center">
-                                <span>Lunch</span>
-                                <span class="mt-0.5 h-1 w-1 rounded-full bg-slate-500"></span>
-                            </button>
-                            <button type="button" onclick="switchOfficeRoom('Office', this)" class="office-room-btn active px-2.5 py-1.5 flex flex-col items-center">
-                                <span>Office</span>
-                                <div class="mt-0.5 flex gap-0.5">
-                                    <span class="h-1 w-1 rounded-full bg-amber-400"></span>
-                                    <span class="h-1 w-1 rounded-full bg-emerald-400"></span>
-                                    <span class="h-1 w-1 rounded-full bg-sky-400"></span>
+                            {% endfor %}
+                            <button type="button"
+                                    onclick="switchOfficeRoom('HQ_SPOC', this)"
+                                    data-room-box="HQ_SPOC"
+                                    class="office-room-btn px-2.5 py-1.5 flex flex-col items-start gap-0.5 transition">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+                                    <span class="font-bold text-white">SPOC &amp; HQ</span>
+                                    <span class="rounded bg-white/10 px-1 py-0.2 text-[9px] text-amber-200">5 org</span>
+                                </div>
+                                <div class="flex items-center gap-1 text-[9px] text-sand-300">
+                                    <i data-lucide="inbox" class="h-2.5 w-2.5 text-amber-300"></i>
+                                    <span data-room-box-count="HQ_SPOC">Semua: {{ active_tasks_count }} aktif / {{ ticket_counts.done }} selesai</span>
                                 </div>
                             </button>
                         </div>
@@ -219,7 +270,7 @@
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <button type="button" onclick="filterOfficeDivision('ALL', 'all')"
                                         data-div-pill="ALL"
-                                        class="office-div-pill btn btn-xs rounded-full btn-charcoal-luxury font-mono">
+                                        class="office-div-pill btn btn-xs rounded-full btn-charcoal-luxury text-sand-50 font-mono">
                                     Semua ({{ ticket_counts.total }})
                                 </button>
                                 {% for agent in office_agents %}
@@ -288,6 +339,83 @@
                                 Belum ada tugas yang diberikan. Klik tombol <strong>+ Beri Tugas</strong> di atas untuk menugaskan agen departemen digital.
                             </div>
                             {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <!-- BUSINESS & MARKETING DNA (Pegangan Karyawan & Agen AI)       -->
+            <!-- ============================================================ -->
+            <section id="business-dna" class="card scroll-mt-24 overflow-hidden rounded-2xl glass-surface">
+                <div class="champagne-ribbon h-1 w-full"></div>
+                <div class="card-body gap-3.5 p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="flex min-w-0 items-center gap-2.5">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-charcoal text-amber-200 shadow-sm">
+                                <i data-lucide="compass" class="h-4 w-4"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h2 class="text-sm font-extrabold text-charcoal sm:text-base">Profil Bisnis &amp; Panduan Marketing/Konten</h2>
+                                    {% if active_tenant.is_onboarding_completed %}
+                                    <span class="badge badge-xs border-0 bg-sage-light py-2 px-2 font-mono text-[10px] font-bold text-sage">Aktif · Pegangan Seluruh Tim</span>
+                                    {% else %}
+                                    <span class="badge badge-xs border-0 bg-amber-100 py-2 px-2 font-mono text-[10px] font-bold text-amber-900">Konfirmasi Sebelum Penugasan</span>
+                                    {% endif %}
+                                </div>
+                                <p class="truncate text-xs text-charcoal-subtle">
+                                    Acuan permanen bagi SPOC {{ active_tenant.spoc_name }} &amp; 4 divisi AI agar setiap konten dan tugas sesuai DNA bisnis Anda.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="flex shrink-0 items-center gap-2">
+                            <button type="button" onclick="document.getElementById('businessConfigModal').showModal()"
+                                    class="btn btn-xs sm:btn-sm rounded-xl border border-sand-300 bg-white px-3 text-xs font-bold text-charcoal hover:bg-sand-100 gap-1.5">
+                                <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5"></i>
+                                <span>{% if active_tenant.is_onboarding_completed %}Edit Panduan Bisnis{% else %}Isi Konfigurasi Bisnis{% endif %}</span>
+                            </button>
+                            <button type="button" onclick="openBriefOrConfigModal()"
+                                    class="btn btn-xs sm:btn-sm btn-charcoal-luxury rounded-xl px-3 text-xs gap-1.5">
+                                <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+                                <span>Buat Penugasan</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid gap-3 md:grid-cols-3">
+                        <div class="min-w-0 rounded-xl p-3.5 glass-recessed">
+                            <div class="mb-1 flex items-center justify-between gap-2">
+                                <span class="eyebrow text-[10px] text-sand-800">1. Pengenalan Bisnis &amp; Audiens</span>
+                                <i data-lucide="building-2" class="h-3.5 w-3.5 text-sand-700"></i>
+                            </div>
+                            <p class="line-clamp-3 text-xs leading-relaxed text-charcoal">{{ active_tenant.business_description }}</p>
+                            <p class="mt-2 truncate font-mono text-[10px] text-charcoal-subtle" title="{{ active_tenant.target_audience }}">
+                                <strong>Audiens:</strong> {{ active_tenant.target_audience }}
+                            </p>
+                        </div>
+
+                        <div class="min-w-0 rounded-xl p-3.5 glass-recessed">
+                            <div class="mb-1 flex items-center justify-between gap-2">
+                                <span class="eyebrow text-[10px] text-sand-800">2. Strategi Marketing &amp; Tone</span>
+                                <i data-lucide="megaphone" class="h-3.5 w-3.5 text-sand-700"></i>
+                            </div>
+                            <p class="line-clamp-3 text-xs leading-relaxed text-charcoal">{{ active_tenant.marketing_strategy }}</p>
+                            <p class="mt-2 truncate font-mono text-[10px] text-sage" title="{{ active_tenant.brand_voice }}">
+                                <strong>Tone:</strong> {{ active_tenant.brand_voice }}
+                            </p>
+                        </div>
+
+                        <div class="min-w-0 rounded-xl p-3.5 glass-recessed">
+                            <div class="mb-1 flex items-center justify-between gap-2">
+                                <span class="eyebrow text-[10px] text-sand-800">3. Konten yang Akan Di-Up</span>
+                                <i data-lucide="clapperboard" class="h-3.5 w-3.5 text-sand-700"></i>
+                            </div>
+                            <p class="line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-charcoal">{{ active_tenant.content_guidelines }}</p>
+                            <p class="mt-2 truncate font-mono text-[10px] text-charcoal-subtle" title="{{ active_tenant.visual_identity_notes }}">
+                                <strong>Visual:</strong> {{ active_tenant.visual_identity_notes }}
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -483,7 +611,7 @@
                     <div class="flex flex-col items-center gap-2 rounded-2xl py-10 text-center glass-recessed">
                         <i data-lucide="inbox" class="h-6 w-6 text-charcoal-subtle"></i>
                         <p class="text-sm text-charcoal-muted">Tidak ada tiket.</p>
-                        <button type="button" onclick="briefModal.showModal()" class="btn btn-sm btn-ghost gap-1.5"><i data-lucide="plus" class="h-4 w-4"></i>Brief Baru</button>
+                        <button type="button" onclick="openBriefOrConfigModal()" class="btn btn-sm btn-ghost gap-1.5"><i data-lucide="plus" class="h-4 w-4"></i>Brief Baru</button>
                     </div>
                     {% endif %}
                 </div>
@@ -607,6 +735,8 @@
                 </div>
             </section>
 
+            {% include "portal/partials/omnichannel_cs.html" %}
+
             {% if is_internal %}
             <!-- ============================================================ -->
             <!-- LEADS (internal only)                                        -->
@@ -679,10 +809,12 @@
 
             <ul class="menu w-full gap-0.5 p-0 text-sm" id="sidebarMenu">
                 <li><a href="#virtual-office" class="rounded-xl"><i data-lucide="monitor" class="h-4 w-4"></i>Virtual Office</a></li>
+                <li><a href="#business-dna" class="rounded-xl"><i data-lucide="compass" class="h-4 w-4"></i>Panduan Bisnis<span class="badge badge-xs ml-auto border-0 {% if active_tenant.is_onboarding_completed %}bg-sage-light text-sage{% else %}bg-amber-100 text-amber-900{% endif %} font-mono">{% if active_tenant.is_onboarding_completed %}ON{% else %}SET{% endif %}</span></a></li>
                 <li><a href="#overview" class="rounded-xl"><i data-lucide="layout-dashboard" class="h-4 w-4"></i>Overview</a></li>
                 <li><a href="#tickets" class="rounded-xl"><i data-lucide="list-checks" class="h-4 w-4"></i>Tiket<span class="badge badge-sm ml-auto border-0 bg-sand-200 font-mono">{{ ticket_counts.total }}</span></a></li>
                 <li><a href="#reports" class="rounded-xl"><i data-lucide="bar-chart-3" class="h-4 w-4"></i>Laporan</a></li>
                 <li><a href="#knowledge" class="rounded-xl"><i data-lucide="database" class="h-4 w-4"></i>Knowledge Base</a></li>
+                <li><a href="#omnichannel-cs" class="rounded-xl"><i data-lucide="messages-square" class="h-4 w-4"></i>Omnichannel CS{% if omnichannel_counts.needs_follow_up %}<span class="badge badge-xs ml-auto border-0 bg-amber-100 font-mono font-bold text-amber-900">{{ omnichannel_counts.needs_follow_up }} Up</span>{% endif %}</a></li>
                 {% if is_internal %}
                 <li><a href="#leads" class="rounded-xl"><i data-lucide="inbox" class="h-4 w-4"></i>Lead Masuk</a></li>
                 {% endif %}
@@ -698,177 +830,559 @@
 </div>
 
 <!-- ====================================================================== -->
-<!-- MODAL: NEW BRIEF (Single Intake Point)                                 -->
+<!-- MODAL: BUSINESS & MARKETING DNA CONFIGURATION (Before Assignment)      -->
 <!-- ====================================================================== -->
-<dialog id="briefModal" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box max-w-xl rounded-t-3xl p-5 glass-elevated sm:rounded-3xl sm:p-6">
-        <div class="mb-4 flex items-start justify-between gap-3">
-            <div class="min-w-0">
-                <h3 class="text-lg font-bold">Brief Baru</h3>
-                <p class="truncate text-xs text-charcoal-subtle">Diteruskan ke SPOC {{ active_tenant.spoc_name }}</p>
+<dialog id="businessConfigModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury max-w-2xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+
+        <!-- Modal Header -->
+        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+            <div class="flex min-w-0 items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-sand-300 bg-white p-1.5 shadow-sm">
+                    <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
+                </span>
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="eyebrow text-[10px] text-sand-700">Langkah Awal Sebelum Penugasan</span>
+                        <span class="badge badge-xs border-0 bg-sage-light font-mono text-[10px] font-semibold text-sage">Shared Memory Karyawan &amp; AI</span>
+                    </div>
+                    <h3 class="mt-0.5 truncate text-lg font-extrabold text-charcoal sm:text-xl">Konfigurasi Bisnis &amp; Panduan Konten</h3>
+                </div>
             </div>
-            <form method="dialog"><button class="btn btn-ghost btn-sm btn-circle" aria-label="Tutup"><i data-lucide="x" class="h-4 w-4"></i></button></form>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
         </div>
 
-        <form method="post" action="{% url 'portal:create_ticket' %}" enctype="multipart/form-data" class="space-y-3">
+        <!-- Modal Form Body -->
+        <form method="post" action="{% url 'portal:update_business_config' %}" class="flex flex-col">
             {% csrf_token %}
             <input type="hidden" name="tenant_slug" value="{{ active_tenant.slug }}">
 
-            <label class="form-control w-full">
-                <span class="label-text mb-1 text-xs font-semibold">Divisi</span>
-                <select name="division" id="selectDivision" onchange="syncQuotaCategory()" class="select select-bordered select-sm w-full rounded-xl bg-white/80">
-                    {% for code, label in division_choices %}
-                    <option value="{{ code }}" {% if code == 'MEDIA_CONTENT' %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </label>
+            <div class="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+                <!-- Info Banner -->
+                <div class="flex items-start gap-2.5 rounded-2xl border border-sand-300/90 bg-white/85 px-3.5 py-2.5 text-xs text-charcoal-muted">
+                    <i data-lucide="sparkles" class="mt-0.5 h-4 w-4 shrink-0 text-amber-600"></i>
+                    <p class="leading-relaxed">
+                        Kenalkan profil bisnis, arah marketing, serta standar konten yang ingin di-up. Seluruh karyawan &amp; 5 agen AI (<strong>SPOC {{ active_tenant.spoc_name }}</strong>, <strong>CS AI</strong>, <strong>Media</strong>, <strong>Workflow</strong>, <strong>Web/SEO</strong>) otomatis menjadikan panduan ini sebagai acuan kerja permanen untuk seterusnya.
+                    </p>
+                </div>
 
-            <div class="grid gap-3 sm:grid-cols-2">
-                <label class="form-control w-full">
-                    <span class="label-text mb-1 text-xs font-semibold">Kuota</span>
-                    <select name="quota_category" id="selectQuotaCategory" class="select select-bordered select-sm w-full rounded-xl bg-white/80">
-                        <option value="AUTO">Otomatis</option>
-                        <option value="POSTER" selected>Poster (sisa {{ quota.poster_remaining }})</option>
-                        <option value="VIDEO">Video (sisa {{ quota.video_remaining }})</option>
-                        <option value="AUTOMATION">Web/Workflow (sisa {{ quota.automation_remaining }})</option>
-                        <option value="NONE">Tanpa kuota</option>
-                    </select>
-                </label>
-                <label class="form-control w-full">
-                    <span class="label-text mb-1 text-xs font-semibold">Prioritas</span>
-                    <select name="priority" class="select select-bordered select-sm w-full rounded-xl bg-white/80">
-                        <option value="NORMAL">Normal</option>
-                        <option value="URGENT">Urgent (&lt;24 jam)</option>
-                    </select>
-                </label>
+                <!-- 1. Identitas & Pengenalan Bisnis -->
+                <div class="space-y-3 rounded-2xl p-3.5 glass-recessed">
+                    <p class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-charcoal">
+                        <i data-lucide="building-2" class="h-3.5 w-3.5 text-sand-700"></i>1. Pengenalan Bisnis &amp; Layanan Unggulan
+                    </p>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="form-control w-full">
+                            <span class="label-text mb-1 text-xs font-bold text-charcoal">Nama Bisnis / Brand</span>
+                            <input type="text" name="company_name" value="{{ active_tenant.company_name }}" required class="input field-luxury h-9 w-full rounded-xl text-xs font-semibold" />
+                        </label>
+                        <label class="form-control w-full">
+                            <span class="label-text mb-1 text-xs font-bold text-charcoal">Kategori Industri</span>
+                            <input type="text" name="industry_type" value="{{ active_tenant.industry_type }}" required class="input field-luxury h-9 w-full rounded-xl text-xs font-semibold" />
+                        </label>
+                    </div>
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1 flex items-center justify-between text-xs font-bold text-charcoal">
+                            <span>Deskripsi Bisnis, Produk/Layanan Utama &amp; Keunggulan (USP)</span>
+                            <span class="font-mono text-[10px] font-normal text-charcoal-subtle">Wajib diisi</span>
+                        </span>
+                        <textarea name="business_description" rows="2" required placeholder="Jelaskan bisnis Anda bergerak di bidang apa, layanan/produk unggulan, dan apa yang membedakan bisnis Anda dari kompetitor..." class="textarea field-luxury w-full rounded-xl text-xs leading-relaxed">{{ active_tenant.business_description }}</textarea>
+                    </label>
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1 text-xs font-bold text-charcoal">Target Audiens / Profil Pelanggan Ideal</span>
+                        <input type="text" name="target_audience" value="{{ active_tenant.target_audience }}" required placeholder="Contoh: Wanita & Pria 22-45 thn di Kaltim yang mengutamakan layanan profesional" class="input field-luxury h-9 w-full rounded-xl text-xs" />
+                    </label>
+                </div>
+
+                <!-- 2. Strategi Marketing & Gaya Bahasa -->
+                <div class="space-y-3 rounded-2xl p-3.5 glass-recessed">
+                    <p class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-charcoal">
+                        <i data-lucide="megaphone" class="h-3.5 w-3.5 text-sand-700"></i>2. Strategi Marketing &amp; Tone Komunikasi
+                    </p>
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1 flex items-center justify-between text-xs font-bold text-charcoal">
+                            <span>Strategi Marketing, Fokus Promo &amp; Arah Konversi (CTA)</span>
+                            <span class="font-mono text-[10px] font-normal text-charcoal-subtle">Wajib diisi</span>
+                        </span>
+                        <textarea name="marketing_strategy" rows="2" required placeholder="Jelaskan fokus pemasaran saat ini, edukasi pasar yang ingin dibangun, promo utama, dan kemana penonton diarahkan (misal: Konsultasi WA / Booking)..." class="textarea field-luxury w-full rounded-xl text-xs leading-relaxed">{{ active_tenant.marketing_strategy }}</textarea>
+                    </label>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="form-control w-full">
+                            <span class="label-text mb-1 text-xs font-bold text-charcoal">Tone of Voice / Gaya Bahasa</span>
+                            <input type="text" name="brand_voice" id="inputBrandVoice" value="{{ active_tenant.brand_voice }}" required class="input field-luxury h-9 w-full rounded-xl text-xs font-medium" />
+                            <div class="mt-1.5 flex flex-wrap gap-1">
+                                <button type="button" onclick="setBrandVoiceChip('Profesional, Edukatif & Empatik')" class="badge badge-xs cursor-pointer border-sand-300 bg-white py-2 px-2 text-[10px] hover:bg-sand-200">Profesional &amp; Edukatif</button>
+                                <button type="button" onclick="setBrandVoiceChip('Ramah, Hangat & Solutif')" class="badge badge-xs cursor-pointer border-sand-300 bg-white py-2 px-2 text-[10px] hover:bg-sand-200">Ramah &amp; Solutif</button>
+                                <button type="button" onclick="setBrandVoiceChip('Luxury, Eksklusif & Terpercaya')" class="badge badge-xs cursor-pointer border-sand-300 bg-white py-2 px-2 text-[10px] hover:bg-sand-200">Luxury &amp; Eksklusif</button>
+                            </div>
+                        </label>
+                        <label class="form-control w-full">
+                            <span class="label-text mb-1 text-xs font-bold text-charcoal">Identitas Visual &amp; Palet Warna</span>
+                            <input type="text" name="visual_identity_notes" value="{{ active_tenant.visual_identity_notes }}" placeholder="Contoh: Warm Beige, Emerald, Clean Minimalist" class="input field-luxury h-9 w-full rounded-xl text-xs" />
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 3. Panduan Konten yang Akan Di-Up -->
+                <div class="space-y-2.5 rounded-2xl p-3.5 glass-recessed">
+                    <p class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-charcoal">
+                        <i data-lucide="clapperboard" class="h-3.5 w-3.5 text-sand-700"></i>3. Panduan Konten yang Akan Di-Up (Reels, Poster &amp; Pantangan)
+                    </p>
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1 flex items-center justify-between text-xs font-bold text-charcoal">
+                            <span>Standar Konten, Format Hook, Pilar Edukasi/Promo &amp; Hal yang Dilarang (Don'ts)</span>
+                            <span class="font-mono text-[10px] font-normal text-charcoal-subtle">Pegangan Kreator &amp; AI</span>
+                        </span>
+                        <textarea name="content_guidelines" rows="3" required placeholder="Tuliskan seperti apa konten Reels & Poster yang ingin di-upload, gaya hook 3 detik pertama, serta batasan yang tidak boleh dilanggar..." class="textarea field-luxury w-full rounded-xl text-xs leading-relaxed">{{ active_tenant.content_guidelines }}</textarea>
+                    </label>
+                </div>
             </div>
 
-            <label class="form-control w-full">
-                <span class="label-text mb-1 text-xs font-semibold">Judul</span>
-                <input type="text" name="title" required maxlength="200" class="input input-bordered input-sm w-full rounded-xl bg-white/80" />
-            </label>
-
-            <label class="form-control w-full">
-                <span class="label-text mb-1 text-xs font-semibold">Instruksi</span>
-                <textarea name="description" rows="3" required class="textarea textarea-bordered w-full rounded-xl bg-white/80 text-sm"></textarea>
-            </label>
-
-            <div class="grid gap-3 sm:grid-cols-2">
-                <label class="form-control w-full">
-                    <span class="label-text mb-1 text-xs font-semibold">Lampiran</span>
-                    <input type="file" name="attachment" class="file-input file-input-bordered file-input-sm w-full rounded-xl bg-white/80" />
-                </label>
-                <label class="form-control w-full">
-                    <span class="label-text mb-1 text-xs font-semibold">Atau link aset</span>
-                    <input type="text" name="attachment_reference_name" class="input input-bordered input-sm w-full rounded-xl bg-white/80" />
-                </label>
-            </div>
-
-            <div class="modal-action mt-2">
-                <button type="submit" class="btn btn-charcoal-luxury w-full gap-2 sm:w-auto">
-                    <i data-lucide="send" class="h-4 w-4"></i>Kirim Brief
+            <!-- Modal Footer -->
+            <div class="modal-footer-luxury flex flex-col-reverse items-stretch justify-between gap-2.5 px-5 py-3.5 sm:flex-row sm:items-center sm:px-6">
+                <button type="button" onclick="switchConfigToBrief()" class="btn btn-ghost btn-xs sm:btn-sm rounded-xl text-xs text-charcoal-subtle hover:text-charcoal">
+                    Lewati &amp; Langsung Buka Form Brief
                 </button>
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                    <button type="submit" name="next_action" value="save_only" class="btn btn-sm rounded-xl border border-sand-300 bg-white px-4 text-xs font-bold text-charcoal hover:bg-sand-100">
+                        <i data-lucide="save" class="h-3.5 w-3.5"></i>Simpan Panduan
+                    </button>
+                    <button type="submit" name="next_action" value="open_brief" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-xl px-4 text-xs shadow-md">
+                        <i data-lucide="check-circle-2" class="h-4 w-4"></i>Simpan &amp; Lanjut Buat Penugasan
+                    </button>
+                </div>
             </div>
         </form>
     </div>
-    <form method="dialog" class="modal-backdrop bg-charcoal/20"><button>Tutup</button></form>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
 </dialog>
 
 <!-- ====================================================================== -->
-<!-- MODALS: TICKET DETAIL & ACTIONS                                        -->
+<!-- MODAL: NEW BRIEF (Executive Single Intake Command Center)              -->
 <!-- ====================================================================== -->
-{% for ticket in tickets %}
-<dialog id="ticket-modal-{{ ticket.id }}" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box max-w-2xl rounded-t-3xl p-5 glass-elevated sm:rounded-3xl sm:p-6">
-        <div class="flex items-start justify-between gap-3">
-            <div class="flex min-w-0 flex-wrap items-center gap-2">
-                <span class="font-mono text-xs text-charcoal-subtle">{{ ticket.ticket_number }}</span>
-                {% include "portal/partials/status_badge.html" %}
-                {% if ticket.is_change_order %}<span class="badge badge-sm whitespace-nowrap border-0 bg-amber-100 text-amber-900">Change Order</span>{% endif %}
+<dialog id="briefModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury max-w-2xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+
+        <!-- Modal Header -->
+        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+            <div class="flex min-w-0 items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white border border-sand-300 p-1.5 shadow-sm">
+                    <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
+                </span>
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="eyebrow text-[10px] text-sand-700">Single Intake Command</span>
+                        <span class="badge badge-xs border-0 bg-sage-light font-mono text-[10px] font-semibold text-sage">SPOC: {{ active_tenant.spoc_name }}</span>
+                    </div>
+                    <h3 class="mt-0.5 truncate text-lg font-extrabold text-charcoal sm:text-xl">Buat Brief Instruksi Baru</h3>
+                </div>
             </div>
-            <form method="dialog"><button class="btn btn-ghost btn-sm btn-circle" aria-label="Tutup"><i data-lucide="x" class="h-4 w-4"></i></button></form>
-        </div>
-
-        <h3 class="mt-2 break-words text-lg font-bold">{{ ticket.title }}</h3>
-        <p class="mt-1 whitespace-pre-line break-words text-sm text-charcoal-muted">{{ ticket.description }}</p>
-
-        <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4">
-            <div class="min-w-0"><dt class="text-charcoal-subtle">Divisi</dt><dd class="truncate font-semibold">{{ ticket.division_short }}</dd></div>
-            <div class="min-w-0"><dt class="text-charcoal-subtle">Prioritas</dt><dd class="truncate font-semibold {% if ticket.priority == 'URGENT' %}text-red-800{% endif %}">{% if ticket.priority == 'URGENT' %}Urgent{% else %}Normal{% endif %}</dd></div>
-            <div class="min-w-0"><dt class="text-charcoal-subtle">Kuota</dt><dd class="truncate font-semibold">{{ ticket.quota_category }}{% if ticket.quota_deducted %} · terpotong{% endif %}</dd></div>
-            <div class="min-w-0"><dt class="text-charcoal-subtle">Revisi</dt><dd class="font-mono font-semibold">{{ ticket.revision_count }}/{{ ticket.max_allowed_revisions }}</dd></div>
-        </dl>
-
-        {% if ticket.attachment_reference_name %}
-        <p class="mt-3 flex min-w-0 items-center gap-1.5 text-xs text-sand-800">
-            <i data-lucide="paperclip" class="h-3.5 w-3.5 shrink-0"></i>
-            {% if ticket.attachment %}
-            <a href="{{ ticket.attachment.url }}" target="_blank" class="truncate underline">{{ ticket.attachment_reference_name }}</a>
-            {% else %}
-            <span class="truncate">{{ ticket.attachment_reference_name }}</span>
-            {% endif %}
-        </p>
-        {% endif %}
-
-        <div class="mt-4 overflow-x-auto">
-            <ul class="steps min-w-[280px] w-full text-[10px]">
-                <li class="step {% if ticket.status_step_index >= 1 %}step-primary{% endif %}">Submitted</li>
-                <li class="step {% if ticket.status_step_index >= 2 %}step-primary{% endif %}">Progress</li>
-                <li class="step {% if ticket.status_step_index >= 3 %}step-primary{% endif %}">Review</li>
-                <li class="step {% if ticket.status_step_index >= 4 %}step-primary{% endif %}">Approval</li>
-                <li class="step {% if ticket.status_step_index >= 5 %}step-accent{% endif %}">Done</li>
-            </ul>
-        </div>
-
-        {% with revs=ticket.revisions.all %}
-        {% if revs %}
-        <div class="mt-4 space-y-1.5 rounded-xl p-3 glass-recessed">
-            <p class="eyebrow">Riwayat Revisi</p>
-            {% for rev in revs %}
-            <p class="break-words text-xs {% if rev.triggered_change_order %}font-semibold text-amber-900{% else %}text-charcoal-muted{% endif %}">
-                <span class="font-mono">#{{ rev.revision_number }}</span> {{ rev.notes }}
-            </p>
-            {% endfor %}
-        </div>
-        {% endif %}
-        {% endwith %}
-
-        <div class="mt-4 grid gap-2 border-t border-sand-200/80 pt-4 sm:grid-cols-2">
-            <form method="post" action="{% url 'portal:transition_ticket' ticket.id %}" class="join w-full">
-                {% csrf_token %}
-                <select name="status" aria-label="Status tiket" class="select select-bordered select-sm join-item min-w-0 flex-1 bg-white/90 text-xs">
-                    {% for st_code, st_label in status_choices %}
-                    <option value="{{ st_code }}" {% if ticket.status == st_code %}selected{% endif %}>{{ st_label }}</option>
-                    {% endfor %}
-                </select>
-                <button type="submit" class="btn btn-sm join-item btn-charcoal-luxury">Simpan</button>
-            </form>
-            <form method="post" action="{% url 'portal:request_revision' ticket.id %}" class="join w-full">
-                {% csrf_token %}
-                <input type="text" name="revision_notes" placeholder="Catatan revisi" aria-label="Catatan revisi" class="input input-bordered input-sm join-item min-w-0 flex-1 bg-white/90 text-xs" />
-                <button type="submit" class="btn btn-sm join-item gap-1 border-sand-300 bg-white">
-                    <i data-lucide="git-pull-request-draft" class="h-3.5 w-3.5"></i>Revisi
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
+                    <i data-lucide="x" class="h-4 w-4"></i>
                 </button>
             </form>
         </div>
-        {% if ticket.revision_count >= ticket.max_allowed_revisions %}
-        <p class="mt-2 flex items-center gap-1.5 text-[11px] text-amber-800">
-            <i data-lucide="alert-triangle" class="h-3.5 w-3.5 shrink-0"></i>Revisi berikutnya dihitung sebagai Change Order.
-        </p>
-        {% endif %}
+
+        <!-- Modal Body Form -->
+        <form method="post" action="{% url 'portal:create_ticket' %}" enctype="multipart/form-data" class=" flex flex-col">
+            {% csrf_token %}
+            <input type="hidden" name="tenant_slug" value="{{ active_tenant.slug }}">
+
+            <div class="max-h-[72vh] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+                <!-- Active Brand & Content DNA Context Banner (Auto-attached for Employees/Agents) -->
+                <div class="flex flex-col justify-between gap-2 rounded-2xl border border-sage/30 bg-sage-light/45 px-3.5 py-2.5 sm:flex-row sm:items-center">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 text-[11px] font-extrabold text-sage">
+                            <i data-lucide="compass" class="h-3.5 w-3.5 shrink-0"></i>
+                            <span>Panduan Bisnis &amp; Konten Owner Aktif (Otomatis Diterapkan ke Tim)</span>
+                        </div>
+                        <p class="mt-0.5 truncate text-[11px] text-charcoal-muted" title="{{ active_tenant.marketing_strategy }}">
+                            <strong>Tone:</strong> {{ active_tenant.brand_voice }} · <strong>Strategi:</strong> {{ active_tenant.marketing_strategy|truncatechars:85 }}
+                        </p>
+                    </div>
+                    <button type="button" onclick="switchBriefToConfig()" class="btn btn-xs shrink-0 rounded-lg border border-sage/40 bg-white text-[11px] font-bold text-sage hover:bg-sage-light">
+                        <i data-lucide="sliders-horizontal" class="h-3 w-3"></i>Ubah Panduan
+                    </button>
+                </div>
+
+                <!-- Interactive Division Selector Cards -->
+                <div>
+                    <div class="mb-2 flex items-center justify-between">
+                        <span class="text-xs font-bold text-charcoal">1. Pilih Divisi Eksekutor AI &amp; Spesialis</span>
+                        <span class="font-mono text-[11px] text-charcoal-subtle">Auto-routing via SPOC</span>
+                    </div>
+                    <select name="division" id="selectDivision" onchange="syncQuotaCategory()" class="sr-only" aria-label="Divisi">
+                        {% for code, label in division_choices %}
+                        <option value="{{ code }}" {% if code == 'MEDIA_CONTENT' %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                        <button type="button" onclick="selectDivisionCard('MEDIA_CONTENT')" data-div-card="MEDIA_CONTENT" class="div-card-btn is-selected flex flex-col items-start gap-1.5 rounded-2xl p-3 text-left">
+                            <span class="div-icon-box flex h-8 w-8 items-center justify-center rounded-xl bg-sand-200/80 text-charcoal">
+                                <i data-lucide="clapperboard" class="h-4 w-4"></i>
+                            </span>
+                            <span class="block truncate text-xs font-bold">Media &amp; Konten</span>
+                            <span class="div-sub block truncate text-[10px] text-charcoal-subtle">Poster &amp; Video Reels</span>
+                        </button>
+                        <button type="button" onclick="selectDivisionCard('CS_AI')" data-div-card="CS_AI" class="div-card-btn flex flex-col items-start gap-1.5 rounded-2xl p-3 text-left">
+                            <span class="div-icon-box flex h-8 w-8 items-center justify-center rounded-xl bg-sand-200/80 text-charcoal">
+                                <i data-lucide="bot" class="h-4 w-4"></i>
+                            </span>
+                            <span class="block truncate text-xs font-bold">CS WA &amp; AI</span>
+                            <span class="div-sub block truncate text-[10px] text-charcoal-subtle">RAG &amp; Prompt SLA</span>
+                        </button>
+                        <button type="button" onclick="selectDivisionCard('WORKFLOW_AUTO')" data-div-card="WORKFLOW_AUTO" class="div-card-btn flex flex-col items-start gap-1.5 rounded-2xl p-3 text-left">
+                            <span class="div-icon-box flex h-8 w-8 items-center justify-center rounded-xl bg-sand-200/80 text-charcoal">
+                                <i data-lucide="workflow" class="h-4 w-4"></i>
+                            </span>
+                            <span class="block truncate text-xs font-bold">Workflow n8n</span>
+                            <span class="div-sub block truncate text-[10px] text-charcoal-subtle">Webhook &amp; CRM Sync</span>
+                        </button>
+                        <button type="button" onclick="selectDivisionCard('WEB_SEO')" data-div-card="WEB_SEO" class="div-card-btn flex flex-col items-start gap-1.5 rounded-2xl p-3 text-left">
+                            <span class="div-icon-box flex h-8 w-8 items-center justify-center rounded-xl bg-sand-200/80 text-charcoal">
+                                <i data-lucide="globe" class="h-4 w-4"></i>
+                            </span>
+                            <span class="block truncate text-xs font-bold">Web &amp; SEO</span>
+                            <span class="div-sub block truncate text-[10px] text-charcoal-subtle">Landing Page &amp; Speed</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quota & Priority Row -->
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1.5 flex items-center gap-1.5 text-xs font-bold text-charcoal">
+                            <i data-lucide="layers" class="h-3.5 w-3.5 text-sand-700"></i>Alokasi Kuota Paket
+                        </span>
+                        <select name="quota_category" id="selectQuotaCategory" class="select field-luxury h-10 min-h-0 w-full rounded-xl text-xs font-semibold">
+                            <option value="AUTO">Otomatis sesuai divisi</option>
+                            <option value="POSTER" selected>Kuota Poster (Sisa {{ quota.poster_remaining }}/{{ quota.poster_total }})</option>
+                            <option value="VIDEO">Kuota Video Reels (Sisa {{ quota.video_remaining }}/{{ quota.video_total }})</option>
+                            <option value="AUTOMATION">Slot Web / Workflow (Sisa {{ quota.automation_remaining }})</option>
+                            <option value="NONE">Non-Kuota (Maintenance / Knowledge Base)</option>
+                        </select>
+                    </label>
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1.5 flex items-center gap-1.5 text-xs font-bold text-charcoal">
+                            <i data-lucide="zap" class="h-3.5 w-3.5 text-amber-600"></i>Prioritas Eksekusi
+                        </span>
+                        <select name="priority" class="select field-luxury h-10 min-h-0 w-full rounded-xl text-xs font-semibold">
+                            <option value="NORMAL">Normal (Sesuai Kalender Batch)</option>
+                            <option value="URGENT">Urgent / Fast-Track (&lt;24 Jam)</option>
+                        </select>
+                    </label>
+                </div>
+
+                <!-- Brief Title & Instructions -->
+                <div class="space-y-3">
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1.5 flex items-center justify-between text-xs font-bold text-charcoal">
+                            <span>2. Judul Instruksi / Deliverable</span>
+                            <span class="font-mono text-[10px] font-normal text-charcoal-subtle">Wajib diisi</span>
+                        </span>
+                        <input type="text" name="title" required maxlength="200" placeholder="Contoh: Carousel Edukasi 7 Slide — Promo Paket Glowing Akhir Tahun" class="input field-luxury h-10 w-full rounded-xl text-sm font-medium" />
+                    </label>
+
+                    <label class="form-control w-full">
+                        <span class="label-text mb-1.5 flex items-center justify-between text-xs font-bold text-charcoal">
+                            <span>3. Detail Brief, Referensi &amp; Target Output</span>
+                            <span class="font-mono text-[10px] font-normal text-charcoal-subtle">SOP Jelas</span>
+                        </span>
+                        <textarea name="description" rows="3" required placeholder="Tuliskan poin utama konten, tone bahasa, CTA promo, atau skenario integrasi yang diinginkan..." class="textarea field-luxury w-full rounded-xl text-sm leading-relaxed"></textarea>
+                    </label>
+                </div>
+
+                <!-- Attachments Box -->
+                <div class="rounded-2xl p-3.5 glass-recessed">
+                    <p class="mb-2 flex items-center gap-1.5 text-xs font-bold text-charcoal">
+                        <i data-lucide="paperclip" class="h-3.5 w-3.5 text-sand-700"></i>Lampiran File atau Link Cloud (Opsional)
+                    </p>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="form-control w-full">
+                            <span class="label-text mb-1 text-[11px] font-medium text-charcoal-muted">Upload Dokumen / Aset</span>
+                            <input type="file" name="attachment" class="file-input file-input-xs field-luxury h-9 w-full rounded-xl text-xs" />
+                        </label>
+                        <label class="form-control w-full">
+                            <span class="label-text mb-1 text-[11px] font-medium text-charcoal-muted">Atau Link Google Drive / Figma</span>
+                            <input type="text" name="attachment_reference_name" placeholder="https://drive.google.com/..." class="input field-luxury h-9 w-full rounded-xl text-xs" />
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="modal-footer-luxury flex flex-col-reverse items-stretch justify-between gap-2.5 px-5 py-3.5 sm:flex-row sm:items-center sm:px-6">
+                <div class="flex items-center gap-1.5 text-[11px] text-charcoal-subtle">
+                    <i data-lucide="shield-check" class="h-4 w-4 shrink-0 text-sage"></i>
+                    <span>Kuota hanya terpotong otomatis saat status tiket <strong>Done</strong>.</span>
+                </div>
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" onclick="document.getElementById('briefModal').close()" class="btn btn-ghost btn-sm rounded-xl border border-sand-300 bg-white/80 px-4">Batal</button>
+                    <button type="submit" class="btn btn-sm btn-charcoal-luxury gap-2 rounded-xl px-5 shadow-md">
+                        <i data-lucide="send" class="h-4 w-4"></i>Kirim Brief ke SPOC
+                    </button>
+                </div>
+            </div>
+        </form>
     </div>
-    <form method="dialog" class="modal-backdrop bg-charcoal/20"><button>Tutup</button></form>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- ====================================================================== -->
+<!-- MODALS: TICKET DETAIL & ACTIONS (Executive Inspector)                  -->
+<!-- ====================================================================== -->
+{% for ticket in tickets %}
+<dialog id="ticket-modal-{{ ticket.id }}" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury max-w-2xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+
+        <!-- Ticket Modal Header -->
+        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+            <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="rounded-lg bg-charcoal px-2.5 py-0.5 font-mono text-xs font-bold text-sand-50">{{ ticket.ticket_number }}</span>
+                    {% include "portal/partials/status_badge.html" %}
+                    {% if ticket.priority == 'URGENT' %}
+                    <span class="badge badge-sm border-0 bg-red-100 font-semibold text-red-800">Urgent SLA</span>
+                    {% else %}
+                    <span class="badge badge-sm border border-sand-300 bg-white/80 text-charcoal-muted">Prioritas Normal</span>
+                    {% endif %}
+                    {% if ticket.is_change_order %}
+                    <span class="badge badge-sm whitespace-nowrap border-0 bg-amber-200 font-bold text-amber-950">Change Order (&gt;2x Revisi)</span>
+                    {% endif %}
+                </div>
+                <h3 class="mt-2 break-words text-lg font-extrabold leading-snug text-charcoal sm:text-xl">{{ ticket.title }}</h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+
+        <!-- Ticket Modal Body -->
+        <div class="space-y-4 px-5 py-5 sm:px-6">
+            <!-- 5-Stage Pipeline Progress Bar -->
+            <div class="overflow-x-auto rounded-2xl p-3 glass-recessed">
+                <div class="mb-1.5 flex items-center justify-between text-[11px]">
+                    <span class="font-mono font-bold uppercase tracking-wider text-charcoal-subtle">Alur Pengerjaan Tiket</span>
+                    <span class="font-mono font-semibold text-sage">Tahap {{ ticket.status_step_index }} dari 5</span>
+                </div>
+                <ul class="steps min-w-[320px] w-full text-[11px] font-semibold">
+                    <li class="step {% if ticket.status_step_index >= 1 %}step-primary{% endif %}">Submitted</li>
+                    <li class="step {% if ticket.status_step_index >= 2 %}step-primary{% endif %}">In Progress</li>
+                    <li class="step {% if ticket.status_step_index >= 3 %}step-primary{% endif %}">Review</li>
+                    <li class="step {% if ticket.status_step_index >= 4 %}step-primary{% endif %}">Approval</li>
+                    <li class="step {% if ticket.status_step_index >= 5 %}step-accent{% endif %}">Done</li>
+                </ul>
+            </div>
+
+            <!-- 4-Card Bento Metadata Grid -->
+            <dl class="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+                <div class="min-w-0 rounded-xl p-3 glass-recessed">
+                    <dt class="flex items-center gap-1 text-[10px] font-mono uppercase text-charcoal-subtle">
+                        <i data-lucide="cpu" class="h-3 w-3"></i>Divisi
+                    </dt>
+                    <dd class="mt-1 truncate font-bold text-charcoal">{{ ticket.division_short }}</dd>
+                </div>
+                <div class="min-w-0 rounded-xl p-3 glass-recessed">
+                    <dt class="flex items-center gap-1 text-[10px] font-mono uppercase text-charcoal-subtle">
+                        <i data-lucide="layers" class="h-3 w-3"></i>Kuota Paket
+                    </dt>
+                    <dd class="mt-1 truncate font-bold text-charcoal">
+                        {{ ticket.quota_category }}
+                        {% if ticket.quota_deducted %}
+                        <span class="text-[10px] font-semibold text-sage">(Terpotong)</span>
+                        {% endif %}
+                    </dd>
+                </div>
+                <div class="min-w-0 rounded-xl p-3 glass-recessed">
+                    <dt class="flex items-center gap-1 text-[10px] font-mono uppercase text-charcoal-subtle">
+                        <i data-lucide="git-pull-request-draft" class="h-3 w-3"></i>Revisi SOP
+                    </dt>
+                    <dd class="mt-1 font-mono font-bold {% if ticket.is_change_order %}text-amber-800{% else %}text-charcoal{% endif %}">
+                        {{ ticket.revision_count }} / {{ ticket.max_allowed_revisions }} maks
+                    </dd>
+                </div>
+                <div class="min-w-0 rounded-xl p-3 glass-recessed">
+                    <dt class="flex items-center gap-1 text-[10px] font-mono uppercase text-charcoal-subtle">
+                        <i data-lucide="user-check" class="h-3 w-3"></i>SPOC PIC
+                    </dt>
+                    <dd class="mt-1 truncate font-bold text-charcoal">{{ active_tenant.spoc_name }}</dd>
+                </div>
+            </dl>
+
+            <!-- Brief Description & Attachment Box -->
+            <div class="rounded-2xl p-4 glass-recessed">
+                <p class="eyebrow mb-1.5 text-[10px]">Detail Instruksi &amp; Spesifikasi Deliverable</p>
+                <p class="whitespace-pre-line break-words text-sm leading-relaxed text-charcoal">{{ ticket.description }}</p>
+
+                {% if ticket.attachment_reference_name %}
+                <div class="mt-3 flex min-w-0 items-center gap-2 rounded-xl border border-sand-300/80 bg-white/80 px-3 py-2 text-xs text-sand-900">
+                    <i data-lucide="paperclip" class="h-4 w-4 shrink-0 text-sand-700"></i>
+                    <span class="font-semibold">Lampiran:</span>
+                    {% if ticket.attachment %}
+                    <a href="{{ ticket.attachment.url }}" target="_blank" class="truncate font-mono underline hover:text-sage">{{ ticket.attachment_reference_name }}</a>
+                    {% else %}
+                    <span class="truncate font-mono">{{ ticket.attachment_reference_name }}</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Pegangan Karyawan: DNA Bisnis & Standar Konten Owner -->
+            <div class="rounded-2xl border border-sage/25 bg-sage-light/35 p-3.5 text-xs">
+                <div class="mb-1 flex items-center justify-between gap-2">
+                    <span class="flex items-center gap-1.5 font-extrabold text-sage">
+                        <i data-lucide="compass" class="h-3.5 w-3.5"></i>Pegangan Karyawan: DNA Bisnis &amp; Panduan Konten Owner
+                    </span>
+                    <span class="font-mono text-[10px] text-charcoal-subtle">{{ active_tenant.brand_voice }}</span>
+                </div>
+                <p class="line-clamp-2 text-[11px] leading-relaxed text-charcoal-muted">
+                    <strong>Marketing:</strong> {{ active_tenant.marketing_strategy }}
+                </p>
+                <p class="mt-1 line-clamp-2 text-[11px] leading-relaxed text-charcoal-muted">
+                    <strong>Standar Konten:</strong> {{ active_tenant.content_guidelines }}
+                </p>
+            </div>
+
+            <!-- Revision Log Timeline -->
+            {% with revs=ticket.revisions.all %}
+            {% if revs %}
+            <div class="space-y-2 rounded-2xl p-4 glass-recessed">
+                <div class="flex items-center justify-between">
+                    <p class="eyebrow text-[10px]">Riwayat Revisi ({{ revs|length }}x)</p>
+                    <span class="font-mono text-[10px] text-charcoal-subtle">Batas Gratis: {{ ticket.max_allowed_revisions }}x Revisi Minor</span>
+                </div>
+                <div class="space-y-1.5">
+                    {% for rev in revs %}
+                    <div class="flex items-start gap-2 rounded-xl border border-sand-200 bg-white/80 px-3 py-2 text-xs {% if rev.triggered_change_order %}border-amber-300 bg-amber-50/90 text-amber-950 font-semibold{% else %}text-charcoal-muted{% endif %}">
+                        <span class="badge badge-xs mt-0.5 shrink-0 border-0 bg-charcoal font-mono text-sand-50">#{{ rev.revision_number }}</span>
+                        <span class="min-w-0 flex-1 break-words">{{ rev.notes }}</span>
+                        {% if rev.triggered_change_order %}
+                        <span class="badge badge-xs shrink-0 border-0 bg-amber-200 font-mono text-amber-900">Change Order</span>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            {% endwith %}
+        </div>
+
+        <!-- Ticket Modal Action Footer -->
+        <div class="modal-footer-luxury space-y-2.5 px-5 py-4 sm:px-6">
+            <div class="grid gap-2.5 sm:grid-cols-2">
+                <!-- Status Update Form -->
+                <form method="post" action="{% url 'portal:transition_ticket' ticket.id %}" class="flex items-center gap-1.5">
+                    {% csrf_token %}
+                    <select name="status" aria-label="Status tiket" class="select field-luxury h-9 min-h-0 min-w-0 flex-1 rounded-xl text-xs font-semibold">
+                        {% for st_code, st_label in status_choices %}
+                        <option value="{{ st_code }}" {% if ticket.status == st_code %}selected{% endif %}>{{ st_label }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-charcoal-luxury h-9 shrink-0 rounded-xl px-3.5 text-xs">
+                        <i data-lucide="check" class="h-3.5 w-3.5"></i>Simpan
+                    </button>
+                </form>
+
+                <!-- Revision Request Form -->
+                <form method="post" action="{% url 'portal:request_revision' ticket.id %}" class="flex items-center gap-1.5">
+                    {% csrf_token %}
+                    <input type="text" name="revision_notes" required placeholder="Tulis catatan revisi minor..." aria-label="Catatan revisi" class="input field-luxury h-9 min-w-0 flex-1 rounded-xl text-xs" />
+                    <button type="submit" class="btn btn-sm h-9 shrink-0 gap-1 rounded-xl border border-sand-300 bg-white px-3.5 text-xs font-bold text-charcoal hover:bg-sand-100">
+                        <i data-lucide="git-pull-request-draft" class="h-3.5 w-3.5"></i>Revisi
+                    </button>
+                </form>
+            </div>
+
+            {% if ticket.revision_count >= ticket.max_allowed_revisions %}
+            <div class="flex items-center gap-2 rounded-xl border border-amber-300/80 bg-amber-50/90 px-3 py-2 text-[11px] font-medium text-amber-900">
+                <i data-lucide="alert-triangle" class="h-4 w-4 shrink-0 text-amber-700"></i>
+                <span>Kuota 2x revisi gratis sudah terpakai. Pengajuan revisi berikutnya otomatis tercatat sebagai <strong>Change Order</strong>.</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
 </dialog>
 {% endfor %}
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{% static 'portal/js/claude_office_engine.js' %}"></script>
+<script src="{% static 'portal/js/claude_office_engine.js' %}?v=20261118_v9"></script>
 <script>
+    window.IS_BUSINESS_ONBOARDED = {{ active_tenant.is_onboarding_completed|yesno:"true,false" }};
+
+    // Gate before creating a task: if Owner hasn't confirmed Business & Marketing DNA yet, open #businessConfigModal first!
+    function openBriefOrConfigModal() {
+        const cfgModal = document.getElementById('businessConfigModal');
+        const brfModal = document.getElementById('briefModal');
+        if (!window.IS_BUSINESS_ONBOARDED && cfgModal) {
+            cfgModal.showModal();
+        } else if (brfModal) {
+            brfModal.showModal();
+        }
+    }
+
+    function switchConfigToBrief() {
+        const cfgModal = document.getElementById('businessConfigModal');
+        const brfModal = document.getElementById('briefModal');
+        if (cfgModal) cfgModal.close();
+        if (brfModal) brfModal.showModal();
+    }
+
+    function switchBriefToConfig() {
+        const cfgModal = document.getElementById('businessConfigModal');
+        const brfModal = document.getElementById('briefModal');
+        if (brfModal) brfModal.close();
+        if (cfgModal) cfgModal.showModal();
+    }
+
+    function setBrandVoiceChip(val) {
+        const inp = document.getElementById('inputBrandVoice');
+        if (inp) inp.value = val;
+    }
+
+    // Auto-open #briefModal or #businessConfigModal when redirected with ?open_brief=1 or ?open_config=1
+    document.addEventListener('DOMContentLoaded', function () {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('open_brief') === '1') {
+            const brfModal = document.getElementById('briefModal');
+            if (brfModal) brfModal.showModal();
+        } else if (params.get('open_config') === '1') {
+            const cfgModal = document.getElementById('businessConfigModal');
+            if (cfgModal) cfgModal.showModal();
+        }
+    });
+
+    // Interactive division card selector inside #briefModal
+    function selectDivisionCard(code) {
+        const sel = document.getElementById('selectDivision');
+        if (sel) {
+            sel.value = code;
+            syncQuotaCategory();
+        }
+        document.querySelectorAll('[data-div-card]').forEach(function (btn) {
+            btn.classList.toggle('is-selected', btn.getAttribute('data-div-card') === code);
+        });
+    }
+
     // Pick a sensible default quota slot for the selected division
     function syncQuotaCategory() {
         const map = { CS_AI: 'NONE', MEDIA_CONTENT: 'POSTER', WEB_SEO: 'AUTOMATION', WORKFLOW_AUTO: 'AUTOMATION' };
-        document.getElementById('selectQuotaCategory').value = map[document.getElementById('selectDivision').value] || 'AUTO';
+        const divVal = document.getElementById('selectDivision').value;
+        document.getElementById('selectQuotaCategory').value = map[divVal] || 'AUTO';
+        document.querySelectorAll('[data-div-card]').forEach(function (btn) {
+            btn.classList.toggle('is-selected', btn.getAttribute('data-div-card') === divVal);
+        });
     }
 
     // Instant client-side ticket search

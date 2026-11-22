@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
@@ -28,6 +29,7 @@ from .permissions import (
     is_internal_mdt_user,
 )
 from .seed_data import ensure_seed_data
+from .omnichannel_views import build_omnichannel_dashboard_context
 from .serializers import (
     AuditLeadRequestSerializer,
     InstructionTicketSerializer,
@@ -461,6 +463,11 @@ def dashboard_view(request):
     office_state_json = json.dumps({
         'tenant_name': active_tenant.company_name,
         'spoc_name': active_tenant.spoc_name,
+        'is_onboarding_completed': active_tenant.is_onboarding_completed,
+        'brand_voice': active_tenant.brand_voice,
+        'target_audience': active_tenant.target_audience,
+        'marketing_strategy': active_tenant.marketing_strategy,
+        'content_guidelines': active_tenant.content_guidelines,
         'counts': ticket_counts,
         'agents': agents_payload,
         'tickets': tickets_payload,
@@ -491,6 +498,7 @@ def dashboard_view(request):
         'priority_choices': InstructionTicket.PRIORITY_CHOICES,
         'status_choices': InstructionTicket.STATUS_CHOICES,
     }
+    context.update(build_omnichannel_dashboard_context(request, active_tenant))
     return render(request, 'portal/dashboard.html', context)
 
 
@@ -612,6 +620,74 @@ def request_ticket_revision_view(request, ticket_id: int):
 
 @login_required(login_url='/login/')
 @require_POST
+def update_business_config_view(request):
+    """
+    Menyimpan Konfigurasi Profil Bisnis, Strategi Marketing, & Panduan Konten (Brand DNA) dari Owner.
+    Data ini menjadi pegangan permanen (Shared Memory) bagi SPOC dan seluruh karyawan/agen AI
+    untuk setiap penugasan berikutnya, serta tersinkron otomatis ke Knowledge Base RAG.
+    """
+    active_tenant, _, _ = _resolve_active_tenant(request)
+
+    company_name = request.POST.get('company_name', '').strip()
+    industry_type = request.POST.get('industry_type', '').strip()
+    business_description = request.POST.get('business_description', '').strip()
+    target_audience = request.POST.get('target_audience', '').strip()
+    brand_voice = request.POST.get('brand_voice', '').strip()
+    marketing_strategy = request.POST.get('marketing_strategy', '').strip()
+    content_guidelines = request.POST.get('content_guidelines', '').strip()
+    visual_identity_notes = request.POST.get('visual_identity_notes', '').strip()
+    next_action = request.POST.get('next_action', 'save_only').strip()
+
+    if not business_description or not marketing_strategy or not content_guidelines:
+        messages.error(request, 'Mohon lengkapi Pengenalan Bisnis, Strategi Marketing, dan Panduan Konten.')
+        return redirect(f"/dashboard/?tenant={active_tenant.slug}&open_config=1")
+
+    if company_name:
+        active_tenant.company_name = company_name
+    if industry_type:
+        active_tenant.industry_type = industry_type
+
+    active_tenant.business_description = business_description
+    active_tenant.target_audience = target_audience
+    active_tenant.brand_voice = brand_voice or 'Profesional, Edukatif & Empatik'
+    active_tenant.marketing_strategy = marketing_strategy
+    active_tenant.content_guidelines = content_guidelines
+    active_tenant.visual_identity_notes = visual_identity_notes
+    active_tenant.is_onboarding_completed = True
+    active_tenant.onboarding_updated_at = timezone.now()
+    active_tenant.save()
+
+    # Sinkronkan otomatis ke Knowledge Base Vector Store agar AI & Karyawan selalu mengacu pada DNA terbaru
+    KnowledgeBaseEmbedding.objects.update_or_create(
+        tenant=active_tenant,
+        category='Brand & Marketing DNA (Owner)',
+        question_pattern='Panduan Profil Bisnis, Strategi Marketing & Standar Konten Wajib Owner',
+        defaults={
+            'approved_answer': (
+                f"Profil Bisnis: {business_description} | Target Audiens: {target_audience} | "
+                f"Tone of Voice: {active_tenant.brand_voice} | Strategi Marketing: {marketing_strategy} | "
+                f"Panduan Konten: {content_guidelines} | Visual: {visual_identity_notes}"
+            ),
+            'is_synced_to_flowise': True,
+        },
+    )
+
+    if next_action == 'open_brief':
+        messages.success(
+            request,
+            f"Konfigurasi Bisnis & Panduan Konten {active_tenant.company_name} tersimpan sebagai pegangan seluruh tim. Silakan buat penugasan Anda."
+        )
+        return redirect(f"/dashboard/?tenant={active_tenant.slug}&open_brief=1#virtual-office")
+
+    messages.success(
+        request,
+        f"Konfigurasi Profil Bisnis & Panduan Marketing/Konten {active_tenant.company_name} berhasil diperbarui untuk seluruh karyawan & agen AI."
+    )
+    return redirect(f"/dashboard/?tenant={active_tenant.slug}#business-dna")
+
+
+@login_required(login_url='/login/')
+@require_POST
 def update_batch_calendar_view(request):
     """
     Mengubah status Kalender Batch Approval Bulanan (Approved / In-Review / Pending).
@@ -627,6 +703,19 @@ def update_batch_calendar_view(request):
             f"diperbarui menjadi: {active_tenant.get_batch_calendar_status_display()}."
         )
     return redirect(f"/dashboard/?tenant={active_tenant.slug}")
+
+
+@login_required(login_url='/login/')
+@require_POST
+def reset_demo_tickets_view(request):
+    """
+    Mengembalikan status tiket & kuota demo ke kondisi awal (4 aktif / 1 selesai)
+    agar Owner dapat menguji kembali simulasi penyelesaian tugas & efek suara.
+    """
+    Tenant.objects.all().delete()
+    ensure_seed_data()
+    messages.success(request, 'Simulasi tiket & kuota berhasil di-reset ke kondisi awal (4 tugas aktif).')
+    return redirect('portal:dashboard')
 
 
 @login_required(login_url='/login/')

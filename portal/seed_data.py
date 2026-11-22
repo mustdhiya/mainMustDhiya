@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 from django.contrib.auth.models import User
 from django.db import transaction
+from django.utils import timezone
 from .models import (
     SubscriptionPackage,
     Tenant,
@@ -11,6 +12,8 @@ from .models import (
     ReportDocument,
     KnowledgeBaseEmbedding,
     AuditLeadRequest,
+    OmnichannelCSConfig,
+    OmnichannelChatSession,
 )
 
 
@@ -20,6 +23,7 @@ def ensure_seed_data():
     jika belum ada SubscriptionPackage. Aman dipanggil berulang kali (idempotent).
     """
     if SubscriptionPackage.objects.exists() and Tenant.objects.exists():
+        ensure_omnichannel_seed_data()
         return
 
     with transaction.atomic():
@@ -150,6 +154,24 @@ def ensure_seed_data():
                 'batch_calendar_status': 'APPROVED',
                 'batch_calendar_month': 'November 2026',
                 'evolution_stage': 5,
+                'business_description': (
+                    'Klinik dermatologi & estetika medis berizin resmi di Samarinda yang dipimpin langsung oleh '
+                    'dokter spesialis Sp.DVE. Layanan unggulan meliputi Laser Rejuvenation Pico, Skin Barrier Repair, '
+                    'Acne Scar Revision, dan perawatan anti-aging terstandar medis BPOM.'
+                ),
+                'target_audience': 'Wanita & Pria usia 22-48 tahun di Kalimantan Timur (profesional, ibu muda, eksekutif) yang mencari perawatan kulit medis aman tanpa krim merkuri.',
+                'brand_voice': 'Profesional Medis, Edukatif, Empatik & Mewah (Tanpa Klaim Berlebihan / Overclaim)',
+                'marketing_strategy': (
+                    'Fokus edukasi bahaya skincare abal-abal & bukti klinis tindakan dokter Sp.DVE. '
+                    'Semua konten diarahkan ke CTA Konsultasi & Reservasi WhatsApp AI (<1,2 menit SLA) serta promo bundling perawatan akhir bulan.'
+                ),
+                'content_guidelines': (
+                    '1. Reels (30-45 detik): Gunakan struktur Hook Masalah Kulit (3 detik awal) -> Penjelasan Medis Singkat dr. Hendra -> CTA Booking WA.\n'
+                    '2. Carousel/Poster (5-7 slide): Tipografi bersih mudah dibaca, sertakan fakta medis & perbandingan Before-After yang etis.\n'
+                    '3. Pantangan (Don\'ts): Dilarang menjanjikan hasil instan 1 hari putih atau menggunakan foto stok yang tidak natural.'
+                ),
+                'visual_identity_notes': 'Palet Warm Beige, Champagne Gold, Emerald Medical, & Clean Off-White (Font: Plus Jakarta Sans)',
+                'is_onboarding_completed': False,
                 'contract_start_date': date(2026, 8, 1),
                 'is_active': True,
             },
@@ -168,6 +190,23 @@ def ensure_seed_data():
                 'batch_calendar_status': 'IN_REVIEW',
                 'batch_calendar_month': 'November 2026',
                 'evolution_stage': 5,
+                'business_description': (
+                    'Jaringan klinik gigi & ortodonti modern dengan 3 cabang di Samarinda, Balikpapan, dan Bontang. '
+                    'Layanan utama: Clear Aligner, Behel Ortodonti Spesialis Sp.Ort, Veneer Porselen, Scaling Painless, & Dental Anak.'
+                ),
+                'target_audience': 'Keluarga muda, profesional, dan remaja/dewasa usia 17-45 tahun di Kalimantan Timur yang mengutamakan kenyamanan perawatan gigi bebas nyeri.',
+                'brand_voice': 'Ramah Keluarga, Modern, Informatif & Menenangkan (Zero Dental Anxiety)',
+                'marketing_strategy': (
+                    'Kampanye rutin pemeriksaan gigi 6 bulan sekali, edukasi perbandingan Clear Aligner vs Behel Konvensional, '
+                    'dan routing booking otomatis ke 3 cabang via WhatsApp AI.'
+                ),
+                'content_guidelines': (
+                    '1. Video Reels: Tunjukkan suasana klinik yang nyaman, testimoni pasien senyum percaya diri, & edukasi drg. Maya.\n'
+                    '2. Poster/Carousel: Infografis perawatan ortodonti & promo cicilan 0%.\n'
+                    '3. Pantangan (Don\'ts): Hindari visual tindakan medis berdarah/ekstrem yang membuat calon pasien takut ke dokter gigi.'
+                ),
+                'visual_identity_notes': 'Palet Soft Mint, Clean White, Warm Sand, & Deep Charcoal',
+                'is_onboarding_completed': False,
                 'contract_start_date': date(2026, 6, 15),
                 'is_active': True,
             },
@@ -449,7 +488,30 @@ def ensure_seed_data():
             },
         )
 
-        # Tiket untuk Tenant ke-2 (Borneo Dental)
+        InstructionTicket.objects.update_or_create(
+            ticket_number='MDT-2611-D418',
+            defaults={
+                'tenant': tenant_estetika,
+                'created_by': owner1,
+                'assigned_spoc': 'Fitri Nur Andriyani (SPOC MDT)',
+                'division': 'WORKFLOW_AUTO',
+                'quota_category': 'AUTOMATION',
+                'title': 'Sinkronisasi Webhook n8n: Auto-Tagging Pasien VIP & Riwayat Treatment ke CRM',
+                'description': (
+                    'Setiap pasien yang sudah menyelesaikan minimal 3x sesi Laser Pico otomatis diberi tag VIP '
+                    'di Google Sheets CRM dan mendapat notifikasi voucher prioritas via WhatsApp AI.'
+                ),
+                'attachment_reference_name': 'Flowchart_AutoTag_VIP_n8n.json',
+                'priority': 'NORMAL',
+                'status': 'IN_PROGRESS',
+                'revision_count': 0,
+                'max_allowed_revisions': 2,
+                'is_change_order': False,
+                'quota_deducted': False,
+            },
+        )
+
+        # Tiket lengkap lintas 4 divisi untuk Tenant ke-2 (Borneo Dental - drg_maya)
         InstructionTicket.objects.update_or_create(
             ticket_number='MDT-2611-F602',
             defaults={
@@ -467,6 +529,66 @@ def ensure_seed_data():
                 'max_allowed_revisions': 2,
                 'is_change_order': False,
                 'quota_deducted': False,
+            },
+        )
+
+        InstructionTicket.objects.update_or_create(
+            ticket_number='MDT-2611-F603',
+            defaults={
+                'tenant': tenant_dental,
+                'created_by': owner2,
+                'assigned_spoc': 'Fitri Nur Andriyani (SPOC MDT)',
+                'division': 'CS_AI',
+                'quota_category': 'NONE',
+                'title': 'Update SOP CS AI: Simulasi Cicilan 0% Clear Aligner & Behel Ceramic Sp.Ort',
+                'description': 'Tambahkan tabel simulasi cicilan 3, 6, dan 12 bulan untuk layanan Clear Aligner di ketiga cabang.',
+                'attachment_reference_name': 'Tabel_Cicilan_Aligner_2026.pdf',
+                'priority': 'NORMAL',
+                'status': 'CLIENT_APPROVAL',
+                'revision_count': 0,
+                'max_allowed_revisions': 2,
+                'is_change_order': False,
+                'quota_deducted': False,
+            },
+        )
+
+        InstructionTicket.objects.update_or_create(
+            ticket_number='MDT-2611-F604',
+            defaults={
+                'tenant': tenant_dental,
+                'created_by': owner2,
+                'assigned_spoc': 'Fitri Nur Andriyani (SPOC MDT)',
+                'division': 'MEDIA_CONTENT',
+                'quota_category': 'VIDEO',
+                'title': 'Reels Edukasi 45 Detik: Perbandingan Clear Aligner vs Behel Metal Bersama drg. Maya',
+                'description': 'Video edukasi santai bebas cemas ke dokter gigi, tutup dengan CTA reservasi cabang terdekat.',
+                'attachment_reference_name': 'Footage_ClearAligner_Demo.mp4',
+                'priority': 'URGENT',
+                'status': 'INTERNAL_REVIEW',
+                'revision_count': 1,
+                'max_allowed_revisions': 2,
+                'is_change_order': False,
+                'quota_deducted': False,
+            },
+        )
+
+        InstructionTicket.objects.update_or_create(
+            ticket_number='MDT-2611-F605',
+            defaults={
+                'tenant': tenant_dental,
+                'created_by': owner2,
+                'assigned_spoc': 'Fitri Nur Andriyani (SPOC MDT)',
+                'division': 'WEB_SEO',
+                'quota_category': 'AUTOMATION',
+                'title': 'Optimasi Local SEO Google Business Profile & Landing Page 3 Cabang Kaltim',
+                'description': 'Optimasi kata kunci "Dokter Gigi Orthodontist Samarinda Balikpapan Bontang" beserta peta interaktif.',
+                'attachment_reference_name': 'Audit_Local_SEO_Dental.xlsx',
+                'priority': 'NORMAL',
+                'status': 'DONE',
+                'revision_count': 0,
+                'max_allowed_revisions': 2,
+                'is_change_order': False,
+                'quota_deducted': True,
             },
         )
 
@@ -675,3 +797,487 @@ def ensure_seed_data():
                 ctv_keyword='AUDIT',
                 notes='Ingin di-mystery shopping pada jam 19.30 malam karena banyak komplain pasien chat baru dibalas besok siang.',
             )
+
+    ensure_omnichannel_seed_data()
+
+
+def ensure_omnichannel_seed_data():
+    """
+    Menyiapkan 6 konfigurasi channel AI CS per tenant (WhatsApp, Telegram, Instagram,
+    Shopee, Tokopedia, TikTok) serta sampel sesi percakapan audit (Sedang Berlangsung,
+    Sudah Berlangsung, dan Perlu Di-Up) secara idempoten tanpa menyentuh kuota/tiket eksisting.
+    """
+    if OmnichannelCSConfig.objects.exists():
+        return
+
+    seeded_tenants = list(
+        Tenant.objects.filter(slug__in=['klinik-estetika-borneo', 'borneo-dental-multi-branch'])
+    )
+    if not seeded_tenants:
+        return
+
+    now_dt = timezone.now()
+
+    with transaction.atomic():
+        tenant_configs_map = {}
+
+        for tenant in seeded_tenants:
+            is_estetika = tenant.slug == 'klinik-estetika-borneo'
+            sla_val = 1.2 if is_estetika else 1.1
+
+            channel_specs = [
+                (
+                    'WHATSAPP',
+                    tenant.whatsapp_business_number or ('+62 811-5550-8899' if is_estetika else '+62 812-5400-1122'),
+                    'AI_AUTO',
+                    (
+                        'Ramah, empatik, dan fokus edukasi perawatan resmi dokter spesialis '
+                        'serta mengarahkan reservasi jadwal konsultasi.'
+                    ),
+                    (
+                        f"Halo Kak! Selamat datang di {tenant.company_name}. "
+                        f"Ada informasi layanan atau reservasi jadwal yang bisa AI CS bantu hari ini?"
+                    ),
+                    (
+                        f"Baik Kak, permintaan prioritas ini langsung kami teruskan ke "
+                        f"{tenant.spoc_name} untuk tindak lanjut cepat."
+                    ),
+                    'harga,promo,booking,daftar,cicilan,konsultasi,komplain,refund,laser,aligner',
+                ),
+                (
+                    'TELEGRAM',
+                    '@KlinikEstetikaBorneoBot' if is_estetika else '@BorneoDentalCSBot',
+                    'AI_AUTO',
+                    'Informatif, ringkas, dan responsif untuk FAQ jam operasional, lokasi cabang, dan pricelist dasar.',
+                    (
+                        f"Halo dari bot resmi {tenant.company_name}. "
+                        f"Silakan ketik pertanyaan seputar jam praktik, lokasi, atau layanan."
+                    ),
+                    (
+                        f"Pertanyaan Kakak telah kami catat dan eskalasikan ke tim admin {tenant.company_name}."
+                    ),
+                    'booking,jadwal,dokter,cabang,pricelist,komplain',
+                ),
+                (
+                    'INSTAGRAM',
+                    '@klinikestetika.borneo' if is_estetika else '@borneodental.id',
+                    'HYBRID_DRAFT',
+                    'Hangat, komunikatif untuk DM Reels/Story CTV, mengarahkan prospek ke reservasi atau follow-up SPOC.',
+                    (
+                        f"Halo Kak! Terima kasih sudah DM {tenant.company_name}. "
+                        f"Kami siap bantu info promo resmi dan ketersediaan slot dokter."
+                    ),
+                    (
+                        f"Terima kasih Kak, admin {tenant.company_name} akan segera mengirim detail slot yang tersedia."
+                    ),
+                    'promo,cicilan,slot,dokter,daftar,audit,konsultasi',
+                ),
+                (
+                    'SHOPEE',
+                    'Estetika Borneo Official Shop' if is_estetika else 'Borneo Dental Care Official',
+                    'HYBRID_DRAFT',
+                    'Cepat, solutif untuk tanya stok skincare/perawatan, status pengiriman resi, dan keluhan paket.',
+                    (
+                        f"Halo Kak, terima kasih telah menghubungi toko resmi {tenant.company_name} di Shopee. "
+                        f"Ada produk atau pesanan yang ingin ditanyakan?"
+                    ),
+                    (
+                        f"Mohon maaf atas ketidaknyamanannya Kak, pesanan ini langsung kami eskalasikan ke CS Admin untuk cek resi."
+                    ),
+                    'komplain,resi,terlambat,refund,rusak,stok,voucher',
+                ),
+                (
+                    'TOKOPEDIA',
+                    'Klinik Estetika Derma Store' if is_estetika else 'Borneo Dental Store',
+                    'AI_AUTO',
+                    'Profesional dan akurat untuk transaksi B2C, detail produk BPOM, serta permintaan faktur/nota.',
+                    (
+                        f"Selamat datang di {tenant.company_name} Tokopedia. "
+                        f"Silakan tanyakan detail produk atau kelengkapan transaksi Kakak."
+                    ),
+                    (
+                        f"Permintaan dokumen/transaksi Kakak sedang kami teruskan ke tim keuangan & SPOC."
+                    ),
+                    'faktur,invoice,komplain,retur,grosir,paket',
+                ),
+                (
+                    'TIKTOK',
+                    '@klinikestetikaborneo' if is_estetika else '@borneodental.kaltim',
+                    'AI_AUTO',
+                    'Antusias, ringkas, melayani komentar & DM TikTok dari konten edukasi serta keyword CTV.',
+                    (
+                        f"Halo Kak dari TikTok {tenant.company_name}! "
+                        f"Mau cek layanan yang lagi ramai dibahas di video tadi?"
+                    ),
+                    (
+                        f"Sip Kak, tim konsultan kami akan lanjutkan follow-up detailnya ya."
+                    ),
+                    'harga,promo,link,daftar,booking,lokasi',
+                ),
+            ]
+
+            tenant_configs_map[tenant.slug] = {}
+            for channel_code, identifier, mode, persona, greeting, fallback, keywords in channel_specs:
+                cfg, _ = OmnichannelCSConfig.objects.update_or_create(
+                    tenant=tenant,
+                    channel=channel_code,
+                    defaults={
+                        'is_enabled': True,
+                        'auto_reply_mode': mode,
+                        'channel_identifier': identifier[:120],
+                        'ai_persona_prompt': persona,
+                        'use_business_dna': True,
+                        'greeting_message': greeting,
+                        'fallback_message': fallback,
+                        'follow_up_keywords': keywords,
+                        'escalation_target': f"{tenant.spoc_name} (SPOC MDT)"[:120],
+                        'sla_target_minutes': sla_val,
+                    },
+                )
+                tenant_configs_map[tenant.slug][channel_code] = cfg
+
+        if not OmnichannelChatSession.objects.exists():
+            estetika = next((t for t in seeded_tenants if t.slug == 'klinik-estetika-borneo'), None)
+            if estetika:
+                est_cfgs = tenant_configs_map.get(estetika.slug, {})
+                estetika_sessions = [
+                    {
+                        'channel': 'WHATSAPP',
+                        'external_session_id': 'WA-EST-2611-01',
+                        'customer_name': 'Rina Permata',
+                        'customer_handle': '+62 813-4500-2211',
+                        'status': 'ONGOING',
+                        'needs_follow_up': True,
+                        'follow_up_resolved': False,
+                        'follow_up_reason': 'Minta jadwal konsultasi Pico Laser + harga paket bundling malam ini',
+                        'last_message_preview': 'Baik Kak Rina, slot konsultasi dr. Sp.DVE malam ini sedang kami konfirmasi dengan SPOC.',
+                        'ai_summary': 'Prospek high-intent paket Pico Laser bundling; butuh konfirmasi slot dokter jam 19.30 WITA.',
+                        'ai_handled': True,
+                        'source': 'WEBHOOK',
+                        'started_at': now_dt - timedelta(minutes=28),
+                        'last_message_at': now_dt - timedelta(minutes=4),
+                        'ended_at': None,
+                        'transcript_json': [
+                            {
+                                'role': 'CUSTOMER',
+                                'sender': 'Rina Permata',
+                                'text': 'Halo min, kalau ambil paket Pico Laser 3x sesi malam ini masih ada slot dokter?',
+                                'timestamp': (now_dt - timedelta(minutes=28)).isoformat(),
+                                'ai_generated': False,
+                            },
+                            {
+                                'role': 'AI',
+                                'sender': 'AI CS WhatsApp',
+                                'text': 'Halo Kak Rina! Terima kasih telah menghubungi Klinik Estetika Borneo. Untuk paket Pico Laser ditangani langsung oleh dokter Sp.DVE. Boleh dibantu preferensi cabang Samarinda atau jam kedatangan?',
+                                'timestamp': (now_dt - timedelta(minutes=27)).isoformat(),
+                                'ai_generated': True,
+                            },
+                            {
+                                'role': 'CUSTOMER',
+                                'sender': 'Rina Permata',
+                                'text': 'Saya maunya jam 19.30 malam ini ya, sekalian tanya total harga paket bundling + krim post-laser.',
+                                'timestamp': (now_dt - timedelta(minutes=4)).isoformat(),
+                                'ai_generated': False,
+                            },
+                        ],
+                    },
+                    {
+                        'channel': 'INSTAGRAM',
+                        'external_session_id': 'IG-EST-2611-02',
+                        'customer_name': 'Nadia Kusuma',
+                        'customer_handle': '@nadiakusuma_smd',
+                        'status': 'ONGOING',
+                        'needs_follow_up': True,
+                        'follow_up_resolved': False,
+                        'follow_up_reason': 'Tanya ketersediaan slot dokter Sp.DVE Sabtu & cicilan treatment',
+                        'last_message_preview': 'Apakah promo skin barrier Sabtu besok bisa cicilan 0% atau DP dulu?',
+                        'ai_summary': 'Lead DM Instagram dari Reels edukasi; menanyakan skema cicilan & slot Sabtu.',
+                        'ai_handled': True,
+                        'source': 'WEBHOOK',
+                        'started_at': now_dt - timedelta(minutes=45),
+                        'last_message_at': now_dt - timedelta(minutes=11),
+                        'ended_at': None,
+                        'transcript_json': [
+                            {
+                                'role': 'CUSTOMER',
+                                'sender': 'Nadia Kusuma',
+                                'text': 'Halo kak, lihat Reels barusan. Apakah promo skin barrier Sabtu besok bisa cicilan 0% atau DP dulu?',
+                                'timestamp': (now_dt - timedelta(minutes=45)).isoformat(),
+                                'ai_generated': False,
+                            },
+                            {
+                                'role': 'AI',
+                                'sender': 'AI CS Instagram',
+                                'text': 'Halo Kak Nadia! Terima kasih sudah DM Klinik Estetika Borneo. Kami siapkan opsi DP reservasi & skema pembayaran resmi klinik, sebentar kami sambungkan ke SPOC agar dikirim rinciannya.',
+                                'timestamp': (now_dt - timedelta(minutes=11)).isoformat(),
+                                'ai_generated': True,
+                            },
+                        ],
+                    },
+                    {
+                        'channel': 'SHOPEE',
+                        'external_session_id': 'SHP-EST-2611-03',
+                        'customer_name': 'Budi Santoso',
+                        'customer_handle': 'shopee_budi88',
+                        'status': 'COMPLETED',
+                        'needs_follow_up': True,
+                        'follow_up_resolved': False,
+                        'follow_up_reason': 'Komplain pengiriman serum post-laser terlambat 1 hari, butuh konfirmasi resi',
+                        'last_message_preview': 'AI sudah catat nomor pesanan #SHP99201, menunggu admin kirim update resi ekspedisi.',
+                        'ai_summary': 'Sesi chat selesai di AI namun wajib di-up admin untuk verifikasi resi keterlambatan kurir.',
+                        'ai_handled': True,
+                        'source': 'WEBHOOK',
+                        'started_at': now_dt - timedelta(hours=3),
+                        'last_message_at': now_dt - timedelta(hours=2, minutes=40),
+                        'ended_at': now_dt - timedelta(hours=2, minutes=40),
+                        'transcript_json': [
+                            {
+                                'role': 'CUSTOMER',
+                                'sender': 'Budi Santoso',
+                                'text': 'Min, orderan serum post-laser saya #SHP99201 statusnya kok belum bergerak dari kemarin?',
+                                'timestamp': (now_dt - timedelta(hours=3)).isoformat(),
+                                'ai_generated': False,
+                            },
+                            {
+                                'role': 'AI',
+                                'sender': 'AI CS Shopee',
+                                'text': 'Mohon maaf atas keterlambatannya Kak Budi. Pesanan #SHP99201 telah kami tandai prioritas untuk dicek resi ekspedisinya oleh admin kami.',
+                                'timestamp': (now_dt - timedelta(hours=2, minutes=58)).isoformat(),
+                                'ai_generated': True,
+                            },
+                            {
+                                'role': 'CUSTOMER',
+                                'sender': 'Budi Santoso',
+                                'text': 'Oke tolong di-up ya min biar hari ini bisa sampai Samarinda.',
+                                'timestamp': (now_dt - timedelta(hours=2, minutes=40)).isoformat(),
+                                'ai_generated': False,
+                            },
+                        ],
+                    },
+                    {
+                        'channel': 'TELEGRAM',
+                        'external_session_id': 'TG-EST-2611-04',
+                        'customer_name': 'Dewi Anggraini',
+                        'customer_handle': '@dewi_anggraini',
+                        'status': 'COMPLETED',
+                        'needs_follow_up': False,
+                        'follow_up_resolved': False,
+                        'follow_up_reason': '',
+                        'last_message_preview': 'Klinik buka Senin-Minggu pukul 09.00-20.00 WITA di Jl. Ahmad Yani Samarinda.',
+                        'ai_summary': 'FAQ jam operasional dan alamat klinik terjawab tuntas oleh AI CS tanpa perlu eskalasi.',
+                        'ai_handled': True,
+                        'source': 'WEBHOOK',
+                        'started_at': now_dt - timedelta(hours=5),
+                        'last_message_at': now_dt - timedelta(hours=4, minutes=55),
+                        'ended_at': now_dt - timedelta(hours=4, minutes=55),
+                        'transcript_json': [
+                            {
+                                'role': 'CUSTOMER',
+                                'sender': 'Dewi Anggraini',
+                                'text': 'Jam buka Klinik Estetika Borneo hari Minggu jam berapa dan alamat lengkapnya?',
+                                'timestamp': (now_dt - timedelta(hours=5)).isoformat(),
+                                'ai_generated': False,
+                            },
+                            {
+                                'role': 'AI',
+                                'sender': 'AI CS Telegram',
+                                'text': 'Klinik buka Senin-Minggu pukul 09.00-20.00 WITA di Jl. Ahmad Yani Samarinda. Terima kasih telah menghubungi kami!',
+                                'timestamp': (now_dt - timedelta(hours=4, minutes=55)).isoformat(),
+                                'ai_generated': True,
+                            },
+                        ],
+                    },
+                    {
+                        'channel': 'TOKOPEDIA',
+                        'external_session_id': 'TPD-EST-2611-05',
+                        'customer_name': 'Hendro Wijoyo',
+                        'customer_handle': 'tokped_hendro',
+                        'status': 'COMPLETED',
+                        'needs_follow_up': True,
+                        'follow_up_resolved': True,
+                        'follow_up_reason': 'Permintaan faktur pajak pembelian paket skincare klinik',
+                        'last_message_preview': 'Faktur pajak PDF sudah dikirimkan oleh tim SPOC melalui pesan Tokopedia.',
+                        'ai_summary': 'Permintaan faktur pajak telah ditangani dan ditandai Sudah Di-Up oleh SPOC.',
+                        'ai_handled': False,
+                        'source': 'WEBHOOK',
+                        'started_at': now_dt - timedelta(days=1, hours=2),
+                        'last_message_at': now_dt - timedelta(days=1, hours=1),
+                        'ended_at': now_dt - timedelta(days=1, hours=1),
+                        'transcript_json': [
+                            {
+                                'role': 'CUSTOMER',
+                                'sender': 'Hendro Wijoyo',
+                                'text': 'Halo, saya butuh faktur pajak untuk pembelian 5 paket skincare klinik kemarin.',
+                                'timestamp': (now_dt - timedelta(days=1, hours=2)).isoformat(),
+                                'ai_generated': False,
+                            },
+                            {
+                                'role': 'AI',
+                                'sender': 'AI CS Tokopedia',
+                                'text': 'Baik Pak Hendro, permintaan faktur pajak kami teruskan ke tim keuangan & SPOC kami.',
+                                'timestamp': (now_dt - timedelta(days=1, hours=1, minutes=55)).isoformat(),
+                                'ai_generated': True,
+                            },
+                            {
+                                'role': 'STAFF',
+                                'sender': 'Fitri Nur Andriyani',
+                                'text': 'Faktur pajak PDF sudah dikirimkan oleh tim SPOC melalui pesan Tokopedia.',
+                                'timestamp': (now_dt - timedelta(days=1, hours=1)).isoformat(),
+                                'ai_generated': False,
+                            },
+                        ],
+                    },
+                    {
+                        'channel': 'TIKTOK',
+                        'external_session_id': 'TT-EST-2611-06',
+                        'customer_name': 'Sinta Maharani',
+                        'customer_handle': '@sintamaharani.id',
+                        'status': 'ONGOING',
+                        'needs_follow_up': False,
+                        'follow_up_resolved': False,
+                        'follow_up_reason': '',
+                        'last_message_preview': 'Betul Kak Sinta, keyword AUDIT untuk konsultasi skin barrier bisa langsung klaim di bio kami.',
+                        'ai_summary': 'Interaksi aktif DM TikTok dari konten edukasi skin barrier (belum memerlukan eskalasi).',
+                        'ai_handled': True,
+                        'source': 'WEBHOOK',
+                        'started_at': now_dt - timedelta(minutes=18),
+                        'last_message_at': now_dt - timedelta(minutes=6),
+                        'ended_at': None,
+                        'transcript_json': [
+                            {
+                                'role': 'CUSTOMER',
+                                'sender': 'Sinta Maharani',
+                                'text': 'Kak saya ketik AUDIT dari video TikTok tadi, cara cek kondisi skin barrier gimana ya?',
+                                'timestamp': (now_dt - timedelta(minutes=18)).isoformat(),
+                                'ai_generated': False,
+                            },
+                            {
+                                'role': 'AI',
+                                'sender': 'AI CS TikTok',
+                                'text': 'Betul Kak Sinta, keyword AUDIT untuk konsultasi skin barrier bisa langsung klaim di bio kami atau isi jenis kulit Kakak di sini agar AI bantu rangkumkan.',
+                                'timestamp': (now_dt - timedelta(minutes=6)).isoformat(),
+                                'ai_generated': True,
+                            },
+                        ],
+                    },
+                ]
+                for item in estetika_sessions:
+                    OmnichannelChatSession.objects.update_or_create(
+                        tenant=estetika,
+                        channel=item['channel'],
+                        external_session_id=item['external_session_id'],
+                        defaults={
+                            'config': est_cfgs.get(item['channel']),
+                            'customer_name': item['customer_name'],
+                            'customer_handle': item['customer_handle'],
+                            'status': item['status'],
+                            'needs_follow_up': item['needs_follow_up'],
+                            'follow_up_resolved': item['follow_up_resolved'],
+                            'follow_up_reason': item['follow_up_reason'],
+                            'last_message_preview': item['last_message_preview'],
+                            'ai_summary': item['ai_summary'],
+                            'transcript_json': item['transcript_json'],
+                            'message_count': len(item['transcript_json']),
+                            'ai_handled': item['ai_handled'],
+                            'source': item['source'],
+                            'started_at': item['started_at'],
+                            'last_message_at': item['last_message_at'],
+                            'ended_at': item['ended_at'],
+                        },
+                    )
+
+            dental = next((t for t in seeded_tenants if t.slug == 'borneo-dental-multi-branch'), None)
+            if dental:
+                dnt_cfgs = tenant_configs_map.get(dental.slug, {})
+                dental_sessions = [
+                    {
+                        'channel': 'WHATSAPP',
+                        'external_session_id': 'WA-DNT-2611-01',
+                        'customer_name': 'Andi Pratama',
+                        'customer_handle': '+62 812-8800-3344',
+                        'status': 'ONGOING',
+                        'needs_follow_up': True,
+                        'follow_up_resolved': False,
+                        'follow_up_reason': 'Minta simulasi cicilan 0% Clear Aligner cabang Balikpapan',
+                        'last_message_preview': 'Boleh dibantu simulasi cicilan 12 bulan untuk Clear Aligner cabang Balikpapan?',
+                        'ai_summary': 'Prospek ortodonti Balikpapan meminta simulasi cicilan Clear Aligner.',
+                        'ai_handled': True,
+                        'source': 'WEBHOOK',
+                        'started_at': now_dt - timedelta(minutes=35),
+                        'last_message_at': now_dt - timedelta(minutes=8),
+                        'ended_at': None,
+                        'transcript_json': [
+                            {
+                                'role': 'CUSTOMER',
+                                'sender': 'Andi Pratama',
+                                'text': 'Boleh dibantu simulasi cicilan 12 bulan untuk Clear Aligner cabang Balikpapan?',
+                                'timestamp': (now_dt - timedelta(minutes=35)).isoformat(),
+                                'ai_generated': False,
+                            },
+                            {
+                                'role': 'AI',
+                                'sender': 'AI CS WhatsApp',
+                                'text': 'Halo Pak Andi! Untuk Clear Aligner cabang Balikpapan tersedia opsi cicilan 0%. Admin SPOC kami akan segera kirimkan rinciannya.',
+                                'timestamp': (now_dt - timedelta(minutes=8)).isoformat(),
+                                'ai_generated': True,
+                            },
+                        ],
+                    },
+                    {
+                        'channel': 'INSTAGRAM',
+                        'external_session_id': 'IG-DNT-2611-02',
+                        'customer_name': 'Putri Lestari',
+                        'customer_handle': '@putrilestari_bpn',
+                        'status': 'COMPLETED',
+                        'needs_follow_up': False,
+                        'follow_up_resolved': False,
+                        'follow_up_reason': '',
+                        'last_message_preview': 'Jadwal scaling gigi tersedia setiap hari mulai pukul 10.00 WITA.',
+                        'ai_summary': 'Informasi jadwal scaling gigi terjawab otomatis oleh AI CS.',
+                        'ai_handled': True,
+                        'source': 'WEBHOOK',
+                        'started_at': now_dt - timedelta(hours=4),
+                        'last_message_at': now_dt - timedelta(hours=3, minutes=50),
+                        'ended_at': now_dt - timedelta(hours=3, minutes=50),
+                        'transcript_json': [
+                            {
+                                'role': 'CUSTOMER',
+                                'sender': 'Putri Lestari',
+                                'text': 'Halo kak, jadwal scaling gigi hari kerja buka jam berapa?',
+                                'timestamp': (now_dt - timedelta(hours=4)).isoformat(),
+                                'ai_generated': False,
+                            },
+                            {
+                                'role': 'AI',
+                                'sender': 'AI CS Instagram',
+                                'text': 'Jadwal scaling gigi tersedia setiap hari mulai pukul 10.00 WITA.',
+                                'timestamp': (now_dt - timedelta(hours=3, minutes=50)).isoformat(),
+                                'ai_generated': True,
+                            },
+                        ],
+                    },
+                ]
+                for item in dental_sessions:
+                    OmnichannelChatSession.objects.update_or_create(
+                        tenant=dental,
+                        channel=item['channel'],
+                        external_session_id=item['external_session_id'],
+                        defaults={
+                            'config': dnt_cfgs.get(item['channel']),
+                            'customer_name': item['customer_name'],
+                            'customer_handle': item['customer_handle'],
+                            'status': item['status'],
+                            'needs_follow_up': item['needs_follow_up'],
+                            'follow_up_resolved': item['follow_up_resolved'],
+                            'follow_up_reason': item['follow_up_reason'],
+                            'last_message_preview': item['last_message_preview'],
+                            'ai_summary': item['ai_summary'],
+                            'transcript_json': item['transcript_json'],
+                            'message_count': len(item['transcript_json']),
+                            'ai_handled': item['ai_handled'],
+                            'source': item['source'],
+                            'started_at': item['started_at'],
+                            'last_message_at': item['last_message_at'],
+                            'ended_at': item['ended_at'],
+                        },
+                    )
