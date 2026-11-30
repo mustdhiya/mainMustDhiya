@@ -1,0 +1,774 @@
+{% extends "portal/base.html" %}
+{% load humanize static %}
+
+{% block title %}AI Feed Studio Pro — {{ active_tenant.company_name }} | MDT{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+    .font-grotesk { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    .font-geometric { font-family: 'Space Grotesk', system-ui, sans-serif; }
+    .font-editorial { font-family: 'Playfair Display', Georgia, serif; }
+
+    /* Warm Alabaster studio dot-grid */
+    .studio-dot-grid {
+        background-color: #F4EFE6;
+        background-image: radial-gradient(rgba(154, 126, 95, 0.30) 1.15px, transparent 1.15px);
+        background-size: 20px 20px;
+    }
+
+    /* Multi-agent choreography cursors */
+    .agent-cursor {
+        position: absolute;
+        z-index: 40;
+        pointer-events: none;
+        transition: left 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+                    top 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+                    opacity 0.28s ease;
+        will-change: left, top, opacity;
+    }
+
+    @keyframes scanSweep {
+        0% { transform: translateY(-120%); }
+        100% { transform: translateY(450%); }
+    }
+    .ai-scanline { animation: scanSweep 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+
+    @keyframes shimmerPulse {
+        0%, 100% { opacity: 0.45; }
+        50% { opacity: 0.9; }
+    }
+    .ai-shimmer { animation: shimmerPulse 1.4s ease-in-out infinite; }
+
+    @keyframes tilePop {
+        0% { opacity: 0; transform: scale(0.92); }
+        70% { opacity: 1; transform: scale(1.02); }
+        100% { opacity: 1; transform: scale(1); }
+    }
+    .tile-pop-in { animation: tilePop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    .artboard-card { transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+    .artboard-card:hover { box-shadow: 0 12px 28px -8px rgba(28, 25, 23, 0.16); }
+    .artboard-selected {
+        box-shadow: 0 0 0 2.5px #1C1917, 0 14px 30px -8px rgba(28, 25, 23, 0.24) !important;
+    }
+
+    /* ================================================================== */
+    /* MOTION FEED LIVE CHOREOGRAPHY PRESETS                              */
+    /* ================================================================== */
+    @keyframes mfKenBurns {
+        0% { transform: scale(1.00) translate3d(-1.5%, 0, 0); }
+        50% { transform: scale(1.11) translate3d(1.5%, -1%, 0); }
+        100% { transform: scale(1.00) translate3d(-1.5%, 0, 0); }
+    }
+    @keyframes mfSoftRise {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-4px); }
+    }
+    @keyframes mfKineticHead {
+        0% { opacity: 0.35; transform: translateY(12px); }
+        25%, 85% { opacity: 1; transform: translateY(0); }
+        100% { opacity: 0.35; transform: translateY(12px); }
+    }
+    @keyframes mfKineticBadge {
+        0% { opacity: 0.4; transform: translateX(-12px); }
+        20%, 88% { opacity: 1; transform: translateX(0); }
+        100% { opacity: 0.4; transform: translateX(-12px); }
+    }
+    @keyframes mfParallaxBg {
+        0%, 100% { transform: scale(1.08) translate3d(-2%, 0, 0); }
+        50% { transform: scale(1.08) translate3d(2%, -1.5%, 0); }
+    }
+    @keyframes mfParallaxText {
+        0%, 100% { transform: translate3d(2px, 0, 0); }
+        50% { transform: translate3d(-3px, -3px, 0); }
+    }
+    @keyframes mfPulseCta {
+        0%, 100% { transform: scale(1); filter: brightness(1); }
+        50% { transform: scale(1.06); filter: brightness(1.08); }
+    }
+    @keyframes mfEditorialWipe {
+        0% { clip-path: inset(0 0 100% 0); }
+        25%, 90% { clip-path: inset(0 0 0 0); }
+        100% { clip-path: inset(0 0 100% 0); }
+    }
+
+    .motion-active.motion-ken_burns .m-layer-bg {
+        animation: mfKenBurns var(--motion-dur, 4s) ease-in-out var(--motion-iter, infinite);
+    }
+    .motion-active.motion-ken_burns .m-layer-head {
+        animation: mfSoftRise var(--motion-dur, 4s) ease-in-out var(--motion-iter, infinite);
+    }
+
+    .motion-active.motion-kinetic_type .m-layer-badge {
+        animation: mfKineticBadge var(--motion-dur, 4s) cubic-bezier(0.22, 1, 0.36, 1) var(--motion-iter, infinite);
+    }
+    .motion-active.motion-kinetic_type .m-layer-head {
+        animation: mfKineticHead var(--motion-dur, 4s) cubic-bezier(0.22, 1, 0.36, 1) var(--motion-iter, infinite);
+    }
+    .motion-active.motion-kinetic_type .m-layer-cta {
+        animation: mfPulseCta calc(var(--motion-dur, 4s) / 2) ease-in-out var(--motion-iter, infinite);
+    }
+
+    .motion-active.motion-parallax_stagger .m-layer-bg {
+        animation: mfParallaxBg var(--motion-dur, 4s) ease-in-out var(--motion-iter, infinite);
+    }
+    .motion-active.motion-parallax_stagger .m-layer-head,
+    .motion-active.motion-parallax_stagger .m-layer-sub {
+        animation: mfParallaxText var(--motion-dur, 4s) ease-in-out var(--motion-iter, infinite);
+    }
+
+    .motion-active.motion-pulse_spotlight .m-layer-bg {
+        animation: mfKenBurns var(--motion-dur, 4s) ease-in-out var(--motion-iter, infinite);
+    }
+    .motion-active.motion-pulse_spotlight .m-layer-cta,
+    .motion-active.motion-pulse_spotlight .m-layer-badge {
+        animation: mfPulseCta 1.4s ease-in-out var(--motion-iter, infinite);
+    }
+
+    .motion-active.motion-editorial_wipe .m-layer-bg {
+        animation: mfEditorialWipe var(--motion-dur, 4s) cubic-bezier(0.22, 1, 0.36, 1) var(--motion-iter, infinite);
+    }
+    .motion-active.motion-editorial_wipe .m-layer-head {
+        animation: mfKineticHead var(--motion-dur, 4s) ease-out var(--motion-iter, infinite);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="drawer lg:drawer-open">
+    <input id="dashboard-drawer" type="checkbox" class="drawer-toggle" />
+
+    <!-- ================================================================== -->
+    <!-- MAIN WORKSPACE (Identik dengan /dashboard/ — Warm Alabaster Glass) -->
+    <!-- ================================================================== -->
+    <div class="drawer-content flex min-h-screen min-w-0 flex-col">
+
+        <!-- Sticky Floating Glass Navbar -->
+        <div class="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+            <header class="navbar glass-navbar min-h-14 flex-wrap gap-2 rounded-2xl px-2 py-2 sm:flex-nowrap sm:px-4">
+                <div class="flex min-w-0 flex-1 items-center gap-2">
+                    <label for="dashboard-drawer" class="btn btn-ghost btn-sm btn-square shrink-0 lg:hidden" aria-label="Buka menu">
+                        <i data-lucide="menu" class="h-5 w-5"></i>
+                    </label>
+                    <div class="min-w-0">
+                        <h1 class="truncate text-sm font-bold sm:text-base" title="AI Feed Studio Pro — {{ active_tenant.company_name }}">
+                            AI Feed Studio — {{ active_tenant.company_name }}
+                        </h1>
+                        <p class="truncate text-[11px] text-charcoal-subtle">
+                            3x3 Customizer · Gambar AI &amp; Motion Feed
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex w-full shrink-0 flex-wrap items-center justify-end gap-1.5 sm:w-auto sm:flex-nowrap">
+                    <!-- Poster Quota Pill -->
+                    <button id="quotaHeaderPill" type="button" onclick="openSetupModal(1)"
+                            class="btn btn-xs gap-1 rounded-full border border-sand-300 bg-white/90 px-2.5 font-mono text-[11px] font-bold text-charcoal hover:bg-white">
+                        <i data-lucide="layers" class="h-3 w-3 text-sage"></i>
+                        <span id="quotaHeaderText">Kuota: {{ quota.poster_remaining }}/{{ quota.poster_total }}</span>
+                    </button>
+
+                    <button type="button" onclick="openSetupModal(1)"
+                            class="btn btn-xs sm:btn-sm gap-1 rounded-full border border-sand-300 bg-white/90 px-2.5 sm:px-3 text-xs font-bold text-charcoal hover:bg-white">
+                        <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5 text-sand-800"></i>
+                        <span>Setup</span>
+                    </button>
+
+                    <button type="button" onclick="exportAllAsZip()"
+                            class="btn btn-xs sm:btn-sm btn-charcoal-luxury gap-1 px-2.5 sm:px-3">
+                        <i data-lucide="download" class="h-3.5 w-3.5 text-amber-300"></i>
+                        <span>ZIP (9)</span>
+                    </button>
+
+                    <div class="dropdown dropdown-end">
+                        <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Menu akun">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-sand-200 text-xs font-bold text-sand-900">
+                                {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
+                            </span>
+                        </div>
+                        <ul tabindex="0" class="menu dropdown-content z-50 mt-2 w-60 rounded-2xl p-2 text-sm glass-elevated">
+                            <li class="menu-title min-w-0 px-3 pb-1">
+                                <span class="block truncate text-xs font-semibold text-charcoal">{{ request.user.get_full_name|default:request.user.username }}</span>
+                                <span class="block truncate text-[11px] font-normal text-charcoal-subtle">{{ user_role }}</span>
+                            </li>
+                            <li class="menu-title px-3 pt-2 text-[10px] uppercase text-charcoal-subtle">Ganti akun demo</li>
+                            <li><a href="{% url 'portal:demo_login' 'dr_hendra' %}"><i data-lucide="stethoscope" class="h-4 w-4"></i>Owner Klinik</a></li>
+                            <li><a href="{% url 'portal:demo_login' 'drg_maya' %}"><i data-lucide="building-2" class="h-4 w-4"></i>Owner Multi-Branch</a></li>
+                            <li><a href="{% url 'portal:demo_login' 'fitri_spoc' %}"><i data-lucide="shield-check" class="h-4 w-4"></i>Admin SPOC</a></li>
+                            <li class="mt-1 border-t border-sand-200 pt-1">
+                                <a href="{% url 'portal:logout' %}" class="text-red-700"><i data-lucide="log-out" class="h-4 w-4"></i>Keluar</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+        </div>
+
+        <!-- STUDIO WORKSPACE: LEFT/CENTER 3x3 CANVAS + RIGHT TRI-TAB PANEL -->
+        <main class="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-4 px-3 py-4 sm:px-6 lg:flex-row">
+
+            <!-- LEFT / CENTER: Zoomable 3x3 Live Design Canvas -->
+            <section class="card flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl glass-elevated">
+                <div class="champagne-ribbon h-1 w-full"></div>
+
+                <!-- Canvas Toolbar -->
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-sand-200/80 bg-white/70 px-4 py-2.5">
+                    <div class="flex min-w-0 items-center gap-2">
+                        <span id="headerStatusDot" class="h-2 w-2 shrink-0 rounded-full bg-sage"></span>
+                        <span id="headerStatusText" class="truncate text-xs font-extrabold text-charcoal">Live 3x3 Canvas · 9 Artboards Synced</span>
+                        <button id="btnSkipAnim" type="button" onclick="skipAnimationNow()" class="hidden btn btn-xs rounded-full bg-charcoal text-sand-50">Skip Animasi</button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btnToggleMotionPlay" type="button" onclick="toggleMotionPlayback()"
+                                class="btn btn-xs gap-1 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
+                            <i data-lucide="pause" class="h-3.5 w-3.5"></i>
+                            <span>Pause Motion</span>
+                        </button>
+                        <button type="button" onclick="saveStudioToServerNow()"
+                                class="btn btn-xs gap-1 rounded-xl border-0 bg-sage text-white hover:bg-sage/90">
+                            <i data-lucide="save" class="h-3.5 w-3.5"></i>
+                            <span>Simpan</span>
+                        </button>
+                        <div class="inline-flex items-center rounded-xl border border-sand-300/80 bg-sand-100/80 p-0.5">
+                            <button type="button" onclick="adjustZoom(-10)" title="Zoom Out" class="rounded-lg p-1 text-charcoal-muted hover:bg-white hover:text-charcoal">
+                                <i data-lucide="minus" class="h-3.5 w-3.5"></i>
+                            </button>
+                            <span id="zoomLabel" class="min-w-[42px] px-1.5 text-center font-mono text-[11px] font-bold text-charcoal">100%</span>
+                            <button type="button" onclick="adjustZoom(10)" title="Zoom In" class="rounded-lg p-1 text-charcoal-muted hover:bg-white hover:text-charcoal">
+                                <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+                            </button>
+                            <button type="button" onclick="fitCanvasToScreen()" class="ml-0.5 border-l border-sand-300 px-2 py-0.5 text-[10px] font-bold text-charcoal-muted hover:text-charcoal">
+                                Fit
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scrollable Dot-Grid Infinite Canvas Viewport -->
+                <div id="canvasViewport" class="studio-dot-grid relative flex min-h-[540px] flex-1 items-start justify-center overflow-auto p-3 sm:p-5">
+                    <div id="canvasZoomStage" class="relative w-full max-w-[828px] origin-top transition-transform duration-200 ease-out">
+                        <!-- 4 Multi-Agent SVG Cursors -->
+                        <div id="cursorStrategist" class="agent-cursor opacity-0" style="left: 12%; top: 10%;">
+                            <svg class="h-4 w-4 text-violet-600 drop-shadow-sm" viewBox="0 0 24 24" fill="currentColor"><path d="M4 2l16 10-7 2-3 7z"/></svg>
+                            <span class="ml-3 -mt-1 inline-block whitespace-nowrap rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-md">Strategist</span>
+                        </div>
+                        <div id="cursorArtDirector" class="agent-cursor opacity-0" style="left: 44%; top: 18%;">
+                            <svg class="h-4 w-4 text-rose-500 drop-shadow-sm" viewBox="0 0 24 24" fill="currentColor"><path d="M4 2l16 10-7 2-3 7z"/></svg>
+                            <span class="ml-3 -mt-1 inline-block whitespace-nowrap rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-md">Art Director</span>
+                        </div>
+                        <div id="cursorAIImage" class="agent-cursor opacity-0" style="left: 68%; top: 38%;">
+                            <svg class="h-4 w-4 text-sky-600 drop-shadow-sm" viewBox="0 0 24 24" fill="currentColor"><path d="M4 2l16 10-7 2-3 7z"/></svg>
+                            <span class="ml-3 -mt-1 inline-block whitespace-nowrap rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-md">AI Image</span>
+                        </div>
+                        <div id="cursorTypographer" class="agent-cursor opacity-0" style="left: 28%; top: 55%;">
+                            <svg class="h-4 w-4 text-amber-600 drop-shadow-sm" viewBox="0 0 24 24" fill="currentColor"><path d="M4 2l16 10-7 2-3 7z"/></svg>
+                            <span class="ml-3 -mt-1 inline-block whitespace-nowrap rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-charcoal shadow-md">Typographer</span>
+                        </div>
+
+                        <!-- 3x3 Grid of 4:5 Artboards -->
+                        <div id="artboardGrid" class="grid grid-cols-1 gap-5 sm:grid-cols-3"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- RIGHT PANEL: Tri-Tab (iPhone Preview · Slide Inspector · Motion Feed) -->
+            <aside class="card flex w-full shrink-0 flex-col overflow-hidden rounded-2xl glass-elevated lg:sticky lg:top-20 lg:h-[calc(100vh-6.25rem)] lg:w-[360px] xl:w-[380px]">
+                <!-- Tri-Tab Switcher -->
+                <div class="shrink-0 border-b border-sand-200/80 bg-sand-50/70 p-2">
+                    <div class="grid grid-cols-3 gap-1 rounded-2xl bg-sand-200/70 p-1">
+                        <button id="tabBtnPhone" type="button" onclick="switchRightTab('phone')"
+                                class="flex items-center justify-center gap-1.5 rounded-xl bg-charcoal px-2 py-2 text-xs font-bold text-sand-50 shadow-xs transition">
+                            <i data-lucide="smartphone" class="h-3.5 w-3.5"></i>
+                            <span>iPhone</span>
+                        </button>
+                        <button id="tabBtnEditor" type="button" onclick="switchRightTab('editor')"
+                                class="flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold text-charcoal-muted hover:text-charcoal transition">
+                            <i data-lucide="sliders" class="h-3.5 w-3.5"></i>
+                            <span>Inspector</span>
+                        </button>
+                        <button id="tabBtnMotion" type="button" onclick="switchRightTab('motion')"
+                                class="flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold text-charcoal-muted hover:text-charcoal transition">
+                            <i data-lucide="clapperboard" class="h-3.5 w-3.5"></i>
+                            <span>Motion</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 1: LIVE IPHONE INSTAGRAM PREVIEW -->
+                <div id="rightTabPhone" class="flex flex-1 flex-col items-center overflow-y-auto bg-sand-50/40 p-4">
+                    <div class="relative flex w-full max-w-[338px] flex-col overflow-hidden rounded-[42px] border-[8px] border-charcoal bg-white shadow-2xl">
+                        <!-- iOS Status Bar -->
+                        <div class="flex shrink-0 items-center justify-between bg-white px-5 pb-2 pt-2.5 text-[11px] font-bold text-charcoal">
+                            <span>9:41</span>
+                            <div class="h-4.5 w-20 rounded-full bg-charcoal"></div>
+                            <span class="font-mono text-[10px]">5G</span>
+                        </div>
+
+                        <!-- VIEW A: Profile Grid -->
+                        <div id="phoneProfileView" class="flex flex-1 flex-col bg-white">
+                            <div class="flex items-center justify-between border-b border-sand-200/60 px-4 py-1.5">
+                                <div class="flex min-w-0 items-center gap-1">
+                                    <span id="igHandleTop" class="truncate text-xs font-bold text-charcoal">{{ project.brand_handle }}</span>
+                                    <i data-lucide="badge-check" class="h-3.5 w-3.5 shrink-0 text-sky-500"></i>
+                                </div>
+                                <i data-lucide="menu" class="h-4 w-4 text-charcoal-muted"></i>
+                            </div>
+                            <div class="px-4 pb-2.5 pt-3">
+                                <div class="flex items-center justify-between gap-3">
+                                    <div class="h-14 w-14 shrink-0 rounded-full bg-gradient-to-tr from-amber-400 via-rose-500 to-fuchsia-600 p-[2px]">
+                                        <div id="igAvatarCircle" class="flex h-full w-full items-center justify-center rounded-full border-2 border-white text-xs font-extrabold" style="background:#1C1917;color:#FAF8F5;">MD</div>
+                                    </div>
+                                    <div class="grid flex-1 grid-cols-3 text-center">
+                                        <div><div id="igPostsCount" class="text-xs font-bold text-charcoal">9</div><div class="text-[10px] text-charcoal-subtle">Posts</div></div>
+                                        <div><div class="text-xs font-bold text-charcoal">48.2K</div><div class="text-[10px] text-charcoal-subtle">Followers</div></div>
+                                        <div><div class="text-xs font-bold text-charcoal">128</div><div class="text-[10px] text-charcoal-subtle">Following</div></div>
+                                    </div>
+                                </div>
+                                <div class="mt-2 text-[11px] leading-snug">
+                                    <div id="igBrandNameBio" class="font-bold text-charcoal">{{ project.brand_name }}</div>
+                                    <p id="igBioText" class="mt-0.5 whitespace-pre-line text-charcoal-muted">{{ project.brand_bio }}</p>
+                                </div>
+                                <div class="mt-2.5 grid grid-cols-2 gap-1.5">
+                                    <button type="button" onclick="openSetupModal(1)" class="rounded-lg bg-charcoal py-1.5 text-[11px] font-bold text-white">Setup Brief</button>
+                                    <button type="button" onclick="copyAllCaptions()" class="rounded-lg bg-sand-100 py-1.5 text-[11px] font-bold text-charcoal">Copy Captions</button>
+                                </div>
+                            </div>
+                            <div id="phoneGrid" class="grid min-h-[340px] grid-cols-3 gap-[1.5px] bg-sand-100"></div>
+                        </div>
+
+                        <!-- VIEW B: Post Detail -->
+                        <div id="phonePostDetailView" class="hidden flex-1 flex-col bg-white">
+                            <div class="flex items-center justify-between border-b border-sand-200 px-3 py-2">
+                                <button type="button" onclick="closePhonePostDetail()" class="inline-flex items-center gap-1 text-xs font-bold text-charcoal">
+                                    <i data-lucide="chevron-left" class="h-4 w-4"></i><span>Posts</span>
+                                </button>
+                                <span id="detailPillarTag" class="font-mono text-[10px] font-bold uppercase text-charcoal-subtle">01 · HERO</span>
+                                <button type="button" onclick="editCurrentDetailSlide()" class="text-[11px] font-bold text-sage underline">Edit</button>
+                            </div>
+                            <div class="max-h-[500px] overflow-y-auto">
+                                <div class="flex items-center justify-between px-3 py-2">
+                                    <div class="flex items-center gap-2">
+                                        <div id="detailMiniAvatar" class="flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold" style="background:#1C1917;color:#FAF8F5;">MD</div>
+                                        <span id="detailHandle" class="text-xs font-bold text-charcoal">{{ project.brand_handle }}</span>
+                                    </div>
+                                    <i data-lucide="more-horizontal" class="h-4 w-4 text-charcoal-subtle"></i>
+                                </div>
+                                <div id="detailPostArtboard" class="relative aspect-[4/5] w-full overflow-hidden bg-charcoal"></div>
+                                <div class="flex items-center justify-between px-3 py-2">
+                                    <span class="text-[11px] font-bold text-charcoal">1,284 likes</span>
+                                    <button type="button" onclick="copyDetailCaption()" class="btn btn-xs rounded-lg bg-charcoal text-[10px] text-white">Copy Caption</button>
+                                </div>
+                                <div class="space-y-1 px-3 pb-4 text-[11px] leading-relaxed text-charcoal">
+                                    <p><span id="detailCaptionAuthor" class="mr-1 font-bold">{{ project.brand_handle }}</span><span id="detailCaptionBody"></span></p>
+                                    <p id="detailHashtags" class="font-medium text-sage"></p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex shrink-0 justify-center border-t border-sand-200 bg-white py-2">
+                            <div class="h-1 w-20 rounded-full bg-charcoal"></div>
+                        </div>
+                    </div>
+                    <p class="mt-2.5 text-center text-[11px] text-charcoal-subtle">Klik tile pada grid iPhone untuk pratinjau penuh &amp; salin caption.</p>
+                </div>
+
+                <!-- TAB 2: LIVE SLIDE INSPECTOR -->
+                <div id="rightTabEditor" class="hidden flex-1 space-y-3.5 overflow-y-auto p-4">
+                    <div class="flex items-center justify-between border-b border-sand-200 pb-3">
+                        <div>
+                            <div id="inspSlideCode" class="eyebrow text-[10px] text-sage">SLIDE 01 · HERO HOOK</div>
+                            <h3 class="text-sm font-extrabold text-charcoal">Live Slide Inspector</h3>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button type="button" onclick="selectSlide((feedStudioState.selectedIndex + 8) % 9, false)" class="btn btn-ghost btn-xs btn-square border border-sand-300" aria-label="Slide sebelumnya">
+                                <i data-lucide="chevron-left" class="h-3.5 w-3.5"></i>
+                            </button>
+                            <button type="button" onclick="selectSlide((feedStudioState.selectedIndex + 1) % 9, false)" class="btn btn-ghost btn-xs btn-square border border-sand-300" aria-label="Slide berikutnya">
+                                <i data-lucide="chevron-right" class="h-3.5 w-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btnInspRegenAI" type="button" onclick="regenerateSingleSlideImage(feedStudioState.selectedIndex)"
+                                class="btn btn-xs h-9 gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
+                            <i data-lucide="sparkles" class="h-3.5 w-3.5 text-amber-600"></i>
+                            <span>Regenerate AI (1)</span>
+                        </button>
+                        <label class="btn btn-xs h-9 cursor-pointer gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
+                            <i data-lucide="upload" class="h-3.5 w-3.5 text-sage"></i>
+                            <span>Upload Foto</span>
+                            <input type="file" accept="image/*" onchange="uploadCustomSlidePhoto(event)" class="hidden" />
+                        </label>
+                    </div>
+
+                    <div>
+                        <label for="inspLayoutSelect" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Layout Template (1–9)</label>
+                        <select id="inspLayoutSelect" onchange="updateSelectedSlideField('layoutType', Number(this.value))" class="select select-bordered select-sm w-full rounded-xl bg-white text-xs font-bold">
+                            <option value="1">01 · Split Hero Poster</option>
+                            <option value="2">02 · Social Proof / Testimonial Card</option>
+                            <option value="3">03 · Editorial Showcase Frame</option>
+                            <option value="4">04 · Full-Bleed Action Overlay</option>
+                            <option value="5">05 · Comparison / Before-After Duel</option>
+                            <option value="6">06 · Education Spotlight</option>
+                            <option value="7">07 · Offer / Price Highlight</option>
+                            <option value="8">08 · Lifestyle Magazine Cover</option>
+                            <option value="9">09 · Direct Conversion CTA</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 rounded-2xl p-3 glass-recessed">
+                        <div>
+                            <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                <span>Overlay</span><span id="inspOverlayVal" class="font-mono text-charcoal-subtle">55%</span>
+                            </div>
+                            <input id="inspOverlayRange" type="range" min="15" max="88" value="55" oninput="updateSelectedSlideField('overlayOpacity', Number(this.value))" class="range range-xs range-primary" />
+                        </div>
+                        <div>
+                            <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                <span>Font Scale</span><span id="inspScaleVal" class="font-mono text-charcoal-subtle">100%</span>
+                            </div>
+                            <input id="inspScaleRange" type="range" min="80" max="125" value="100" oninput="updateSelectedSlideField('fontScale', Number(this.value))" class="range range-xs range-accent" />
+                        </div>
+                    </div>
+
+                    <div class="space-y-2.5 text-xs">
+                        <div>
+                            <label for="inspBadge" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Badge</label>
+                            <input id="inspBadge" type="text" oninput="updateSelectedSlideField('badge', this.value)" class="input input-bordered input-sm w-full rounded-xl bg-white font-bold" />
+                        </div>
+                        <div>
+                            <label for="inspHeadline" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Headline</label>
+                            <textarea id="inspHeadline" rows="2" oninput="updateSelectedSlideField('headline', this.value)" class="textarea textarea-bordered w-full rounded-xl bg-white text-xs font-extrabold"></textarea>
+                        </div>
+                        <div>
+                            <label for="inspSubheadline" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Subheadline</label>
+                            <textarea id="inspSubheadline" rows="2" oninput="updateSelectedSlideField('subheadline', this.value)" class="textarea textarea-bordered w-full rounded-xl bg-white text-xs"></textarea>
+                        </div>
+                        <div>
+                            <label for="inspCta" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">CTA Label</label>
+                            <input id="inspCta" type="text" oninput="updateSelectedSlideField('cta', this.value)" class="input input-bordered input-sm w-full rounded-xl bg-white font-bold" />
+                        </div>
+                        <div>
+                            <div class="mb-1 flex items-center justify-between">
+                                <label for="inspCaption" class="eyebrow text-[10px] text-charcoal-subtle">Instagram Caption</label>
+                                <button type="button" onclick="copySelectedCaption()" class="text-[11px] font-bold text-sage hover:underline">Copy</button>
+                            </div>
+                            <textarea id="inspCaption" rows="3" oninput="updateSelectedSlideField('caption', this.value)" class="textarea textarea-bordered w-full rounded-xl bg-white text-xs"></textarea>
+                        </div>
+                        <div>
+                            <label for="inspHashtags" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Hashtags</label>
+                            <input id="inspHashtags" type="text" oninput="updateSelectedSlideField('hashtags', this.value)" class="input input-bordered input-sm w-full rounded-xl bg-white text-xs text-sage" />
+                        </div>
+                    </div>
+
+                    <div class="border-t border-sand-200 pt-2">
+                        <button type="button" onclick="exportSingleSlidePNG(feedStudioState.selectedIndex)" class="btn btn-sm btn-charcoal-luxury w-full gap-1.5">
+                            <i data-lucide="image-down" class="h-4 w-4 text-amber-300"></i>
+                            <span>Export PNG (1080×1350)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 3: MOTION FEED SKILL & ANIMATED EXPORT -->
+                <div id="rightTabMotion" class="hidden flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+                    <div class="border-b border-sand-200 pb-3">
+                        <div id="motionSlideTag" class="eyebrow text-[10px] text-sage">SLIDE 01 · HERO HOOK</div>
+                        <h3 class="text-sm font-extrabold text-charcoal">Motion Feed Studio &amp; Skill</h3>
+                        <p class="text-[11px] text-charcoal-subtle">Koreografi animasi 4:5 live preview &amp; export WebM/GIF.</p>
+                    </div>
+
+                    <div class="space-y-2 rounded-2xl p-3 glass-recessed">
+                        <label for="motionSlidePreset" class="eyebrow block text-[10px] text-charcoal-subtle">Preset Koreografi Slide Terpilih</label>
+                        <select id="motionSlidePreset" onchange="updateSlideMotionPreset(this.value)" class="select select-bordered select-sm w-full rounded-xl bg-white text-xs font-bold">
+                            {% for mp in motion_presets %}
+                            <option value="{{ mp.key }}">{{ mp.label }} ({{ mp.badge }})</option>
+                            {% endfor %}
+                        </select>
+                        <button type="button" onclick="applyMotionToAllSlides()" class="btn btn-xs w-full rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
+                            Terapkan Preset Ini ke Semua 9 Slide
+                        </button>
+                    </div>
+
+                    <div class="space-y-2 rounded-2xl p-3 glass-recessed">
+                        <div class="flex items-center justify-between font-bold text-charcoal">
+                            <span>Durasi Loop</span>
+                            <span id="motionDurationVal" class="font-mono text-sage">4.0s</span>
+                        </div>
+                        <input id="motionDurationRange" type="range" min="2.5" max="6.0" step="0.5" value="4.0"
+                               oninput="updateMotionGlobalTiming(this.value, null)" class="range range-xs range-accent" />
+                        <label class="flex cursor-pointer items-center justify-between pt-1">
+                            <span class="font-semibold text-charcoal">Loop Berulang (iPhone &amp; Canvas)</span>
+                            <input id="motionLoopToggle" type="checkbox" checked onchange="updateMotionGlobalTiming(null, this.checked)" class="toggle toggle-xs toggle-success" />
+                        </label>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="motionDirectionInput" class="eyebrow text-[10px] text-charcoal-subtle">AI Motion Direction Prompt</label>
+                            <button type="button" onclick="generateAIMotionDirection()" class="btn btn-xs gap-1 rounded-xl bg-charcoal text-sand-50">
+                                <i data-lucide="sparkles" class="h-3 w-3 text-amber-300"></i>Generate AI Motion
+                            </button>
+                        </div>
+                        <textarea id="motionDirectionInput" rows="3" oninput="updateSelectedSlideField('motionDirection', this.value)"
+                                  class="textarea textarea-bordered w-full rounded-xl bg-white text-xs leading-relaxed"
+                                  placeholder="Arahan gerakan kamera & animasi teks slide ini..."></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 border-t border-sand-200 pt-3">
+                        <button type="button" onclick="exportMotionWebM(feedStudioState.selectedIndex)" class="btn btn-sm btn-charcoal-luxury gap-1.5 text-xs">
+                            <i data-lucide="film" class="h-3.5 w-3.5 text-amber-300"></i>
+                            <span>Export WebM</span>
+                        </button>
+                        <button type="button" onclick="exportMotionGIF(feedStudioState.selectedIndex)" class="btn btn-sm gap-1.5 rounded-full border border-sand-300 bg-white text-xs font-bold text-charcoal hover:bg-sand-100">
+                            <i data-lucide="file-video" class="h-3.5 w-3.5 text-sage"></i>
+                            <span>Export GIF</span>
+                        </button>
+                    </div>
+
+                    <details class="rounded-2xl p-3 glass-recessed">
+                        <summary class="cursor-pointer font-bold text-charcoal">Aturan Motion Feed Skill</summary>
+                        <pre class="mt-2 max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[10px] text-charcoal-muted">{{ motion_skill_excerpt }}</pre>
+                    </details>
+                </div>
+            </aside>
+        </main>
+
+        <footer class="px-3 pb-5 text-center text-[11px] text-charcoal-subtle sm:px-6">
+            PT Mustdhiya Teknologi Indonesia · NIB 1609260063203
+        </footer>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- SIDEBAR NAVIGATION (Identik dengan /dashboard/)                    -->
+    <!-- ================================================================== -->
+    <div class="drawer-side z-40">
+        <label for="dashboard-drawer" aria-label="Tutup menu" class="drawer-overlay"></label>
+        <aside class="flex min-h-full w-64 flex-col gap-5 border-r border-sand-300/60 bg-white/60 p-4 backdrop-blur-xl">
+            {% include "portal/partials/brand.html" with subtitle="Client Portal" %}
+
+            {% if is_admin %}
+            <form method="get" action="{% url 'portal:feed_studio' %}" class="space-y-1">
+                <label for="tenantSelect" class="eyebrow block px-1">Tenant</label>
+                <select id="tenantSelect" name="tenant" onchange="this.form.submit()" class="select select-bordered select-sm w-full rounded-xl bg-white/80 text-xs font-semibold">
+                    {% for t in accessible_tenants %}
+                    <option value="{{ t.slug }}" {% if t.id == active_tenant.id %}selected{% endif %}>{{ t.company_name }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+            {% else %}
+            <div class="rounded-xl p-3 glass-recessed">
+                <p class="truncate text-xs font-semibold" title="{{ active_tenant.company_name }}">{{ active_tenant.company_name }}</p>
+                <p class="mt-0.5 text-[11px] text-charcoal-subtle">{{ active_tenant.package.name }}</p>
+            </div>
+            {% endif %}
+
+            <ul class="menu w-full gap-0.5 p-0 text-sm" id="sidebarMenu">
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#virtual-office" class="rounded-xl"><i data-lucide="monitor" class="h-4 w-4"></i>Virtual Office</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#business-dna" class="rounded-xl"><i data-lucide="compass" class="h-4 w-4"></i>Panduan Bisnis</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#overview" class="rounded-xl"><i data-lucide="layout-dashboard" class="h-4 w-4"></i>Overview</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#tickets" class="rounded-xl"><i data-lucide="list-checks" class="h-4 w-4"></i>Tiket</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#reports" class="rounded-xl"><i data-lucide="bar-chart-3" class="h-4 w-4"></i>Laporan</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#knowledge" class="rounded-xl"><i data-lucide="database" class="h-4 w-4"></i>Knowledge Base</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#omnichannel-cs" class="rounded-xl"><i data-lucide="messages-square" class="h-4 w-4"></i>Omnichannel CS</a></li>
+                <li><a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="filter" class="h-4 w-4 text-sage"></i>CS WA Funnel</a></li>
+                <li><a href="{% url 'portal:socify_dashboard' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="sparkles" class="h-4 w-4 text-amber-700"></i>Socify SPOC</a></li>
+                <li><a href="{% url 'portal:feed_studio' %}?tenant={{ active_tenant.slug }}" class="active rounded-xl !bg-charcoal !text-sand-50"><i data-lucide="layout-grid" class="h-4 w-4 text-amber-300"></i>AI Feed Studio</a></li>
+                <li><a href="{% url 'portal:toolkit_dashboard' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="radar" class="h-4 w-4"></i>Content Toolkit &amp; AdSpy</a></li>
+                {% if is_admin %}
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#leads" class="rounded-xl"><i data-lucide="inbox" class="h-4 w-4"></i>Lead Masuk</a></li>
+                {% endif %}
+            </ul>
+
+            <div class="mt-auto border-t border-sand-200/80 pt-3">
+                <a href="{% url 'portal:landing' %}" class="btn btn-ghost btn-sm w-full justify-start gap-2 font-medium">
+                    <i data-lucide="globe" class="h-4 w-4"></i>Website
+                </a>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<!-- ================================================================== -->
+<!-- 2-STEP SETUP & VALIDATION BLUEPRINT MODAL                          -->
+<!-- ================================================================== -->
+<dialog id="setupModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box max-w-3xl overflow-hidden rounded-2xl p-0 glass-elevated">
+        <div class="flex items-center justify-between gap-3 bg-charcoal px-5 py-4 text-sand-50">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span id="modalStepPill" class="rounded-md bg-white/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-amber-300">Step 1 of 2</span>
+                    <span class="text-[11px] text-sand-300">Pre-filled dari Konfigurasi Bisnis &amp; Panduan Konten</span>
+                </div>
+                <h2 id="modalTitle" class="mt-0.5 text-base font-extrabold">Brand &amp; Creative Brief</h2>
+            </div>
+            <button type="button" onclick="closeSetupModal()" class="btn btn-ghost btn-xs btn-circle text-sand-100" aria-label="Tutup">
+                <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+        </div>
+
+        <!-- STEP 1 -->
+        <div id="setupStep1" class="max-h-[68vh] space-y-4 overflow-y-auto p-5 text-xs">
+            <div id="setupQuotaNotice" class="rounded-2xl border border-sage/30 bg-sage-light/60 p-3 text-xs text-charcoal"></div>
+            <progress id="setupQuotaBar" class="progress progress-success h-1.5 w-full" value="{{ quota.poster_usage_percent }}" max="100"></progress>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <label for="inBrandName" class="mb-1 block font-bold text-charcoal">Brand Name</label>
+                    <input id="inBrandName" type="text" class="input input-bordered input-sm w-full rounded-xl bg-white font-bold" />
+                </div>
+                <div>
+                    <label for="inHandle" class="mb-1 block font-bold text-charcoal">Instagram Handle</label>
+                    <input id="inHandle" type="text" class="input input-bordered input-sm w-full rounded-xl bg-white font-mono" />
+                </div>
+                <div>
+                    <label for="inNiche" class="mb-1 block font-bold text-charcoal">Niche / Product Description</label>
+                    <input id="inNiche" type="text" class="input input-bordered input-sm w-full rounded-xl bg-white" />
+                </div>
+                <div>
+                    <label for="inAudience" class="mb-1 block font-bold text-charcoal">Target Audience</label>
+                    <input id="inAudience" type="text" class="input input-bordered input-sm w-full rounded-xl bg-white" />
+                </div>
+                <div>
+                    <label for="inGoal" class="mb-1 block font-bold text-charcoal">Campaign Goal</label>
+                    <select id="inGoal" class="select select-bordered select-sm w-full rounded-xl bg-white font-semibold">
+                        <option value="Brand Awareness">Brand Awareness</option>
+                        <option value="Product Launch">Product Launch</option>
+                        <option value="Hard-Sell Promo">Hard-Sell Promo</option>
+                        <option value="Educational Authority">Educational Authority</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="inTypoStyle" class="mb-1 block font-bold text-charcoal">Typography Style</label>
+                    <select id="inTypoStyle" class="select select-bordered select-sm w-full rounded-xl bg-white font-semibold">
+                        <option value="grotesk">Modern Grotesk (Plus Jakarta Sans)</option>
+                        <option value="geometric">Bold Geometric (Space Grotesk)</option>
+                        <option value="editorial">Editorial Serif (Playfair Display)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <p class="mb-1.5 font-bold text-charcoal">Color Palette Presets</p>
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                    {% for pal in palette_presets %}
+                    <button type="button" onclick="applyPalettePreset('{{ pal.primary }}', '{{ pal.accent }}', '{{ pal.surface }}')"
+                            class="rounded-xl border border-sand-300 bg-white p-2 text-left transition hover:border-charcoal">
+                        <div class="mb-1 flex items-center gap-1">
+                            <span class="h-3.5 w-3.5 rounded-full border border-black/10" style="background:{{ pal.primary }}"></span>
+                            <span class="h-3.5 w-3.5 rounded-full border border-black/10" style="background:{{ pal.accent }}"></span>
+                            <span class="h-3.5 w-3.5 rounded-full border border-sand-300" style="background:{{ pal.surface }}"></span>
+                        </div>
+                        <div class="truncate text-[10px] font-bold text-charcoal">{{ pal.name }}</div>
+                    </button>
+                    {% endfor %}
+                </div>
+                <div class="mt-2.5 flex flex-wrap items-center gap-4 rounded-xl p-2.5 glass-recessed">
+                    <span class="font-bold text-charcoal-muted">Custom:</span>
+                    <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold"><span>Primary</span><input id="inColorPrimary" type="color" class="h-6 w-6 cursor-pointer bg-transparent" /></label>
+                    <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold"><span>Accent</span><input id="inColorAccent" type="color" class="h-6 w-6 cursor-pointer bg-transparent" /></label>
+                    <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold"><span>Surface</span><input id="inColorSurface" type="color" class="h-6 w-6 cursor-pointer bg-transparent" /></label>
+                </div>
+            </div>
+
+            <div id="refDropZone" class="rounded-2xl border-2 border-dashed border-sand-300 p-3.5 glass-recessed">
+                <div class="mb-1 flex items-center justify-between gap-2">
+                    <span class="font-bold text-charcoal">Reference Asset &amp; Palette Extractor (Opsional)</span>
+                    <span class="badge badge-xs border border-sand-300 bg-white font-mono text-[10px]">Gemini Vision</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 pt-1">
+                    <label class="btn btn-xs cursor-pointer rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
+                        <i data-lucide="upload" class="h-3 w-3"></i><span>Upload Asset</span>
+                        <input id="inRefUpload" type="file" accept="image/*" onchange="handleReferenceUpload(event)" class="hidden" />
+                    </label>
+                    <span id="refFileName" class="max-w-[220px] truncate text-charcoal-subtle">Belum ada file dipilih</span>
+                    <button id="btnClearRef" type="button" onclick="clearReferenceAsset()" class="hidden text-xs font-bold text-red-700 hover:underline">Hapus</button>
+                </div>
+                <div id="refPreviewCard" class="mt-3 hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-sand-200 bg-white p-2.5">
+                    <div class="flex items-center gap-3">
+                        <img id="refThumbImg" src="" alt="Ref" class="h-12 w-12 rounded-lg border border-sand-200 object-cover" />
+                        <div>
+                            <p class="font-bold text-charcoal">Reference Loaded</p>
+                            <div class="mt-1 flex items-center gap-1.5"><span class="text-[10px] text-charcoal-subtle">Palette:</span><span id="extractedSwatches" class="inline-flex items-center gap-1"></span></div>
+                        </div>
+                    </div>
+                    <button type="button" onclick="applyExtractedPalette()" class="btn btn-xs btn-charcoal-luxury">Terapkan Palet</button>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 glass-recessed">
+                <div>
+                    <p class="font-bold text-charcoal">Generation Mode (Server-Side AI Gateway)</p>
+                    <p class="text-[11px] text-charcoal-subtle">Semua proses AI aman di server tanpa ekspos API key di browser.</p>
+                </div>
+                <div class="inline-flex rounded-xl border border-sand-300 bg-white p-1">
+                    <button id="modeBtnFullAI" type="button" onclick="setGenerationMode('full_ai')">Full AI (Copy + Images)</button>
+                    <button id="modeBtnFast" type="button" onclick="setGenerationMode('fast_studio')">Fast Studio Mode</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP 2 -->
+        <div id="setupStep2" class="hidden max-h-[68vh] space-y-4 overflow-y-auto p-5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5 glass-recessed">
+                <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="valBrandName" class="text-sm font-extrabold text-charcoal"></span>
+                        <span id="valHandle" class="font-mono text-charcoal-subtle"></span>
+                        <span id="valGoalBadge" class="badge badge-xs bg-charcoal text-sand-50"></span>
+                    </div>
+                    <p id="valBriefText" class="text-charcoal-muted"></p>
+                    <div class="flex flex-wrap items-center gap-3 pt-1 text-[11px]">
+                        <span class="inline-flex items-center gap-1"><strong>Palette:</strong> <span id="valSwatches" class="inline-flex gap-1"></span></span>
+                        <span><strong>Mode:</strong> <span id="valModeLabel"></span></span>
+                        <span><strong>Ref:</strong> <span id="valRefLabel"></span></span>
+                    </div>
+                </div>
+                <img id="valRefImg" src="" alt="Ref" class="hidden h-14 w-14 rounded-xl border border-sand-300 object-cover" />
+            </div>
+            <div id="validationMatrix" class="grid grid-cols-1 gap-2 sm:grid-cols-3"></div>
+        </div>
+
+        <div id="setupFooter1" class="flex items-center justify-between border-t border-sand-200 bg-sand-50/80 px-5 py-3">
+            <span class="hidden text-[11px] text-charcoal-subtle sm:inline">9 Artboards · 4:5 · 1080×1350 PNG + Motion</span>
+            <div class="ml-auto flex gap-2">
+                <button type="button" onclick="closeSetupModal()" class="btn btn-sm btn-ghost">Batal</button>
+                <button type="button" onclick="goToValidationStep()" class="btn btn-sm btn-charcoal-luxury">Review Blueprint →</button>
+            </div>
+        </div>
+        <div id="setupFooter2" class="hidden flex items-center justify-between border-t border-sand-200 bg-sand-50/80 px-5 py-3">
+            <button type="button" onclick="backToStep1()" class="btn btn-sm btn-ghost">← Edit Brief</button>
+            <button id="btnConfirmBatchGen" type="button" onclick="confirmAndGenerateFeed()" class="btn btn-sm btn-charcoal-luxury gap-1.5">
+                <i data-lucide="zap" class="h-3.5 w-3.5 text-amber-300"></i>
+                <span>Validasi &amp; Generate 9 Feed (9 Kuota)</span>
+            </button>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- Toast -->
+<div id="studioToast" class="pointer-events-none fixed bottom-5 right-5 z-50 translate-y-24 opacity-0 transition-all duration-300">
+    <div class="flex items-center gap-2.5 rounded-2xl border border-sand-300 bg-charcoal px-4 py-2.5 text-xs font-semibold text-sand-50 shadow-xl">
+        <span id="studioToastDot" class="h-2 w-2 shrink-0 rounded-full bg-sage"></span>
+        <span id="studioToastText">Siap</span>
+    </div>
+</div>
+
+{{ studio_bootstrap|json_script:"feed-studio-bootstrap" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'portal/js/feed_studio.js' %}?v=20261128_v4"></script>
+<script>
+    document.querySelectorAll('#sidebarMenu a').forEach(function (link) {
+        link.addEventListener('click', function () {
+            const drawer = document.getElementById('dashboard-drawer');
+            if (drawer) drawer.checked = false;
+        });
+    });
+</script>
+{% endblock %}

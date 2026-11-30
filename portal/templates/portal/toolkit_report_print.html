@@ -1,0 +1,151 @@
+{% extends "portal/base.html" %}
+{% load humanize static %}
+
+{% block title %}Laporan Content Toolkit &amp; AdSpy — {{ tenant.company_name }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    @page { size: A4; margin: 12mm; }
+    @media print {
+        .no-print, .toast { display: none !important; }
+        body { background: #fff !important; min-height: auto !important; }
+        .print-sheet {
+            box-shadow: none !important;
+            border: 1px solid #E5E0D8 !important;
+            background: #fff !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        .champagne-ribbon, .badge, .glass-recessed {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .overflow-x-auto { overflow: visible !important; }
+        section, tr, .rounded-xl, .rounded-2xl { break-inside: avoid; page-break-inside: avoid; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-5xl space-y-4 px-3 py-6 sm:px-6">
+    <div class="no-print navbar glass-navbar min-h-14 gap-2 rounded-2xl px-2 sm:px-4">
+        <a href="{% url 'portal:toolkit_dashboard' %}?tenant={{ tenant.slug }}" class="btn btn-ghost btn-sm gap-1.5">
+            <i data-lucide="arrow-left" class="h-4 w-4"></i><span class="hidden sm:inline">Kembali ke Toolkit &amp; AdSpy</span>
+        </a>
+        <span class="min-w-0 flex-1 truncate text-center font-mono text-xs text-charcoal-subtle">Laporan Content Toolkit &amp; Ads Intelligence</span>
+        <button type="button" onclick="window.print()" class="btn btn-sm btn-charcoal-luxury gap-1.5">
+            <i data-lucide="printer" class="h-4 w-4"></i><span class="hidden sm:inline">Cetak / PDF A4</span>
+        </button>
+    </div>
+
+    <article class="print-sheet card overflow-hidden rounded-3xl glass-elevated">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="card-body gap-6 p-6 sm:p-10">
+            <header class="flex flex-col gap-4 border-b border-sand-300 pb-5 sm:flex-row sm:items-start sm:justify-between">
+                <div class="flex min-w-0 items-start gap-3">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-sand-300 bg-white p-1.5 shadow-sm">
+                        <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
+                    </span>
+                    <div class="min-w-0">
+                        <p class="font-extrabold text-charcoal">PT Mustdhiya Teknologi Indonesia</p>
+                        <p class="text-xs text-charcoal-subtle">Laporan Analisis The Ultimate Content Toolkit &amp; AdSpy Intelligence</p>
+                    </div>
+                </div>
+                <div class="shrink-0 text-xs sm:text-right">
+                    <span class="badge badge-sm border-0 bg-charcoal text-sand-50">{{ tenant.company_name }}</span>
+                    <p class="mt-1 font-mono text-charcoal-subtle">Dicetak: {{ generated_at|date:"d M Y H:i" }} WITA</p>
+                </div>
+            </header>
+
+            <section class="space-y-3">
+                <h2 class="eyebrow text-sage">1. Fondasi Niche &amp; Audience Profile</h2>
+                <div class="grid gap-3 text-xs sm:grid-cols-3">
+                    <div class="min-w-0 rounded-xl p-3 glass-recessed">
+                        <p class="eyebrow text-[10px] text-charcoal-subtle">Niche Final</p>
+                        <p class="mt-1 break-words font-semibold text-charcoal">{{ profile.niche_final|default:"-" }}</p>
+                    </div>
+                    <div class="min-w-0 rounded-xl p-3 glass-recessed">
+                        <p class="eyebrow text-[10px] text-charcoal-subtle">Core Value</p>
+                        <p class="mt-1 break-words text-charcoal-muted">{{ profile.core_value|default:"-" }}</p>
+                    </div>
+                    <div class="min-w-0 rounded-xl p-3 glass-recessed">
+                        <p class="eyebrow text-[10px] text-charcoal-subtle">Persona</p>
+                        <p class="mt-1 break-words text-charcoal-muted">{{ profile.persona_statement|default:"-" }}</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="eyebrow text-sage">2. Riset Iklan Kompetitor &amp; Opportunity Score</h2>
+                <div class="overflow-x-auto rounded-2xl border border-sand-300/80 bg-white/80">
+                    <table class="table table-xs">
+                        <thead>
+                            <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                <th>Platform</th>
+                                <th>Advertiser</th>
+                                <th>Judul Iklan</th>
+                                <th class="text-right">Opp. Score</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ad in ads %}
+                            <tr class="border-sand-200/70">
+                                <td class="font-mono">{{ ad.platform }}</td>
+                                <td>{{ ad.advertiser_name }}</td>
+                                <td class="font-semibold text-charcoal">{{ ad.ad_title }}</td>
+                                <td class="text-right font-mono font-bold text-charcoal">{{ ad.product_opportunity_score }}/100</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4" class="text-charcoal-subtle">Belum ada iklan terpublikasi.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="eyebrow text-sage">3. Performance Tracker (Verdict Otomatis)</h2>
+                <div class="overflow-x-auto rounded-2xl border border-sand-300/80 bg-white/80">
+                    <table class="table table-xs">
+                        <thead>
+                            <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                <th>Funnel</th>
+                                <th>Topik</th>
+                                <th class="text-right">Views</th>
+                                <th class="text-right">Save Rate</th>
+                                <th class="text-right">Verdict</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in plans %}
+                            <tr class="border-sand-200/70">
+                                <td class="font-mono">{{ p.funnel_layer }}</td>
+                                <td class="font-semibold text-charcoal">{{ p.topic }}</td>
+                                <td class="text-right font-mono">{{ p.views|intcomma }}</td>
+                                <td class="text-right font-mono">{{ p.save_rate_pct }}%</td>
+                                <td class="text-right">
+                                    <span class="badge badge-xs border-0 font-mono font-bold
+                                        {% if p.verdict == 'WINNING' %}bg-sage-light text-sage
+                                        {% elif p.verdict == 'GOOD' %}bg-champagne-light text-sand-900
+                                        {% elif p.verdict == 'STOP' %}bg-red-100 text-red-800
+                                        {% else %}bg-amber-100 text-amber-900{% endif %}">
+                                        {{ p.verdict }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="5" class="text-charcoal-subtle">Belum ada data tracker.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <footer class="flex flex-col gap-2 border-t border-sand-300/80 pt-4 text-[11px] text-charcoal-subtle sm:flex-row sm:items-center sm:justify-between">
+                <p>PT Mustdhiya Teknologi Indonesia · NIB 1609260063203</p>
+                <p class="font-mono">SPOC {{ tenant.spoc_name }}</p>
+            </footer>
+        </div>
+    </article>
+</div>
+{% endblock %}

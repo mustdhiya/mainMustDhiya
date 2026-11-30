@@ -1,0 +1,138 @@
+{% extends "portal/base.html" %}
+{% load humanize static %}
+
+{% block title %}Laporan Operasional Socify SPOC — {{ tenant.company_name }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    @page { size: A4; margin: 12mm; }
+    @media print {
+        .no-print, .toast { display: none !important; }
+        body { background: #fff !important; min-height: auto !important; }
+        .print-sheet {
+            box-shadow: none !important;
+            border: 1px solid #E5E0D8 !important;
+            background: #fff !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        .champagne-ribbon, .badge, .glass-recessed {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .overflow-x-auto { overflow: visible !important; }
+        section, tr, .rounded-xl, .rounded-2xl { break-inside: avoid; page-break-inside: avoid; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-5xl space-y-4 px-3 py-6 sm:px-6">
+    <div class="no-print navbar glass-navbar min-h-14 gap-2 rounded-2xl px-2 sm:px-4">
+        <a href="{% url 'portal:socify_dashboard' %}?tenant={{ tenant.slug }}" class="btn btn-ghost btn-sm gap-1.5">
+            <i data-lucide="arrow-left" class="h-4 w-4"></i><span class="hidden sm:inline">Kembali ke Socify SPOC</span>
+        </a>
+        <span class="min-w-0 flex-1 truncate text-center font-mono text-xs text-charcoal-subtle">Laporan Operasional SPOC · Socify Analytics</span>
+        <button type="button" onclick="window.print()" class="btn btn-sm btn-charcoal-luxury gap-1.5">
+            <i data-lucide="printer" class="h-4 w-4"></i><span class="hidden sm:inline">Cetak / PDF A4</span>
+        </button>
+    </div>
+
+    <article class="print-sheet card overflow-hidden rounded-3xl glass-elevated">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="card-body gap-6 p-6 sm:p-10">
+            <header class="flex flex-col gap-4 border-b border-sand-300 pb-5 sm:flex-row sm:items-start sm:justify-between">
+                <div class="flex min-w-0 items-start gap-3">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-sand-300 bg-white p-1.5 shadow-sm">
+                        <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
+                    </span>
+                    <div class="min-w-0">
+                        <p class="font-extrabold text-charcoal">PT Mustdhiya Teknologi Indonesia</p>
+                        <p class="text-xs text-charcoal-subtle">Laporan Operasional SPOC — Cross-Platform Content Analytics &amp; Full-Funnel Attribution</p>
+                    </div>
+                </div>
+                <div class="shrink-0 text-xs sm:text-right">
+                    <span class="badge badge-sm border-0 bg-charcoal text-sand-50">{{ tenant.company_name }}</span>
+                    <p class="mt-1 font-mono text-charcoal-subtle">Dicetak: {{ generated_at|date:"d M Y H:i" }} WITA</p>
+                </div>
+            </header>
+
+            <section class="space-y-3">
+                <h2 class="eyebrow text-sage">1. Ringkasan Performa Konten &amp; Full-Funnel Attribution</h2>
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-6">
+                    <div class="rounded-xl p-3 glass-recessed"><p class="font-mono text-lg font-extrabold">{{ total_contents }}</p><p class="text-[11px] text-charcoal-subtle">Total Konten</p></div>
+                    <div class="rounded-xl p-3 glass-recessed"><p class="font-mono text-lg font-extrabold">{{ attribution.totals.views|intcomma }}</p><p class="text-[11px] text-charcoal-subtle">Views</p></div>
+                    <div class="rounded-xl p-3 glass-recessed"><p class="font-mono text-lg font-extrabold">{{ attribution.totals.clicks|intcomma }}</p><p class="text-[11px] text-charcoal-subtle">Link Clicks</p></div>
+                    <div class="rounded-xl p-3 glass-recessed"><p class="font-mono text-lg font-extrabold text-champagne-dark">{{ attribution.totals.wa_lead|intcomma }}</p><p class="text-[11px] text-charcoal-subtle">WA Leads</p></div>
+                    <div class="rounded-xl p-3 glass-recessed"><p class="font-mono text-lg font-extrabold text-sage">{{ attribution.totals.closed_won|intcomma }}</p><p class="text-[11px] text-charcoal-subtle">Closed Won</p></div>
+                    <div class="rounded-xl p-3 glass-recessed"><p class="font-mono text-sm font-extrabold text-sage">Rp {{ attribution.totals.total_deal_value|floatformat:0|intcomma }}</p><p class="text-[11px] text-charcoal-subtle">Deal Value</p></div>
+                </div>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="eyebrow text-sage">2. Pertumbuhan Time-Series (H+1, H+7, H+30)</h2>
+                <div class="grid grid-cols-3 gap-3">
+                    {% for bar in timeseries.milestone_bars %}
+                    <div class="rounded-xl p-3 text-center glass-recessed">
+                        <p class="font-mono text-sm font-extrabold text-charcoal">{{ bar.label }}</p>
+                        <p class="font-mono text-base font-bold text-sage">{{ bar.views|intcomma }} views</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="eyebrow text-sage">3. Tabel ROI Konten (Views &rarr; Engagement &rarr; Leads &rarr; Closing)</h2>
+                <div class="overflow-x-auto rounded-2xl border border-sand-300/80 bg-white/80">
+                    <table class="table table-xs">
+                        <thead>
+                            <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                <th>Judul Konten</th>
+                                <th>Platform</th>
+                                <th class="text-right">Views</th>
+                                <th class="text-right">Clicks</th>
+                                <th class="text-right">WA Leads</th>
+                                <th class="text-right">Closing</th>
+                                <th class="text-right">ROI Score</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in attribution.contents %}
+                            <tr class="border-sand-200/70">
+                                <td class="font-semibold">{{ row.title }}</td>
+                                <td class="font-mono uppercase">{{ row.platform }}</td>
+                                <td class="text-right font-mono">{{ row.views|intcomma }}</td>
+                                <td class="text-right font-mono">{{ row.clicks }}</td>
+                                <td class="text-right font-mono font-bold text-champagne-dark">{{ row.wa_lead }}</td>
+                                <td class="text-right font-mono font-bold text-sage">{{ row.closed_won }}</td>
+                                <td class="text-right font-mono font-bold">{{ row.roi_score }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="7" class="text-charcoal-subtle">Belum ada data konten.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="eyebrow text-sage">4. Memori Strategis AI (Top &amp; Underperformers)</h2>
+                <ul class="space-y-1.5 text-xs text-charcoal-muted">
+                    {% for mem in memories %}
+                    <li class="rounded-xl p-2.5 glass-recessed">
+                        <strong class="font-mono uppercase text-charcoal">[{{ mem.performance_tier }}]</strong> {{ mem.insight_summary }}
+                    </li>
+                    {% empty %}
+                    <li class="text-charcoal-subtle">Belum ada evaluasi memori strategis.</li>
+                    {% endfor %}
+                </ul>
+            </section>
+
+            <footer class="flex flex-col gap-2 border-t border-sand-300/80 pt-4 text-[11px] text-charcoal-subtle sm:flex-row sm:items-center sm:justify-between">
+                <p>PT Mustdhiya Teknologi Indonesia · NIB 1609260063203</p>
+                <p class="font-mono">SPOC {{ tenant.spoc_name }}</p>
+            </footer>
+        </div>
+    </article>
+</div>
+{% endblock %}

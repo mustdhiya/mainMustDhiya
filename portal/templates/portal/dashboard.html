@@ -815,6 +815,12 @@
                 <li><a href="#reports" class="rounded-xl"><i data-lucide="bar-chart-3" class="h-4 w-4"></i>Laporan</a></li>
                 <li><a href="#knowledge" class="rounded-xl"><i data-lucide="database" class="h-4 w-4"></i>Knowledge Base</a></li>
                 <li><a href="#omnichannel-cs" class="rounded-xl"><i data-lucide="messages-square" class="h-4 w-4"></i>Omnichannel CS{% if omnichannel_counts.needs_follow_up %}<span class="badge badge-xs ml-auto border-0 bg-amber-100 font-mono font-bold text-amber-900">{{ omnichannel_counts.needs_follow_up }} Up</span>{% endif %}</a></li>
+                <li><a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="filter" class="h-4 w-4 text-sage"></i>CS WA Funnel<span class="badge badge-xs ml-auto border-0 bg-sage-light font-mono font-bold text-sage">n8n</span></a></li>
+                {% if user_role == 'SPOC_ADMIN' or user_role == 'OWNER' or user.is_superuser %}
+                <li><a href="{% url 'portal:socify_dashboard' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="sparkles" class="h-4 w-4 text-amber-700"></i>Socify SPOC<span class="badge badge-xs ml-auto border-0 bg-amber-100 font-mono font-bold text-amber-900">AI</span></a></li>
+                <li><a href="{% url 'portal:feed_studio' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="layout-grid" class="h-4 w-4 text-sage"></i>AI Feed Studio<span class="badge badge-xs ml-auto border-0 bg-sage-light font-mono font-bold text-sage">3x3</span></a></li>
+                {% endif %}
+                <li><a href="{% url 'portal:toolkit_dashboard' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="radar" class="h-4 w-4 text-indigo-700"></i>Content Toolkit &amp; AdSpy</a></li>
                 {% if is_internal %}
                 <li><a href="#leads" class="rounded-xl"><i data-lucide="inbox" class="h-4 w-4"></i>Lead Masuk</a></li>
                 {% endif %}

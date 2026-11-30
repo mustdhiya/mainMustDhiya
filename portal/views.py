@@ -1,9 +1,12 @@
 import json
+from pathlib import Path
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.db.models import Q
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -30,6 +33,7 @@ from .permissions import (
 )
 from .seed_data import ensure_seed_data
 from .omnichannel_views import build_omnichannel_dashboard_context
+from .services.mustdhiya_proof_catalog import get_proof_and_revenue_context
 from .serializers import (
     AuditLeadRequestSerializer,
     InstructionTicketSerializer,
@@ -44,6 +48,24 @@ from .serializers import (
 # ==============================================================================
 # 1. PUBLIC LANDING PAGE & DIRECT RESPONSE FUNNEL VIEWS
 # ==============================================================================
+
+TEAM_PORTFOLIO_FILES = {
+    'fauzan': 'fauzan.html',
+    'fitri': 'fitri.html',
+    'zeva': 'zeva.html',
+}
+
+
+def team_portfolio_view(request, member_slug):
+    """Menampilkan halaman portofolio interaktif lengkap dari tim kepemimpinan PT MDT."""
+    filename = TEAM_PORTFOLIO_FILES.get(member_slug.lower())
+    if not filename:
+        raise Http404("Portofolio tim tidak ditemukan.")
+    file_path = Path(settings.BASE_DIR) / 'portal' / 'static' / 'portal' / 'team' / filename
+    if not file_path.exists():
+        raise Http404("File portofolio tidak tersedia.")
+    return HttpResponse(file_path.read_text(encoding='utf-8'), content_type='text/html; charset=utf-8')
+
 
 def landing_page_view(request):
     """
@@ -126,14 +148,44 @@ def landing_page_view(request):
          'after': 'Operasional system-dependent (E-Myth & EOS).'},
     ]
 
+    active_tenants = Tenant.objects.filter(is_active=True).select_related('package')
+    proof_context = get_proof_and_revenue_context(active_tenants=active_tenants)
+
     context = {
         'packages': packages,
         'comparison_rows': comparison_rows,
         'evolution_stages': evolution_stages,
         'owner_pillars': owner_pillars,
         'ctv_keywords': ['SYSTEM', 'SOLUSI', 'PARTNER', 'AUDIT', 'HEMAT', 'CHECK', 'AIDA'],
+        'revenue_summary': proof_context['revenue_summary'],
+        'revenue_breakdown': proof_context['revenue_breakdown'],
+        'featured_portfolios': proof_context['portfolio_projects'][:4],
+        'featured_transfers': proof_context['project_transfers'][:6],
+        'partner_logos': proof_context['partner_logos'],
+        'bimbel_highlights': proof_context['bimbel_2025_proofs'][:4] + proof_context['bimbel_2024_proofs'][:2],
+        'media_highlights': proof_context['media_highlights'][:4],
     }
     return render(request, 'portal/landing.html', context)
+
+
+def proof_portfolio_view(request):
+    """
+    Halaman Publik Transparansi Pendapatan, Portofolio Proyek, Bukti Transfer Bank,
+    dan Sertifikat Prestasi PT Mustdhiya Teknologi Indonesia (MDT).
+    """
+    ensure_seed_data()
+    active_tenants = Tenant.objects.filter(is_active=True).select_related('package')
+    context = get_proof_and_revenue_context(active_tenants=active_tenants)
+    context['active_tenants_list'] = [
+        {
+            'name': t.company_name,
+            'industry': t.industry_type,
+            'package_name': t.package.name if t.package else '-',
+            'monthly_price_display': t.package.monthly_price_display if t.package else '-',
+        }
+        for t in active_tenants
+    ]
+    return render(request, 'portal/proof_portfolio.html', context)
 
 
 @require_POST

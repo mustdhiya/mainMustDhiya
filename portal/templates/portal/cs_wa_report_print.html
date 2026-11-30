@@ -1,0 +1,156 @@
+{% extends "portal/base.html" %}
+{% load humanize static %}
+
+{% block title %}Laporan Riset & Inovasi CS WA — {{ tenant.company_name }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    @page { size: A4; margin: 12mm; }
+    @media print {
+        .no-print, .toast { display: none !important; }
+        body { background: #fff !important; min-height: auto !important; }
+        .print-sheet {
+            box-shadow: none !important;
+            border: 1px solid #E5E0D8 !important;
+            background: #fff !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        .champagne-ribbon, .badge, .glass-recessed {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .overflow-x-auto { overflow: visible !important; }
+        section, tr, .rounded-xl, .rounded-2xl { break-inside: avoid; page-break-inside: avoid; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-5xl space-y-4 px-3 py-6 sm:px-6">
+    <div class="no-print navbar glass-navbar min-h-14 gap-2 rounded-2xl px-2 sm:px-4">
+        <a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ tenant.slug }}" class="btn btn-ghost btn-sm gap-1.5">
+            <i data-lucide="arrow-left" class="h-4 w-4"></i><span class="hidden sm:inline">Kembali ke Funnel</span>
+        </a>
+        <span class="min-w-0 flex-1 truncate text-center font-mono text-xs text-charcoal-subtle">Laporan Riset &amp; Inovasi CS WA AI</span>
+        <button type="button" onclick="window.print()" class="btn btn-sm btn-charcoal-luxury gap-1.5">
+            <i data-lucide="printer" class="h-4 w-4"></i><span class="hidden sm:inline">Cetak / PDF A4</span>
+        </button>
+    </div>
+
+    <article class="print-sheet card overflow-hidden rounded-3xl glass-elevated">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="card-body gap-6 p-6 sm:p-10">
+            <!-- Header -->
+            <header class="flex flex-col gap-4 border-b border-sand-300 pb-5 sm:flex-row sm:items-start sm:justify-between">
+                <div class="flex min-w-0 items-start gap-3">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-sand-300 bg-white p-1.5 shadow-sm">
+                        <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
+                    </span>
+                    <div class="min-w-0">
+                        <p class="font-extrabold text-charcoal">PT Mustdhiya Teknologi Indonesia</p>
+                        <p class="text-xs text-charcoal-subtle">Laporan Riset &amp; Inovasi CS WhatsApp AI (n8n + Flowise RAG)</p>
+                    </div>
+                </div>
+                <div class="shrink-0 text-xs sm:text-right">
+                    <span class="badge badge-sm border-0 bg-charcoal text-sand-50">{{ tenant.company_name }}</span>
+                    <p class="mt-1 font-mono text-charcoal-subtle">Dicetak: {{ generated_at|date:"d M Y H:i" }} WITA</p>
+                </div>
+            </header>
+
+            <!-- 1. Funnel & Conversion Ratios -->
+            <section class="space-y-3">
+                <h2 class="eyebrow text-sage">1. Ringkasan 4-Stage Funnel &amp; Rasio Konversi</h2>
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    <div class="rounded-xl p-3 glass-recessed">
+                        <p class="font-mono text-xl font-extrabold">{{ analytics.total_leads }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Total Prospek</p>
+                    </div>
+                    <div class="rounded-xl p-3 glass-recessed">
+                        <p class="font-mono text-xl font-extrabold">{{ analytics.counts.MENJAWAB }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Menjawab</p>
+                    </div>
+                    <div class="rounded-xl p-3 glass-recessed">
+                        <p class="font-mono text-xl font-extrabold text-champagne-dark">{{ analytics.counts.TERTARIK }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Tertarik ({{ analytics.conversion_rates.funnel_reached_tertarik_pct }}%)</p>
+                    </div>
+                    <div class="rounded-xl p-3 glass-recessed">
+                        <p class="font-mono text-xl font-extrabold text-amber-800">{{ analytics.counts.SANGAT_TERTARIK }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Sangat Tertarik ({{ analytics.conversion_rates.funnel_reached_sangat_tertarik_pct }}%)</p>
+                    </div>
+                    <div class="rounded-xl p-3 glass-recessed">
+                        <p class="font-mono text-xl font-extrabold text-sage">{{ analytics.counts.CLOSING }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Closing ({{ analytics.conversion_rates.closing_pct }}%)</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Rata-rata FRT & SLA + Night Hour Proof -->
+            <section class="grid gap-4 sm:grid-cols-2">
+                <div class="rounded-2xl p-4 glass-recessed">
+                    <h2 class="eyebrow mb-2 text-sage">2. Kecepatan Respon AI (First Response Time)</h2>
+                    <p class="font-mono text-2xl font-extrabold text-sage">{{ analytics.avg_frt_display }}</p>
+                    <p class="mt-1 text-xs text-charcoal-muted">Kepatuhan SLA (&lt; 120 detik): <strong class="font-mono text-charcoal">{{ analytics.sla_compliance_pct }}%</strong> · Antrean Perlu Di-Up: <strong class="font-mono">{{ analytics.counts.PERLU_DI_UP }}</strong></p>
+                </div>
+                <div class="rounded-2xl p-4 glass-recessed">
+                    <h2 class="eyebrow mb-2 text-sage">3. Distribusi Jam Ramai &amp; Kebocoran Jam Malam</h2>
+                    <p class="font-mono text-2xl font-extrabold text-charcoal">{{ analytics.night_share_pct }}% Chat Malam</p>
+                    <p class="mt-1 text-xs text-charcoal-muted"><strong>{{ analytics.night_messages }}</strong> dari <strong>{{ analytics.total_user_messages }}</strong> pesan masuk terjadi pukul 18:00–06:00 WITA (ditangani otomatis 24/7).</p>
+                </div>
+            </section>
+
+            <!-- 4. Breakdown Source Channel & Lead Metadata -->
+            <section class="grid gap-4 sm:grid-cols-2">
+                <div class="overflow-x-auto rounded-2xl border border-sand-300/80 bg-white/80 p-4">
+                    <h2 class="eyebrow mb-3 text-sage">4A. Breakdown Sumber Kanal (Source Channel)</h2>
+                    <table class="table table-xs">
+                        <thead>
+                            <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                <th>Kanal</th>
+                                <th class="text-right">Prospek</th>
+                                <th class="text-right">Closing</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in analytics.source_breakdown %}
+                            <tr class="border-sand-200/70">
+                                <td class="font-semibold">{{ row.label }}</td>
+                                <td class="text-right font-mono">{{ row.count }} ({{ row.pct }}%)</td>
+                                <td class="text-right font-mono font-bold text-sage">{{ row.closing_count }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-charcoal-subtle">Belum ada data.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="rounded-2xl border border-sand-300/80 bg-white/80 p-4">
+                    <h2 class="eyebrow mb-3 text-sage">4B. Breakdown Segmentasi &amp; Metadata Prospek</h2>
+                    <div class="space-y-3 text-xs">
+                        {% for group in analytics.metadata_breakdown %}
+                        <div>
+                            <p class="font-bold text-charcoal">{{ group.key_label }}</p>
+                            <div class="mt-1 flex flex-wrap gap-1.5">
+                                {% for item in group.items %}
+                                <span class="badge badge-sm border border-sand-300 bg-sand-50 font-mono text-[11px] text-charcoal">
+                                    {{ item.value }}: {{ item.count }} ({{ item.pct }}%)
+                                </span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% empty %}
+                        <p class="text-charcoal-subtle">Belum ada metadata prospek.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+
+            <footer class="flex flex-col gap-2 border-t border-sand-300/80 pt-4 text-[11px] text-charcoal-subtle sm:flex-row sm:items-center sm:justify-between">
+                <p>PT Mustdhiya Teknologi Indonesia · NIB 1609260063203</p>
+                <p class="font-mono">SPOC {{ tenant.spoc_name }}</p>
+            </footer>
+        </div>
+    </article>
+</div>
+{% endblock %}

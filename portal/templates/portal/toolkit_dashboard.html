@@ -1,0 +1,1101 @@
+{% extends "portal/base.html" %}
+{% load humanize static %}
+
+{% block title %}Content Toolkit &amp; AdSpy — {{ active_tenant.company_name }} | MDT{% endblock %}
+
+{% block content %}
+<div class="drawer lg:drawer-open">
+    <input id="dashboard-drawer" type="checkbox" class="drawer-toggle" />
+
+    <!-- ================================================================== -->
+    <!-- MAIN (Identik dengan /dashboard/ — Warm Alabaster Glassmorphism)   -->
+    <!-- ================================================================== -->
+    <div class="drawer-content flex min-h-screen min-w-0 flex-col">
+
+        <!-- Floating Glass Navbar (sama persis dengan /dashboard/) -->
+        <div class="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+            <header class="navbar glass-navbar min-h-14 gap-2 rounded-2xl px-2 sm:px-4">
+                <div class="flex min-w-0 flex-1 items-center gap-2">
+                    <label for="dashboard-drawer" class="btn btn-ghost btn-sm btn-square lg:hidden" aria-label="Buka menu">
+                        <i data-lucide="menu" class="h-5 w-5"></i>
+                    </label>
+                    <div class="min-w-0">
+                        <h1 class="truncate text-sm font-bold sm:text-base" title="{{ active_tenant.company_name }}">
+                            Content Toolkit &amp; AdSpy — {{ active_tenant.company_name }}
+                        </h1>
+                        <p class="truncate text-[11px] text-charcoal-subtle">
+                            {% if is_admin %}Mode Admin (Analisis Otomatis &amp; Manual){% else %}Pelanggan Langganan (Hasil Analisis){% endif %} · SPOC {{ active_tenant.spoc_name }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex shrink-0 items-center gap-1.5">
+                    {% if is_admin %}
+                    <button type="button" onclick="document.getElementById('adminAddAdModal').showModal()"
+                            class="btn btn-sm btn-charcoal-luxury gap-1.5 px-3">
+                        <i data-lucide="plus" class="h-4 w-4"></i>
+                        <span class="hidden sm:inline">Analisis Iklan</span>
+                    </button>
+                    {% endif %}
+                    <a href="{% url 'portal:toolkit_report_print' %}?tenant={{ active_tenant.slug }}" target="_blank" rel="noopener"
+                       class="btn btn-sm gap-1.5 rounded-full border border-sand-300 bg-white/90 px-3 text-xs font-bold text-charcoal hover:bg-white">
+                        <i data-lucide="printer" class="h-3.5 w-3.5 text-sand-800"></i>
+                        <span class="hidden md:inline">Cetak PDF</span>
+                    </a>
+                    <a href="{% url 'portal:toolkit_report_csv' %}?tenant={{ active_tenant.slug }}"
+                       class="btn btn-sm gap-1.5 rounded-full border border-sand-300 bg-white/90 px-3 text-xs font-bold text-charcoal hover:bg-white">
+                        <i data-lucide="download" class="h-3.5 w-3.5 text-sage"></i>
+                        <span class="hidden md:inline">Export CSV</span>
+                    </a>
+
+                    <div class="dropdown dropdown-end">
+                        <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Menu akun">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-sand-200 text-xs font-bold text-sand-900">
+                                {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
+                            </span>
+                        </div>
+                        <ul tabindex="0" class="menu dropdown-content z-50 mt-2 w-60 rounded-2xl p-2 text-sm glass-elevated">
+                            <li class="menu-title min-w-0 px-3 pb-1">
+                                <span class="block truncate text-xs font-semibold text-charcoal">{{ request.user.get_full_name|default:request.user.username }}</span>
+                                <span class="block truncate text-[11px] font-normal text-charcoal-subtle">{{ user_role }}</span>
+                            </li>
+                            <li class="menu-title px-3 pt-2 text-[10px] uppercase text-charcoal-subtle">Ganti akun demo</li>
+                            <li><a href="{% url 'portal:demo_login' 'dr_hendra' %}"><i data-lucide="stethoscope" class="h-4 w-4"></i>Owner Klinik</a></li>
+                            <li><a href="{% url 'portal:demo_login' 'drg_maya' %}"><i data-lucide="building-2" class="h-4 w-4"></i>Owner Multi-Branch</a></li>
+                            <li><a href="{% url 'portal:demo_login' 'fitri_spoc' %}"><i data-lucide="shield-check" class="h-4 w-4"></i>Admin SPOC</a></li>
+                            <li class="mt-1 border-t border-sand-200 pt-1">
+                                <a href="{% url 'portal:logout' %}" class="text-red-700"><i data-lucide="log-out" class="h-4 w-4"></i>Keluar</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+        </div>
+
+        <main class="mx-auto w-full max-w-7xl flex-1 space-y-6 px-3 py-6 sm:px-6">
+            {% if is_admin %}
+            <!-- Persistent Live Progress Banner (survives closing modal / switching tabs / reload) -->
+            <div id="yearlyLiveBanner" class="{% if generation_state.status != 'running' %}hidden{% endif %} rounded-2xl border border-amber-300/80 bg-amber-50/90 p-4 shadow-sm backdrop-blur-md">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <span class="loading loading-spinner loading-sm text-amber-800"></span>
+                        <div class="min-w-0">
+                            <p class="text-xs font-extrabold text-charcoal">Generate Peta Jalan Content Plan 1 Tahun Sedang Berjalan</p>
+                            <p id="yearlyLiveBannerText" class="truncate text-[11px] text-charcoal-muted">Menyusun fase peta jalan di latar belakang...</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="yearlyLiveBannerPct" class="font-mono text-xs font-extrabold text-amber-900">0%</span>
+                        <button type="button" onclick="document.getElementById('yearlyConfirmModal').showModal()" class="btn btn-xs rounded-xl border border-amber-300 bg-white text-charcoal hover:bg-amber-100">
+                            Lihat Detail Progres
+                        </button>
+                    </div>
+                </div>
+                <progress id="yearlyLiveBannerBar" class="progress progress-warning mt-2.5 h-1.5 w-full" value="0" max="100"></progress>
+            </div>
+            <div id="competitorLiveBanner" class="{% if competitor_state.status != 'running' %}hidden{% endif %} rounded-2xl border border-sage/40 bg-sage-light/60 p-4 shadow-sm backdrop-blur-md">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <span class="loading loading-spinner loading-sm text-sage"></span>
+                        <div class="min-w-0">
+                            <p class="text-xs font-extrabold text-charcoal">Generate Competitor Research AI Sedang Berjalan</p>
+                            <p id="competitorLiveBannerText" class="truncate text-[11px] text-charcoal-muted">Memetakan kompetitor di latar belakang...</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="competitorLiveBannerPct" class="font-mono text-xs font-extrabold text-sage">0%</span>
+                        <button type="button" onclick="document.getElementById('competitorConfirmModal').showModal()" class="btn btn-xs rounded-xl border border-sage/40 bg-white text-charcoal hover:bg-sand-100">
+                            Lihat Detail Progres
+                        </button>
+                    </div>
+                </div>
+                <progress id="competitorLiveBannerBar" class="progress progress-success mt-2.5 h-1.5 w-full" value="0" max="100"></progress>
+            </div>
+            {% endif %}
+
+            <!-- Sub-Tab Navigation (ADSPY INTELLIGENCE & TOOLKIT) -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="-mx-1 overflow-x-auto px-1">
+                    <div role="tablist" class="tabs tabs-boxed inline-flex w-max gap-1 bg-white/50 p-1">
+                        <a role="tab" href="?tenant={{ active_tenant.slug }}&tab=overview" class="tab tab-sm gap-1.5 rounded-full text-xs {% if active_tab == 'overview' or active_tab == '' %}tab-active !bg-charcoal !text-sand-50{% endif %}"><i data-lucide="layout-dashboard" class="h-3.5 w-3.5"></i>Overview</a>
+                        <a role="tab" href="?tenant={{ active_tenant.slug }}&tab=explorer" class="tab tab-sm gap-1.5 rounded-full text-xs {% if active_tab == 'explorer' %}tab-active !bg-charcoal !text-sand-50{% endif %}"><i data-lucide="compass" class="h-3.5 w-3.5"></i>Ad Explorer</a>
+                        <a role="tab" href="?tenant={{ active_tenant.slug }}&tab=trending" class="tab tab-sm gap-1.5 rounded-full text-xs {% if active_tab == 'trending' %}tab-active !bg-charcoal !text-sand-50{% endif %}"><i data-lucide="flame" class="h-3.5 w-3.5"></i>Trending Ads</a>
+                        <a role="tab" href="?tenant={{ active_tenant.slug }}&tab=product" class="tab tab-sm gap-1.5 rounded-full text-xs {% if active_tab == 'product' %}tab-active !bg-charcoal !text-sand-50{% endif %}"><i data-lucide="package-search" class="h-3.5 w-3.5"></i>Product Research</a>
+                        <a role="tab" href="?tenant={{ active_tenant.slug }}&tab=competitor" class="tab tab-sm gap-1.5 rounded-full text-xs {% if active_tab == 'competitor' %}tab-active !bg-charcoal !text-sand-50{% endif %}"><i data-lucide="crosshair" class="h-3.5 w-3.5"></i>Competitor</a>
+                        <a role="tab" href="?tenant={{ active_tenant.slug }}&tab=toolkit" class="tab tab-sm gap-1.5 rounded-full text-xs {% if active_tab == 'toolkit' %}tab-active !bg-charcoal !text-sand-50{% endif %}"><i data-lucide="book-open" class="h-3.5 w-3.5"></i>Content Toolkit</a>
+                        <a role="tab" href="?tenant={{ active_tenant.slug }}&tab=collections" class="tab tab-sm gap-1.5 rounded-full text-xs {% if active_tab == 'collections' %}tab-active !bg-charcoal !text-sand-50{% endif %}"><i data-lucide="bookmark" class="h-3.5 w-3.5"></i>Collections</a>
+                        <a role="tab" href="?tenant={{ active_tenant.slug }}&tab=yearly" class="tab tab-sm gap-1.5 rounded-full text-xs {% if active_tab == 'yearly' %}tab-active !bg-charcoal !text-sand-50{% endif %}"><i data-lucide="calendar-range" class="h-3.5 w-3.5"></i>Content Plan 1 Tahun</a>
+                    </div>
+                </div>
+                <span class="eyebrow text-[10px] text-sage">ADSPY INTELLIGENCE · THE ULTIMATE CONTENT TOOLKIT</span>
+            </div>
+
+            <!-- ========================================================== -->
+            <!-- SECTION 1: OVERVIEW KPI CARDS                              -->
+            <!-- ========================================================== -->
+            {% if active_tab == 'overview' or active_tab == '' %}
+            {% include "portal/partials/toolkit_roadmap.html" %}
+            <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                <div class="card rounded-2xl glass-surface">
+                    <div class="card-body gap-1.5 p-4">
+                        <div class="flex items-center justify-between text-xs font-bold text-charcoal-muted">
+                            <span>Total Ads Tracked</span>
+                            <i data-lucide="radar" class="h-4 w-4 text-charcoal"></i>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-charcoal">{{ overview.total_ads }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Iklan kompetitor &amp; riset</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl glass-surface">
+                    <div class="card-body gap-1.5 p-4">
+                        <div class="flex items-center justify-between text-xs font-bold text-amber-950">
+                            <span>Trending Ads</span>
+                            <i data-lucide="flame" class="h-4 w-4 text-amber-800"></i>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-amber-900">{{ overview.trending_count }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Aktif lama &amp; variasi tinggi</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl glass-surface">
+                    <div class="card-body gap-1.5 p-4">
+                        <div class="flex items-center justify-between text-xs font-bold text-champagne-dark">
+                            <span>Active Advertisers</span>
+                            <i data-lucide="building-2" class="h-4 w-4 text-champagne-dark"></i>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-charcoal">{{ overview.active_advertisers }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Kompetitor terpantau</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl glass-surface">
+                    <div class="card-body gap-1.5 p-4">
+                        <div class="flex items-center justify-between text-xs font-bold text-charcoal-muted">
+                            <span>New Creatives</span>
+                            <i data-lucide="layers" class="h-4 w-4 text-sand-800"></i>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-charcoal">{{ overview.new_creatives }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Total variasi materi kreatif</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl glass-elevated">
+                    <div class="card-body gap-1.5 p-4">
+                        <div class="flex items-center justify-between text-xs font-bold text-sage">
+                            <span>Winning Content</span>
+                            <i data-lucide="trophy" class="h-4 w-4 text-sage"></i>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-sage">{{ tracker_counts.WINNING }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Save rate &gt;5% (Avg {{ avg_plan_views|intcomma }}v)</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Overview Grid: Platform Distribution + Top Advertisers + AI Recommendations -->
+            <section class="grid gap-5 lg:grid-cols-12">
+                <div class="card rounded-2xl glass-surface lg:col-span-4">
+                    <div class="card-body gap-3 p-5">
+                        <h2 class="text-sm font-extrabold text-charcoal">Popular Platforms &amp; Kategori</h2>
+                        <div class="space-y-2 text-xs">
+                            {% for p in overview.platform_distribution %}
+                            <div class="flex items-center justify-between rounded-xl px-3 py-2 glass-recessed">
+                                <span class="font-mono font-bold text-charcoal">{{ p.platform }}</span>
+                                <span class="badge badge-xs border-0 bg-sand-200 font-mono text-charcoal">{{ p.count }} iklan</span>
+                            </div>
+                            {% empty %}
+                            <p class="text-charcoal-subtle">Belum ada data iklan.</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card rounded-2xl glass-surface lg:col-span-4">
+                    <div class="card-body gap-3 p-5">
+                        <h2 class="text-sm font-extrabold text-charcoal">Top Advertiser Terpantau</h2>
+                        <div class="space-y-2 text-xs">
+                            {% for adv in overview.top_advertisers %}
+                            <div class="flex items-center justify-between rounded-xl px-3 py-2 glass-recessed">
+                                <span class="truncate font-semibold text-charcoal">{{ adv.name }}</span>
+                                <span class="badge badge-xs border border-sage/20 bg-sage-light font-mono font-bold text-sage">{{ adv.count }} ads</span>
+                            </div>
+                            {% empty %}
+                            <p class="text-charcoal-subtle">Belum ada advertiser.</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card overflow-hidden rounded-2xl glass-elevated lg:col-span-4">
+                    <div class="champagne-ribbon h-1 w-full"></div>
+                    <div class="card-body justify-between gap-3 p-5">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between">
+                                <h2 class="text-sm font-extrabold text-charcoal">Rekomendasi Strategi AI</h2>
+                                <i data-lucide="sparkles" class="h-4 w-4 text-sage"></i>
+                            </div>
+                            <p class="text-xs leading-relaxed text-charcoal">
+                                Niche Fokus: <strong class="text-sage">{{ toolkit_profile.niche_final|default:"Belum dianalisis" }}</strong>
+                            </p>
+                            <p class="text-xs leading-relaxed text-charcoal-muted">
+                                {{ toolkit_profile.core_value|default:"Admin dapat menjalankan Analisis Otomatis untuk menyusun Ikigai, ICP, dan strategi iklan berdasarkan Business DNA." }}
+                            </p>
+                        </div>
+                        {% if is_admin %}
+                        <form method="post" action="{% url 'portal:toolkit_profile_update' %}?tenant={{ active_tenant.slug }}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="auto_analyze" />
+                            <button type="submit" class="btn btn-xs btn-charcoal-luxury rounded-xl font-bold">
+                                <i data-lucide="wand-sparkles" class="h-3 w-3 text-amber-300"></i>Jalankan Analisis Otomatis AI
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
+            {% endif %}
+
+            <!-- ========================================================== -->
+            <!-- SECTION 2: AD EXPLORER / TRENDING / COLLECTIONS            -->
+            <!-- ========================================================== -->
+            {% if active_tab in 'overview,explorer,trending,collections,competitor' %}
+            <section class="space-y-4">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p class="eyebrow text-[10px] text-sage">Pusat Riset Iklan &amp; Kreatif Kompetitor</p>
+                        <h2 class="text-base font-extrabold text-charcoal sm:text-lg">
+                            {% if active_tab == 'trending' %}Trending Ads
+                            {% elif active_tab == 'collections' %}My Collections ({{ saved_collections|length }})
+                            {% elif active_tab == 'competitor' %}Competitor Research
+                            {% else %}Ad Explorer &amp; Creative Gallery{% endif %}
+                        </h2>
+                    </div>
+
+                    <form method="get" class="flex flex-wrap items-center gap-2">
+                        <input type="hidden" name="tenant" value="{{ active_tenant.slug }}" />
+                        <input type="hidden" name="tab" value="{{ active_tab|default:'explorer' }}" />
+                        <select name="platform" onchange="this.form.submit()" class="select field-luxury select-xs rounded-xl text-xs font-semibold">
+                            <option value="ALL">Semua Platform</option>
+                            {% for c, l in ad_platform_choices %}<option value="{{ c }}" {% if platform_filter == c %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                        </select>
+                        <select name="ad_format" onchange="this.form.submit()" class="select field-luxury select-xs rounded-xl text-xs font-semibold">
+                            <option value="ALL">Semua Format</option>
+                            {% for c, l in ad_format_choices %}<option value="{{ c }}" {% if format_filter == c %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                        </select>
+                        <select name="period" onchange="this.form.submit()" class="select field-luxury select-xs rounded-xl text-xs font-semibold">
+                            <option value="ALL">Semua Periode</option>
+                            {% for c, l in ad_period_choices %}<option value="{{ c }}" {% if period_filter == c %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                        </select>
+                        <div class="join">
+                            <input type="text" name="competitor" value="{{ competitor_q }}" placeholder="Cari brand / produk..."
+                                   class="input field-luxury input-xs join-item w-40 rounded-l-xl text-xs" />
+                            <button type="submit" class="btn btn-xs btn-charcoal-luxury join-item rounded-r-xl px-2.5" aria-label="Filter iklan">
+                                <i data-lucide="search" class="h-3 w-3"></i>
+                            </button>
+                        </div>
+                        {% if is_admin and active_tab == 'competitor' %}
+                        <button type="button" data-comp-trigger-btn onclick="document.getElementById('competitorConfirmModal').showModal()" class="btn btn-xs btn-charcoal-luxury gap-1.5 rounded-xl px-3">
+                            {% if competitor_state.status == 'running' %}
+                            <span class="loading loading-spinner loading-xs"></span><span>Lihat Progres Riset</span>
+                            {% else %}
+                            <i data-lucide="sparkles" class="h-3.5 w-3.5 text-amber-300"></i><span>Generate Riset Kompetitor AI</span>
+                            {% endif %}
+                        </button>
+                        {% endif %}
+                    </form>
+                </div>
+
+                {% if active_tab == 'competitor' %}
+                <!-- Klasifikasi Brand Kompetitor -->
+                <div class="card rounded-2xl glass-surface">
+                    <div class="card-body gap-3 p-4 sm:p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p class="eyebrow text-[10px] text-sage">Klasifikasi Brand Kompetitor ({{ competitor_groups|length }} Brand)</p>
+                                <h3 class="text-sm font-extrabold text-charcoal">Peta Kompetitor &amp; Perbandingan Aktivitas Iklan</h3>
+                            </div>
+                            {% if competitor_q %}
+                            <a href="?tenant={{ active_tenant.slug }}&tab=competitor" class="btn btn-xs rounded-xl border border-sand-300 bg-white text-charcoal">Reset Filter Brand</a>
+                            {% endif %}
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {% for g in competitor_groups %}
+                            <div class="flex flex-col justify-between gap-2 rounded-2xl p-3.5 text-xs glass-recessed">
+                                <div class="space-y-1">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <p class="font-extrabold text-charcoal">{{ g.advertiser_name }}</p>
+                                        <span class="badge badge-xs whitespace-nowrap border-0 bg-sage-light font-mono font-bold text-sage">Avg {{ g.avg_score }}/100</span>
+                                    </div>
+                                    {% if g.brand_domain %}<p class="font-mono text-[10px] text-charcoal-subtle">{{ g.brand_domain }}</p>{% endif %}
+                                    <p class="text-[11px] text-charcoal-muted">{{ g.ad_count }} iklan · Maks {{ g.max_active_days }} hari aktif · {{ g.platforms|join:", " }}</p>
+                                </div>
+                                <div class="flex items-center justify-between pt-1">
+                                    <span class="font-mono text-[10px] text-amber-900">{% if g.trending_count %}{{ g.trending_count }} trending{% else %}Aktif{% endif %}</span>
+                                    <a href="?tenant={{ active_tenant.slug }}&tab=competitor&competitor={{ g.advertiser_name|urlencode }}" class="font-bold text-sage hover:underline">Filter Iklan Brand →</a>
+                                </div>
+                            </div>
+                            {% empty %}
+                            <p class="col-span-full py-3 text-center text-xs text-charcoal-subtle">Belum ada data kompetitor.{% if is_admin %} Klik "Generate Riset Kompetitor AI" untuk memulai riset otomatis berbasis Ikigai.{% endif %}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Pinterest-Style Grid Cards -->
+                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {% for ad in filtered_ads %}
+                    {% if active_tab != 'trending' or ad.is_trending %}
+                    {% if active_tab != 'collections' or ad.is_saved_collection %}
+                    <article class="card overflow-hidden rounded-2xl glass-elevated transition hover:shadow-lg">
+                        <div class="champagne-ribbon h-1 w-full"></div>
+                        <div class="card-body flex h-full flex-col justify-between gap-4 p-5">
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="badge badge-xs border-0 {% if ad.status == 'ACTIVE' %}bg-sage text-white{% else %}bg-sand-200 text-charcoal{% endif %} font-mono font-bold">{{ ad.status }}</span>
+                                        <span class="badge badge-xs border border-sand-300 bg-white font-mono text-charcoal">{{ ad.get_platform_display }}</span>
+                                        {% if ad.is_trending %}
+                                        <span class="badge badge-xs border border-amber-300 bg-amber-50 font-mono font-bold text-amber-900">Trending</span>
+                                        {% endif %}
+                                    </div>
+                                    <button type="button" onclick="toggleAdCollection({{ ad.id }}, this)"
+                                            class="btn btn-ghost btn-xs btn-circle text-charcoal-muted hover:text-amber-700" title="Simpan ke My Collections">
+                                        <i data-lucide="bookmark" class="h-3.5 w-3.5 {% if ad.is_saved_collection %}fill-amber-500 text-amber-600{% endif %}"></i>
+                                    </button>
+                                </div>
+
+                                <div>
+                                    <p class="font-mono text-[11px] font-semibold text-sand-800">{{ ad.advertiser_name }}{% if ad.brand_domain %} · {{ ad.brand_domain }}{% endif %}</p>
+                                    <h3 class="mt-1 text-sm font-extrabold leading-snug text-charcoal">{{ ad.ad_title }}</h3>
+                                    <p class="mt-1 text-[11px] text-charcoal-muted">{{ ad.niche }} · {{ ad.country }} · {{ ad.get_ad_format_display }}</p>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-2 rounded-2xl border border-sand-200/90 p-2.5 text-center font-mono glass-recessed">
+                                    <div><p class="text-sm font-extrabold text-charcoal">{{ ad.active_days }}</p><p class="text-[10px] text-charcoal-subtle">Hari aktif</p></div>
+                                    <div class="border-x border-sand-200"><p class="text-sm font-extrabold text-sand-800">{{ ad.creative_variations }}</p><p class="text-[10px] text-charcoal-subtle">Variasi</p></div>
+                                    <div><p class="text-sm font-extrabold text-sage">{{ ad.cta_count }}</p><p class="text-[10px] text-charcoal-subtle">CTA</p></div>
+                                </div>
+
+                                {% if ad.ai_hook %}
+                                <div class="rounded-xl p-2.5 text-[11px] text-charcoal-muted glass-recessed">
+                                    <span class="font-mono text-[10px] font-bold uppercase text-sage">Hook Terdeteksi:</span>
+                                    <p class="mt-0.5 line-clamp-2">{{ ad.ai_hook }}</p>
+                                </div>
+                                {% endif %}
+                            </div>
+
+                            <div class="flex items-center justify-between gap-2 border-t border-sand-200/80 pt-3">
+                                <span class="font-mono text-[11px] text-charcoal-muted">Opp. Score: <strong class="text-charcoal">{{ ad.product_opportunity_score }}/100</strong></span>
+                                <button type="button" onclick="openAdAnalyzerModal({{ ad.id }})"
+                                        class="btn btn-xs btn-charcoal-luxury gap-1 rounded-xl">
+                                    <i data-lucide="sparkles" class="h-3 w-3 text-amber-300"></i>
+                                    <span>AI Ad Analyzer</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <script type="application/json" id="ad-data-{{ ad.id }}">
+                            {
+                                "id": {{ ad.id }},
+                                "title": "{{ ad.ad_title|escapejs }}",
+                                "advertiser": "{{ ad.advertiser_name|escapejs }}",
+                                "platform": "{{ ad.get_platform_display|escapejs }}",
+                                "opportunity_score": {{ ad.product_opportunity_score }},
+                                "ai_hook": "{{ ad.ai_hook|escapejs }}",
+                                "ai_pain_point": "{{ ad.ai_pain_point|escapejs }}",
+                                "ai_desire": "{{ ad.ai_desire|escapejs }}",
+                                "ai_copywriting": "{{ ad.ai_copywriting|escapejs }}",
+                                "ai_marketing_angle": "{{ ad.ai_marketing_angle|escapejs }}",
+                                "ai_cta": "{{ ad.ai_cta|escapejs }}",
+                                "ai_creative_strategy": "{{ ad.ai_creative_strategy|escapejs }}",
+                                "ai_landing_page_analysis": "{{ ad.ai_landing_page_analysis|escapejs }}",
+                                "ai_similar_ad_concept": "{{ ad.ai_similar_ad_concept|escapejs }}"
+                            }
+                        </script>
+                    </article>
+                    {% endif %}
+                    {% endif %}
+                    {% empty %}
+                    <div class="col-span-full rounded-2xl border border-dashed border-sand-300 p-8 text-center text-xs text-charcoal-muted glass-recessed">
+                        Belum ada iklan pada filter ini.
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
+
+            <!-- ========================================================== -->
+            <!-- SECTION 3: PRODUCT RESEARCH (OPPORTUNITY SCORE)            -->
+            <!-- ========================================================== -->
+            {% if active_tab == 'product' %}
+            <section class="card overflow-hidden rounded-2xl glass-elevated">
+                <div class="champagne-ribbon h-1 w-full"></div>
+                <div class="card-body gap-3 p-5">
+                    <h2 class="text-base font-extrabold text-charcoal">Product Research &amp; Product Opportunity Score</h2>
+                    <p class="text-xs text-charcoal-muted">Skor indikator 0–100 dihitung objektif dari durasi iklan aktif, variasi kreatif, engagement, dan jumlah CTA.</p>
+                    <div class="overflow-x-auto">
+                        <table class="table table-sm w-full text-xs">
+                            <thead>
+                                <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                    <th>Produk / Iklan</th>
+                                    <th>Advertiser</th>
+                                    <th>Platform &amp; Negara</th>
+                                    <th class="text-right">Hari Aktif</th>
+                                    <th class="text-right">Variasi</th>
+                                    <th class="text-right">Opportunity Score</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for ad in product_research_ads %}
+                                <tr class="border-sand-200/70">
+                                    <td class="font-bold text-charcoal">{{ ad.product_name|default:ad.ad_title }}</td>
+                                    <td>{{ ad.advertiser_name }}</td>
+                                    <td>{{ ad.get_platform_display }} · {{ ad.country }}</td>
+                                    <td class="text-right font-mono">{{ ad.active_days }}d</td>
+                                    <td class="text-right font-mono">{{ ad.creative_variations }}</td>
+                                    <td class="text-right"><span class="badge badge-sm border-0 bg-charcoal font-mono font-bold text-amber-200">{{ ad.product_opportunity_score }}/100</span></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            {% endif %}
+
+            <!-- ========================================================== -->
+            <!-- SECTION 4: THE ULTIMATE CONTENT TOOLKIT (BCP SYSTEM)       -->
+            <!-- ========================================================== -->
+            {% if active_tab in 'overview,toolkit' %}
+            <section class="card overflow-hidden rounded-2xl glass-elevated">
+                <div class="champagne-ribbon h-1 w-full"></div>
+                <div class="card-body space-y-5 p-5 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-sand-200 pb-4">
+                        <div>
+                            <span class="eyebrow text-[10px] text-sage">THE ULTIMATE CONTENT CREATION TOOLKIT</span>
+                            <h2 class="text-lg font-extrabold text-charcoal">Ikigai Niche, Audience Profile, HTPC Brief &amp; Performance Tracker</h2>
+                        </div>
+                        {% if is_admin %}
+                        <div class="flex flex-wrap gap-2">
+                            <form method="post" action="{% url 'portal:toolkit_profile_update' %}?tenant={{ active_tenant.slug }}">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="auto_analyze" />
+                                <button type="submit" class="btn btn-xs btn-charcoal-luxury gap-1 rounded-xl">
+                                    <i data-lucide="wand-sparkles" class="h-3 w-3 text-amber-300"></i>Auto-Analisis Ikigai &amp; ICP
+                                </button>
+                            </form>
+                            <button type="button" onclick="document.getElementById('adminManualProfileModal').showModal()" class="btn btn-xs gap-1 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
+                                <i data-lucide="edit-3" class="h-3 w-3"></i>Edit Manual Admin
+                            </button>
+                            <form method="post" action="{% url 'portal:toolkit_tracker_save' %}?tenant={{ active_tenant.slug }}">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="recompute_verdicts" />
+                                <button type="submit" class="btn btn-xs gap-1 rounded-xl border-0 bg-sage text-white hover:bg-sage/90">
+                                    <i data-lucide="calculator" class="h-3 w-3"></i>Hitung Verdict Otomatis
+                                </button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- 01 & 02: Niche & Audience Profile -->
+                    <div class="grid gap-4 lg:grid-cols-2">
+                        <div class="space-y-2 rounded-2xl p-4 text-xs glass-recessed">
+                            <p class="eyebrow text-[10px] text-sage">01. Niche &amp; Value Builder (Ikigai)</p>
+                            <p class="font-extrabold text-charcoal">{{ toolkit_profile.niche_final|default:"Belum diisi" }}</p>
+                            <p class="text-charcoal-muted">{{ toolkit_profile.core_value }}</p>
+                            {% if toolkit_profile.bio_formula %}
+                            <pre class="whitespace-pre-line rounded-xl border border-sand-200/80 bg-white/80 p-3 font-mono text-[11px] text-charcoal">{{ toolkit_profile.bio_formula }}</pre>
+                            {% endif %}
+                        </div>
+                        <div class="space-y-2 rounded-2xl p-4 text-xs glass-recessed">
+                            <p class="eyebrow text-[10px] text-sage">02. Audience Profile (ICP)</p>
+                            <p class="font-extrabold text-charcoal">{{ toolkit_profile.persona_name|default:"Persona Utama" }} · {{ toolkit_profile.age_range }}</p>
+                            <p class="text-charcoal-muted">{{ toolkit_profile.persona_statement }}</p>
+                            <p class="text-[11px] text-charcoal-muted"><strong class="text-charcoal">Pain Point:</strong> {{ toolkit_profile.pain_points }}</p>
+                        </div>
+                    </div>
+
+                    {% include "portal/partials/toolkit_roadmap.html" with compact=True %}
+
+                    <!-- 09: Performance Tracker Table (Terklasifikasi) -->
+                    <div id="performanceTrackerSection" class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-extrabold text-charcoal">Performance Tracker — Verdict Otomatis (Winning / Good / Optimasi / Stop)</h3>
+                                <p class="text-[11px] text-charcoal-subtle">Klasifikasi berdasarkan Fase Peta Jalan, Funnel, dan Status Verdict.</p>
+                            </div>
+                            {% if is_admin %}
+                            <button type="button" onclick="document.getElementById('adminAddTrackerModal').showModal()" class="btn btn-xs rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
+                                <i data-lucide="plus" class="h-3 w-3"></i>Tambah Konten / Metrik
+                            </button>
+                            {% endif %}
+                        </div>
+
+                        <!-- Ringkasan Klasifikasi -->
+                        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                            <div class="rounded-xl px-3 py-2 text-xs glass-recessed">
+                                <p class="text-[10px] uppercase text-charcoal-subtle">Total Konten</p>
+                                <p class="font-mono text-sm font-extrabold text-charcoal">{{ tracker_summary.total }}</p>
+                            </div>
+                            <div class="rounded-xl px-3 py-2 text-xs glass-recessed">
+                                <p class="text-[10px] uppercase text-charcoal-subtle">Belum Posting</p>
+                                <p class="font-mono text-sm font-extrabold text-amber-900">{{ tracker_summary.unposted }}</p>
+                            </div>
+                            <div class="rounded-xl px-3 py-2 text-xs glass-recessed">
+                                <p class="text-[10px] uppercase text-charcoal-subtle">Winning</p>
+                                <p class="font-mono text-sm font-extrabold text-sage">{{ tracker_summary.WINNING }}</p>
+                            </div>
+                            <div class="rounded-xl px-3 py-2 text-xs glass-recessed">
+                                <p class="text-[10px] uppercase text-charcoal-subtle">Good</p>
+                                <p class="font-mono text-sm font-extrabold text-sand-900">{{ tracker_summary.GOOD }}</p>
+                            </div>
+                            <div class="rounded-xl px-3 py-2 text-xs glass-recessed">
+                                <p class="text-[10px] uppercase text-charcoal-subtle">Optimasi</p>
+                                <p class="font-mono text-sm font-extrabold text-amber-800">{{ tracker_summary.OPTIMASI }}</p>
+                            </div>
+                            <div class="rounded-xl px-3 py-2 text-xs glass-recessed">
+                                <p class="text-[10px] uppercase text-charcoal-subtle">Stop</p>
+                                <p class="font-mono text-sm font-extrabold text-red-700">{{ tracker_summary.STOP }}</p>
+                            </div>
+                        </div>
+
+                        <!-- Filter Klasifikasi -->
+                        <div class="flex flex-wrap items-center gap-2 rounded-2xl p-3 text-xs glass-recessed">
+                            <select id="trackerPhaseFilter" class="select select-bordered select-xs rounded-xl bg-white/90 text-xs font-semibold">
+                                <option value="ALL">Semua Fase Peta Jalan</option>
+                                <option value="F1">Fase 1 · Fondasi (M1-13)</option>
+                                <option value="F2">Fase 2 · Authority (M14-26)</option>
+                                <option value="F3">Fase 3 · Konversi (M27-39)</option>
+                                <option value="F4">Fase 4 · Scale (M40-52)</option>
+                                <option value="MANUAL">Input Manual</option>
+                            </select>
+                            <select id="trackerFunnelFilter" class="select select-bordered select-xs rounded-xl bg-white/90 text-xs font-semibold">
+                                <option value="ALL">Semua Funnel</option>
+                                <option value="ENGAGEMENT">ENGAGEMENT</option>
+                                <option value="AUTHORITY">AUTHORITY</option>
+                                <option value="SALES">SALES</option>
+                            </select>
+                            <select id="trackerVerdictFilter" class="select select-bordered select-xs rounded-xl bg-white/90 text-xs font-semibold">
+                                <option value="ALL">Semua Status</option>
+                                <option value="BELUM_POSTING">BELUM POSTING</option>
+                                <option value="WINNING">WINNING</option>
+                                <option value="GOOD">GOOD</option>
+                                <option value="OPTIMASI">OPTIMASI</option>
+                                <option value="STOP">STOP</option>
+                            </select>
+                            <input id="trackerSearchInput" type="search" placeholder="Cari topik atau minggu..." class="input input-bordered input-xs min-w-[11rem] flex-1 rounded-xl bg-white/90 text-xs" />
+                            <select id="trackerLimitSelect" class="select select-bordered select-xs rounded-xl bg-white/90 text-xs font-mono">
+                                <option value="15">15 baris</option>
+                                <option value="30">30 baris</option>
+                                <option value="ALL">Semua</option>
+                            </select>
+                            <span id="trackerMatchCount" class="ml-auto font-mono text-[11px] text-charcoal-subtle"></span>
+                        </div>
+
+                        <div class="max-h-[34rem] overflow-auto rounded-2xl border border-sand-200/70 bg-white/60">
+                            <table id="trackerTable" class="table table-xs table-pin-rows w-full text-xs">
+                                <thead>
+                                    <tr class="border-sand-200 bg-sand-100/95 text-[11px] uppercase text-charcoal-subtle">
+                                        <th class="whitespace-nowrap">Funnel</th>
+                                        <th class="whitespace-nowrap">Fase Peta Jalan</th>
+                                        <th>Topik &amp; Brief HTPC</th>
+                                        <th class="whitespace-nowrap">Platform</th>
+                                        <th class="whitespace-nowrap text-right">Views</th>
+                                        <th class="whitespace-nowrap text-right">Saves</th>
+                                        <th class="whitespace-nowrap text-right">Save Rate</th>
+                                        <th class="whitespace-nowrap text-right">Verdict</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for p in plans %}
+                                    <tr class="tracker-row border-sand-200/70 align-top hover:bg-sand-100/50"
+                                        data-phase="{% if p.roadmap_phase %}F{{ p.roadmap_phase.index }}{% else %}MANUAL{% endif %}"
+                                        data-funnel="{{ p.funnel_layer }}"
+                                        data-verdict="{% if p.views > 0 %}{{ p.verdict }}{% else %}BELUM_POSTING{% endif %}"
+                                        data-search="{{ p.topic|lower }} {{ p.hook_text|lower }} minggu {{ p.week_number|default:'' }}">
+                                        <td class="whitespace-nowrap">
+                                            <span class="badge badge-xs whitespace-nowrap border-0 font-mono font-bold
+                                                {% if p.funnel_layer == 'ENGAGEMENT' %}bg-sky-100 text-sky-900
+                                                {% elif p.funnel_layer == 'AUTHORITY' %}bg-sage-light text-sage
+                                                {% else %}bg-champagne-light text-sand-900{% endif %}">
+                                                {{ p.funnel_layer }}
+                                            </span>
+                                        </td>
+                                        <td class="whitespace-nowrap text-[11px] text-charcoal-muted">
+                                            {% if p.roadmap_phase %}
+                                            <span class="font-mono font-bold text-charcoal">F{{ p.roadmap_phase.index }}</span> · M{{ p.week_number }}
+                                            <div class="text-[10px] text-charcoal-subtle">{{ p.roadmap_phase.name }}</div>
+                                            {% else %}
+                                            <span class="badge badge-xs border border-sand-300 bg-white font-mono text-[10px]">Manual</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="min-w-[16rem] max-w-md">
+                                            <p class="font-bold text-charcoal">{{ p.topic }}</p>
+                                            {% if p.hook_text %}
+                                            <p class="mt-0.5 line-clamp-1 text-[11px] text-charcoal-muted">Hook: {{ p.hook_text }}</p>
+                                            {% endif %}
+                                            {% if p.tension_text or p.payoff_text or p.ctv_text %}
+                                            <details class="mt-1">
+                                                <summary class="cursor-pointer text-[10px] font-bold text-sage hover:underline">Detail HTPC</summary>
+                                                <div class="mt-1 space-y-0.5 rounded-xl border border-sand-200/80 bg-white/80 p-2 text-[11px] text-charcoal-muted">
+                                                    {% if p.hook_text %}<p><strong class="text-charcoal">Hook:</strong> {{ p.hook_text }}</p>{% endif %}
+                                                    {% if p.tension_text %}<p><strong class="text-charcoal">Tension:</strong> {{ p.tension_text }}</p>{% endif %}
+                                                    {% if p.payoff_text %}<p><strong class="text-charcoal">Payoff:</strong> {{ p.payoff_text }}</p>{% endif %}
+                                                    {% if p.ctv_text %}<p><strong class="text-charcoal">CTV:</strong> {{ p.ctv_text }}</p>{% endif %}
+                                                </div>
+                                            </details>
+                                            {% endif %}
+                                        </td>
+                                        <td class="whitespace-nowrap font-mono text-[11px]">
+                                            <span class="font-bold text-charcoal">{{ p.platform }}</span>
+                                            <div class="text-[10px] text-charcoal-subtle">{{ p.format_type }}</div>
+                                        </td>
+                                        <td class="whitespace-nowrap text-right font-mono">{{ p.views|intcomma }}</td>
+                                        <td class="whitespace-nowrap text-right font-mono">{{ p.saves|intcomma }}</td>
+                                        <td class="whitespace-nowrap text-right font-mono">{{ p.save_rate_pct }}%</td>
+                                        <td class="whitespace-nowrap text-right">
+                                            <span class="badge badge-xs whitespace-nowrap border-0 font-mono font-bold
+                                                {% if p.views == 0 %}bg-amber-100 text-amber-900
+                                                {% elif p.verdict == 'WINNING' %}bg-sage-light text-sage
+                                                {% elif p.verdict == 'GOOD' %}bg-champagne-light text-sand-900
+                                                {% elif p.verdict == 'STOP' %}bg-red-100 text-red-800
+                                                {% else %}bg-amber-100 text-amber-900{% endif %}">
+                                                {% if p.views > 0 %}{{ p.verdict }}{% else %}BELUM POSTING{% endif %}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr><td colspan="8" class="py-4 text-center text-charcoal-subtle">Belum ada data planner &amp; tracker.</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Reference Banks: Hook Bank, Idea Bank, CTA/CTV, Kamus -->
+                    <div class="grid gap-4 lg:grid-cols-2">
+                        <div class="rounded-2xl p-4 text-xs glass-recessed">
+                            <p class="eyebrow mb-2 text-[10px] text-sand-800">Hook Bank &amp; CTA/CTV Pilihan</p>
+                            <ul class="space-y-2 text-charcoal-muted">
+                                {% for h in hook_bank|slice:":4" %}
+                                <li class="rounded-xl border border-sand-200/80 bg-white/80 p-2.5">
+                                    <span class="font-mono text-[10px] font-bold text-sage">[{{ h.category }}]</span> {{ h.example }}
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        <div class="rounded-2xl p-4 text-xs glass-recessed">
+                            <p class="eyebrow mb-2 text-[10px] text-sage">Kamus Istilah &amp; Bank Ide</p>
+                            <ul class="space-y-2 text-charcoal-muted">
+                                {% for g in glossary_terms|slice:":4" %}
+                                <li class="rounded-xl border border-sand-200/80 bg-white/80 p-2.5">
+                                    <strong class="text-charcoal">{{ g.term }}:</strong> {{ g.meaning }}
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            {% endif %}
+
+            <!-- ========================================================== -->
+            <!-- CONTENT PLAN 1 TAHUN (52 minggu x 3 konten)                -->
+            <!-- ========================================================== -->
+            {% if active_tab == 'yearly' %}
+            <section class="card rounded-2xl glass-surface">
+                <div class="card-body gap-4 p-5">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <p class="eyebrow text-[10px] text-sage">Berbasis Hasil Analisis Ikigai &amp; Audience Profile</p>
+                            <h2 class="text-base font-extrabold text-charcoal">Content Plan 1 Tahun — {{ yearly_total }} Konten (3 per Minggu)</h2>
+                            <p class="text-[11px] text-charcoal-subtle">Setiap minggu: 1 Engagement, 1 Authority, 1 Sales dengan struktur HTPC.</p>
+                        </div>
+                        {% if is_admin %}
+                        <div class="flex gap-2">
+                            {% if yearly_total == 0 %}
+                            <button type="button" onclick="document.getElementById('yearlyConfirmModal').showModal()" class="btn btn-sm btn-charcoal-luxury gap-1.5">
+                                <i data-lucide="sparkles" class="h-4 w-4"></i>Generate Content Plan 1 Tahun
+                            </button>
+                            {% else %}
+                            <button type="button" onclick="document.getElementById('yearlyDeleteModal').showModal()" class="btn btn-sm rounded-xl border border-red-300 bg-white text-red-700 hover:bg-red-50">
+                                <i data-lucide="trash-2" class="h-4 w-4"></i>Hapus &amp; Generate Ulang
+                            </button>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    {% for month_num, items in yearly_months %}
+                    <details class="rounded-2xl p-3 glass-recessed" {% if forloop.first %}open{% endif %}>
+                        <summary class="cursor-pointer text-xs font-extrabold text-charcoal">Bulan {{ month_num }} · Minggu {{ items.0.week_number }} - {% with last=items|last %}{{ last.week_number }}{% endwith %}</summary>
+                        <div class="mt-3 overflow-x-auto">
+                            <table class="table table-xs w-full text-xs">
+                                <thead>
+                                    <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                        <th>Minggu</th><th>Funnel</th><th>Topik &amp; HTPC</th><th>Platform</th>{% if is_admin %}<th></th>{% endif %}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for p in items %}
+                                    <tr class="border-sand-200/70 align-top">
+                                        <td class="font-mono">{{ p.week_number }}<br><span class="text-[10px] text-charcoal-subtle">{{ p.scheduled_date|date:"d M Y" }}</span></td>
+                                        <td><span class="badge badge-xs border border-sand-300 bg-white font-mono text-charcoal">{{ p.funnel_layer }}</span></td>
+                                        <td class="max-w-md">
+                                            <p class="font-bold text-charcoal">{{ p.topic }}</p>
+                                            <p class="text-[11px] text-charcoal-muted"><strong>Hook:</strong> {{ p.hook_text }}</p>
+                                            <p class="text-[11px] text-charcoal-muted"><strong>Tension:</strong> {{ p.tension_text }}</p>
+                                            <p class="text-[11px] text-charcoal-muted"><strong>Payoff:</strong> {{ p.payoff_text }}</p>
+                                            <p class="text-[11px] text-charcoal-muted"><strong>CTV:</strong> {{ p.ctv_text }}</p>
+                                        </td>
+                                        <td class="font-mono">{{ p.platform }} · {{ p.format_type }}</td>
+                                        {% if is_admin %}
+                                        <td>
+                                            {% if p.funnel_layer == 'ENGAGEMENT' %}
+                                            <form method="post" action="{% url 'portal:toolkit_yearly_regenerate_week' %}" onsubmit="return confirm('Re-generate konten Minggu {{ p.week_number }}? Konten minggu ini akan diganti.');">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="tenant_slug" value="{{ active_tenant.slug }}" />
+                                                <input type="hidden" name="batch_id" value="{{ p.batch_id }}" />
+                                                <input type="hidden" name="week_number" value="{{ p.week_number }}" />
+                                                <button type="submit" class="btn btn-xs rounded-xl border border-sand-300 bg-white text-charcoal">Re-generate Minggu</button>
+                                            </form>
+                                            {% endif %}
+                                        </td>
+                                        {% endif %}
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+                    {% empty %}
+                    <p class="rounded-2xl p-6 text-center text-xs text-charcoal-subtle glass-recessed">
+                        Content Plan 1 Tahun belum dibuat.{% if not is_admin %} Admin MDT akan mempublikasikannya setelah analisis selesai.{% endif %}
+                    </p>
+                    {% endfor %}
+                </div>
+            </section>
+
+            {% endif %}
+        </main>
+        {% include "portal/partials/toolkit_yearly_modals.html" %}
+        {% include "portal/partials/toolkit_competitor_modals.html" %}
+
+        <footer class="px-3 pb-6 text-center text-[11px] text-charcoal-subtle sm:px-6">
+            PT Mustdhiya Teknologi Indonesia · NIB 1609260063203
+        </footer>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- SIDEBAR NAVIGATION (Identik dengan /dashboard/)                    -->
+    <!-- ================================================================== -->
+    <div class="drawer-side z-40">
+        <label for="dashboard-drawer" aria-label="Tutup menu" class="drawer-overlay"></label>
+        <aside class="flex min-h-full w-64 flex-col gap-5 border-r border-sand-300/60 bg-white/60 p-4 backdrop-blur-xl">
+            {% include "portal/partials/brand.html" with subtitle="Client Portal" %}
+
+            {% if is_admin %}
+            <form method="get" action="{% url 'portal:toolkit_dashboard' %}" class="space-y-1">
+                <input type="hidden" name="tab" value="{{ active_tab }}" />
+                <label for="tenantSelect" class="eyebrow block px-1">Tenant</label>
+                <select id="tenantSelect" name="tenant" onchange="this.form.submit()" class="select select-bordered select-sm w-full rounded-xl bg-white/80 text-xs font-semibold">
+                    {% for t in accessible_tenants %}
+                    <option value="{{ t.slug }}" {% if t.id == active_tenant.id %}selected{% endif %}>{{ t.company_name }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+            {% else %}
+            <div class="rounded-xl p-3 glass-recessed">
+                <p class="truncate text-xs font-semibold" title="{{ active_tenant.company_name }}">{{ active_tenant.company_name }}</p>
+                <p class="mt-0.5 text-[11px] text-charcoal-subtle">{{ active_tenant.package.name }}</p>
+            </div>
+            {% endif %}
+
+            <ul class="menu w-full gap-0.5 p-0 text-sm" id="sidebarMenu">
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#virtual-office" class="rounded-xl"><i data-lucide="monitor" class="h-4 w-4"></i>Virtual Office</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#business-dna" class="rounded-xl"><i data-lucide="compass" class="h-4 w-4"></i>Panduan Bisnis</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#overview" class="rounded-xl"><i data-lucide="layout-dashboard" class="h-4 w-4"></i>Overview</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#tickets" class="rounded-xl"><i data-lucide="list-checks" class="h-4 w-4"></i>Tiket</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#reports" class="rounded-xl"><i data-lucide="bar-chart-3" class="h-4 w-4"></i>Laporan</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#knowledge" class="rounded-xl"><i data-lucide="database" class="h-4 w-4"></i>Knowledge Base</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#omnichannel-cs" class="rounded-xl"><i data-lucide="messages-square" class="h-4 w-4"></i>Omnichannel CS</a></li>
+                <li><a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="filter" class="h-4 w-4 text-sage"></i>CS WA Funnel</a></li>
+                {% if user_role == 'SPOC_ADMIN' or user_role == 'OWNER' or user.is_superuser %}
+                <li><a href="{% url 'portal:socify_dashboard' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="sparkles" class="h-4 w-4 text-amber-700"></i>Socify SPOC</a></li>
+                <li><a href="{% url 'portal:feed_studio' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="layout-grid" class="h-4 w-4 text-sage"></i>AI Feed Studio</a></li>
+                {% endif %}
+                <li><a href="{% url 'portal:toolkit_dashboard' %}?tenant={{ active_tenant.slug }}" class="active rounded-xl !bg-charcoal !text-sand-50"><i data-lucide="radar" class="h-4 w-4 text-amber-300"></i>Content Toolkit &amp; AdSpy</a></li>
+                {% if is_admin %}
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#leads" class="rounded-xl"><i data-lucide="inbox" class="h-4 w-4"></i>Lead Masuk</a></li>
+                {% endif %}
+            </ul>
+
+            <div class="mt-auto border-t border-sand-200/80 pt-3">
+                <a href="{% url 'portal:landing' %}" class="btn btn-ghost btn-sm w-full justify-start gap-2 font-medium">
+                    <i data-lucide="globe" class="h-4 w-4"></i>Website
+                </a>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<!-- MODAL: AI AD ANALYZER & GENERATE SIMILAR AD -->
+<dialog id="adAnalyzerModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury max-w-2xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+            <div class="min-w-0">
+                <p id="modalAdAdvertiser" class="eyebrow text-[10px] text-sage">AI AD ANALYZER</p>
+                <h3 id="modalAdTitle" class="truncate text-base font-extrabold text-charcoal sm:text-lg">Bedah Strategi Iklan</h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+        <div class="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+            <div class="grid gap-3 text-xs sm:grid-cols-2">
+                <div class="rounded-xl p-3 glass-recessed"><strong class="text-charcoal">Hook:</strong><p id="mAdHook" class="mt-1 text-charcoal-muted"></p></div>
+                <div class="rounded-xl p-3 glass-recessed"><strong class="text-charcoal">Pain Point:</strong><p id="mAdPain" class="mt-1 text-charcoal-muted"></p></div>
+                <div class="rounded-xl p-3 glass-recessed"><strong class="text-charcoal">Desire:</strong><p id="mAdDesire" class="mt-1 text-charcoal-muted"></p></div>
+                <div class="rounded-xl p-3 glass-recessed"><strong class="text-charcoal">Marketing Angle:</strong><p id="mAdAngle" class="mt-1 text-charcoal-muted"></p></div>
+                <div class="rounded-xl p-3 glass-recessed"><strong class="text-charcoal">Copywriting:</strong><p id="mAdCopy" class="mt-1 text-charcoal-muted"></p></div>
+                <div class="rounded-xl p-3 glass-recessed"><strong class="text-charcoal">CTA:</strong><p id="mAdCta" class="mt-1 text-charcoal-muted"></p></div>
+                <div class="rounded-xl p-3 glass-recessed"><strong class="text-charcoal">Creative Strategy:</strong><p id="mAdCreative" class="mt-1 text-charcoal-muted"></p></div>
+                <div class="rounded-xl p-3 glass-recessed"><strong class="text-charcoal">Landing Page:</strong><p id="mAdLanding" class="mt-1 text-charcoal-muted"></p></div>
+            </div>
+            <div class="rounded-2xl border border-sage/30 bg-sage-light/60 p-3.5 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                    <strong class="text-sage">Konsep Iklan Serupa (Original Brand Anda)</strong>
+                    <button type="button" id="btnGenerateSimilarAd" class="btn btn-xs btn-charcoal-luxury rounded-xl">
+                        <i data-lucide="wand-sparkles" class="h-3 w-3 text-amber-300"></i>Generate Similar Ad
+                    </button>
+                </div>
+                <pre id="mAdSimilar" class="mt-2 whitespace-pre-line font-sans text-xs text-charcoal"></pre>
+            </div>
+        </div>
+        <div class="modal-footer-luxury flex justify-end px-5 py-3.5 sm:px-6">
+            <button type="button" onclick="document.getElementById('adAnalyzerModal').close()" class="btn btn-ghost btn-sm rounded-xl border border-sand-300 bg-white/80 px-4">Tutup</button>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+{% if is_admin %}
+<!-- MODAL ADMIN: TAMBAH & ANALISIS IKLAN (OTOMATIS / MANUAL) -->
+<dialog id="adminAddAdModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury max-w-xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">AdSpy Admin Intake</p>
+                <h3 class="truncate text-base font-extrabold text-charcoal sm:text-lg">Tambah Iklan &amp; Jalankan Analisis</h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+        <form method="post" action="{% url 'portal:toolkit_ad_save' %}?tenant={{ active_tenant.slug }}" class="flex flex-col text-xs">
+            {% csrf_token %}
+            <div class="space-y-3 px-5 py-5 sm:px-6">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <input type="text" name="ad_title" required placeholder="Judul Kampanye Iklan..." class="input field-luxury input-sm rounded-xl" />
+                    <input type="text" name="advertiser_name" required placeholder="Nama Advertiser / Kompetitor..." class="input field-luxury input-sm rounded-xl" />
+                    <select name="platform" class="select field-luxury select-sm rounded-xl">
+                        {% for c, l in ad_platform_choices %}<option value="{{ c }}">{{ l }}</option>{% endfor %}
+                    </select>
+                    <select name="ad_format" class="select field-luxury select-sm rounded-xl">
+                        {% for c, l in ad_format_choices %}<option value="{{ c }}">{{ l }}</option>{% endfor %}
+                    </select>
+                    <input type="text" name="niche" value="Health" placeholder="Niche..." class="input field-luxury input-sm rounded-xl" />
+                    <input type="number" name="active_days" value="18" placeholder="Hari aktif" class="input field-luxury input-sm rounded-xl" />
+                </div>
+                <label class="flex items-center gap-2"><input type="checkbox" name="is_trending" checked class="checkbox checkbox-xs" /><span>Tandai Trending Ads</span></label>
+            </div>
+            <div class="modal-footer-luxury flex justify-end gap-2 px-5 py-3.5 sm:px-6">
+                <button type="submit" name="action" value="manual" class="btn btn-sm rounded-xl border border-sand-300 bg-white text-charcoal">Simpan Manual</button>
+                <button type="submit" name="action" value="auto_analyze" class="btn btn-sm btn-charcoal-luxury rounded-xl">Simpan &amp; Analisis Otomatis AI</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- MODAL ADMIN: EDIT MANUAL PROFILE TOOLKIT -->
+<dialog id="adminManualProfileModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury max-w-xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">Toolkit Profile Curation</p>
+                <h3 class="truncate text-base font-extrabold text-charcoal sm:text-lg">Kurasi Manual Ikigai &amp; Audience Profile</h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+        <form method="post" action="{% url 'portal:toolkit_profile_update' %}?tenant={{ active_tenant.slug }}" class="flex flex-col text-xs">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="manual" />
+            <div class="space-y-3 px-5 py-5 sm:px-6">
+                <input type="text" name="niche_final" value="{{ toolkit_profile.niche_final }}" placeholder="Niche Final" class="input field-luxury input-sm w-full rounded-xl" />
+                <textarea name="core_value" rows="2" placeholder="Core Value Statement" class="textarea field-luxury w-full rounded-xl text-xs">{{ toolkit_profile.core_value }}</textarea>
+                <textarea name="persona_statement" rows="2" placeholder="Persona Statement" class="textarea field-luxury w-full rounded-xl text-xs">{{ toolkit_profile.persona_statement }}</textarea>
+            </div>
+            <div class="modal-footer-luxury flex justify-end gap-2 px-5 py-3.5 sm:px-6">
+                <button type="button" onclick="document.getElementById('adminManualProfileModal').close()" class="btn btn-ghost btn-sm rounded-xl border border-sand-300 bg-white/80 px-4">Batal</button>
+                <button type="submit" class="btn btn-sm btn-charcoal-luxury rounded-xl px-4">Simpan &amp; Publish ke Klien</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- MODAL ADMIN: TAMBAH PERFORMANCE TRACKER -->
+<dialog id="adminAddTrackerModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury max-w-xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">Performance Tracker Input</p>
+                <h3 class="truncate text-base font-extrabold text-charcoal sm:text-lg">Input Konten &amp; Performance Tracker</h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+        <form method="post" action="{% url 'portal:toolkit_tracker_save' %}?tenant={{ active_tenant.slug }}" class="flex flex-col text-xs">
+            {% csrf_token %}
+            <div class="space-y-3 px-5 py-5 sm:px-6">
+                <input type="text" name="topic" required placeholder="Topik konten..." class="input field-luxury input-sm w-full rounded-xl" />
+                <div class="grid grid-cols-3 gap-2.5">
+                    <select name="funnel_layer" class="select field-luxury select-sm rounded-xl">{% for c, l in plan_funnel_choices %}<option value="{{ c }}">{{ l }}</option>{% endfor %}</select>
+                    <input type="number" name="views" placeholder="Views" class="input field-luxury input-sm rounded-xl" value="0" />
+                    <input type="number" name="saves" placeholder="Saves" class="input field-luxury input-sm rounded-xl" value="0" />
+                </div>
+            </div>
+            <div class="modal-footer-luxury flex justify-end gap-2 px-5 py-3.5 sm:px-6">
+                <button type="button" onclick="document.getElementById('adminAddTrackerModal').close()" class="btn btn-ghost btn-sm rounded-xl border border-sand-300 bg-white/80 px-4">Batal</button>
+                <button type="submit" class="btn btn-sm rounded-xl border-0 bg-sage px-4 text-white">Simpan &amp; Hitung Verdict</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function getCookie(name) {
+        const cookies = document.cookie ? document.cookie.split(';') : [];
+        for (const raw of cookies) {
+            const c = raw.trim();
+            if (c.startsWith(name + '=')) return decodeURIComponent(c.slice(name.length + 1));
+        }
+        return '';
+    }
+
+    function openAdAnalyzerModal(adId) {
+        const el = document.getElementById('ad-data-' + adId);
+        if (!el) return;
+        const d = JSON.parse(el.textContent);
+        document.getElementById('modalAdAdvertiser').textContent = `${d.advertiser} · ${d.platform} · Opp. Score ${d.opportunity_score}/100`;
+        document.getElementById('modalAdTitle').textContent = d.title;
+        document.getElementById('mAdHook').textContent = d.ai_hook || '-';
+        document.getElementById('mAdPain').textContent = d.ai_pain_point || '-';
+        document.getElementById('mAdDesire').textContent = d.ai_desire || '-';
+        document.getElementById('mAdAngle').textContent = d.ai_marketing_angle || '-';
+        document.getElementById('mAdCopy').textContent = d.ai_copywriting || '-';
+        document.getElementById('mAdCta').textContent = d.ai_cta || '-';
+        document.getElementById('mAdCreative').textContent = d.ai_creative_strategy || '-';
+        document.getElementById('mAdLanding').textContent = d.ai_landing_page_analysis || '-';
+        document.getElementById('mAdSimilar').textContent = d.ai_similar_ad_concept || 'Klik Generate Similar Ad untuk membuat konsep original.';
+
+        document.getElementById('btnGenerateSimilarAd').onclick = async () => {
+            const res = await fetch(`/api/v1/toolkit/ads/${adId}/analyze/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                body: JSON.stringify({ mode: 'similar' }),
+            });
+            const out = await res.json();
+            if (res.ok && out.ok) {
+                document.getElementById('mAdSimilar').textContent = out.ai_similar_ad_concept;
+            }
+        };
+        document.getElementById('adAnalyzerModal').showModal();
+    }
+
+    async function toggleAdCollection(adId, btn) {
+        const res = await fetch(`/api/v1/toolkit/ads/${adId}/toggle-collection/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+        });
+        if (res.ok) window.location.reload();
+    }
+
+    document.querySelectorAll('#sidebarMenu a').forEach(function (link) {
+        link.addEventListener('click', function () {
+            const drawer = document.getElementById('dashboard-drawer');
+            if (drawer) drawer.checked = false;
+        });
+    });
+
+    (function initTrackerFilters() {
+        const phaseEl = document.getElementById('trackerPhaseFilter');
+        const funnelEl = document.getElementById('trackerFunnelFilter');
+        const verdictEl = document.getElementById('trackerVerdictFilter');
+        const searchEl = document.getElementById('trackerSearchInput');
+        const limitEl = document.getElementById('trackerLimitSelect');
+        const countEl = document.getElementById('trackerMatchCount');
+        const rows = Array.from(document.querySelectorAll('#trackerTable tbody tr.tracker-row'));
+        if (!phaseEl || !rows.length) return;
+
+        function applyTrackerFilters() {
+            const phase = phaseEl.value;
+            const funnel = funnelEl.value;
+            const verdict = verdictEl.value;
+            const q = (searchEl.value || '').trim().toLowerCase();
+            const limit = limitEl.value === 'ALL' ? Infinity : parseInt(limitEl.value, 10);
+
+            let matched = 0;
+            let shown = 0;
+            rows.forEach((row) => {
+                const okPhase = phase === 'ALL' || row.dataset.phase === phase;
+                const okFunnel = funnel === 'ALL' || row.dataset.funnel === funnel;
+                const okVerdict = verdict === 'ALL' || row.dataset.verdict === verdict;
+                const okSearch = !q || (row.dataset.search || '').includes(q);
+                const match = okPhase && okFunnel && okVerdict && okSearch;
+                if (match) {
+                    matched += 1;
+                    if (shown < limit) {
+                        row.classList.remove('hidden');
+                        shown += 1;
+                    } else {
+                        row.classList.add('hidden');
+                    }
+                } else {
+                    row.classList.add('hidden');
+                }
+            });
+            if (countEl) {
+                countEl.textContent = `Menampilkan ${shown} dari ${matched} konten`;
+            }
+        }
+
+        [phaseEl, funnelEl, verdictEl, limitEl].forEach((el) => el.addEventListener('change', applyTrackerFilters));
+        searchEl.addEventListener('input', applyTrackerFilters);
+        window.filterTrackerByPhase = function (phaseKey) {
+            phaseEl.value = phaseKey;
+            applyTrackerFilters();
+            document.getElementById('performanceTrackerSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+        applyTrackerFilters();
+    })();
+</script>
+{% endblock %}

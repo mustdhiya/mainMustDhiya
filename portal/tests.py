@@ -15,6 +15,11 @@ from .models import (
     SubscriptionPackage,
     Tenant,
     UsageQuota,
+    WhatsAppLead,
+    WhatsAppMessageLog,
+    ContentToolkitProfile,
+    AdSpyItem,
+    ToolkitContentPlan,
 )
 from .seed_data import ensure_seed_data
 
@@ -568,5 +573,520 @@ class OmnichannelAICSTests(TestCase):
         self.assertIn('$env.MDT_PORTAL_BASE_URL', raw_text)
         self.assertIn('$env.MDT_OMNICHANNEL_WEBHOOK_SECRET', raw_text)
         self.assertNotIn('mdt-dev-omnichannel-webhook-secret', raw_text)
+
+
+class CSWAFunnelAndN8nFlowiseTests(TestCase):
+    def setUp(self):
+        ensure_seed_data()
+        self.owner_estetika = User.objects.get(username='dr_hendra')
+        self.owner_dental = User.objects.get(username='drg_maya')
+        self.spoc_user = User.objects.get(username='fitri_spoc')
+        self.creative_user = User.objects.get(username='creative_lead')
+        self.tenant_estetika = Tenant.objects.get(slug='klinik-estetika-borneo')
+        self.tenant_dental = Tenant.objects.get(slug='borneo-dental-multi-branch')
+
+    def _assert_no_emojis(self, html_text: str):
+        for ch in html_text:
+            code = ord(ch)
+            self.assertFalse(
+                0x1F300 <= code <= 0x1FAFF or 0x2600 <= code <= 0x27BF,
+                f"Found disallowed emoji/symbol {repr(ch)} (U+{code:04X})",
+            )
+
+    def _sign_body(self, secret: str, raw_bytes: bytes) -> str:
+        import hashlib
+        import hmac
+        return hmac.new(secret.encode('utf-8'), raw_bytes, hashlib.sha256).hexdigest()
+
+    def test_n8n_webhook_hmac_validation_progressive_funnel_and_metadata_merge(self):
+        url = reverse('portal:api_cs_wa_n8n_sync')
+        payload = {
+            'phone_number': '0812-3456-7890',
+            'display_name': 'Aulia Putri',
+            'user_message': 'Halo kak, saya lulusan gap year mau tanya S1 Farmasi dan Gratispol.',
+            'ai_reply': 'Halo Kak Aulia! S1 Farmasi tersedia dan bisa ikut program Gratispol.',
+            'funnel_status': 'TERTARIK',
+            'confidence_score': 0.94,
+            'first_response_time_sec': 27,
+            'source_channel': 'OUTREACH_SMK',
+            'lead_metadata': {'segmen': 'gap_year', 'prodi': 'S1 Farmasi'},
+            'n8n_execution_id': 'exec-101',
+        }
+        raw_body = json.dumps(payload).encode('utf-8')
+
+        # 1. Missing signature -> 401
+        res_no_sig = self.client.post(
+            url,
+            data=raw_body,
+            content_type='application/json',
+            HTTP_X_TENANT_SLUG=self.tenant_estetika.slug,
+        )
+        self.assertEqual(res_no_sig.status_code, 401)
+
+        # 2. Invalid HMAC signature -> 403
+        res_bad_sig = self.client.post(
+            url,
+            data=raw_body,
+            content_type='application/json',
+            HTTP_X_TENANT_SLUG=self.tenant_estetika.slug,
+            HTTP_X_TENANT_API_KEY=self.tenant_estetika.api_key,
+            HTTP_X_MDT_SIGNATURE='deadbeefinvalid',
+        )
+        self.assertEqual(res_bad_sig.status_code, 403)
+
+        # 3. Valid HMAC signature -> 201 Created
+        sig = self._sign_body(self.tenant_estetika.webhook_secret, raw_body)
+        res_ok = self.client.post(
+            url,
+            data=raw_body,
+            content_type='application/json',
+            HTTP_X_TENANT_SLUG=self.tenant_estetika.slug,
+            HTTP_X_TENANT_API_KEY=self.tenant_estetika.api_key,
+            HTTP_X_MDT_SIGNATURE=sig,
+        )
+        self.assertEqual(res_ok.status_code, 201)
+        lead = WhatsAppLead.objects.get(tenant=self.tenant_estetika, phone_number='6281234567890')
+        self.assertEqual(lead.funnel_status, 'TERTARIK')
+        self.assertEqual(lead.handoff_status, 'AI_HANDLED')
+        self.assertEqual(lead.first_response_time_sec, 27)
+        self.assertEqual(lead.lead_metadata, {'segmen': 'gap_year', 'prodi': 'S1 Farmasi'})
+        self.assertEqual(lead.message_logs.count(), 2)
+
+        # 4. Second message: FRT should stay 27, metadata merges, funnel cannot downgrade
+        payload2 = {
+            'phone_number': '6281234567890',
+            'user_message': 'Minta link daftar & rekening pembayaran ya kak',
+            'ai_reply': 'Baik Kak, berikut link pendaftaran resmi.',
+            'funnel_status': 'SANGAT_TERTARIK',
+            'first_response_time_sec': 99,
+            'lead_metadata': {'gratispol_eligible': True},
+            'n8n_execution_id': 'exec-102',
+        }
+        raw_body2 = json.dumps(payload2).encode('utf-8')
+        sig2 = self._sign_body(self.tenant_estetika.webhook_secret, raw_body2)
+        res_ok2 = self.client.post(
+            url,
+            data=raw_body2,
+            content_type='application/json',
+            HTTP_X_TENANT_SLUG=self.tenant_estetika.slug,
+            HTTP_X_MDT_SIGNATURE=sig2,
+        )
+        self.assertEqual(res_ok2.status_code, 200)
+        lead.refresh_from_db()
+        self.assertEqual(lead.funnel_status, 'SANGAT_TERTARIK')
+        self.assertEqual(lead.first_response_time_sec, 27)
+        self.assertEqual(lead.lead_metadata['gratispol_eligible'], True)
+        self.assertEqual(lead.lead_metadata['prodi'], 'S1 Farmasi')
+
+    def test_low_confidence_auto_escalation_and_resolve_handoff(self):
+        url = reverse('portal:api_cs_wa_n8n_sync')
+        payload = {
+            'phone_number': '6281999888777',
+            'display_name': 'Rizky Pratama',
+            'user_message': 'Apakah KTP Kaltim 3 tahun bisa keringanan khusus?',
+            'ai_reply': 'Saya teruskan pertanyaan ini ke admin/SPOC kami ya Kak.',
+            'confidence_score': 0.72,
+            'first_response_time_sec': 45,
+        }
+        raw_body = json.dumps(payload).encode('utf-8')
+        sig = self._sign_body(self.tenant_estetika.webhook_secret, raw_body)
+        res = self.client.post(
+            url,
+            data=raw_body,
+            content_type='application/json',
+            HTTP_X_TENANT_SLUG=self.tenant_estetika.slug,
+            HTTP_X_MDT_SIGNATURE=sig,
+        )
+        self.assertEqual(res.status_code, 201)
+        lead = WhatsAppLead.objects.get(tenant=self.tenant_estetika, phone_number='6281999888777')
+        self.assertEqual(lead.handoff_status, 'PERLU_DI_UP')
+
+        # Resolve handoff
+        self.client.force_login(self.owner_estetika)
+        resolve_res = self.client.post(
+            reverse('portal:api_cs_wa_resolve_handoff', args=[lead.id]),
+            data=json.dumps({'human_reply': 'Sudah kami jelaskan syarat KTP Kaltim 3 tahun.'}),
+            content_type='application/json',
+        )
+        self.assertEqual(resolve_res.status_code, 200)
+        lead.refresh_from_db()
+        self.assertEqual(lead.handoff_status, 'RESOLVED')
+        self.assertTrue(lead.message_logs.filter(sender='HUMAN_AGENT').exists())
+
+    def test_multi_tenant_http_403_isolation_on_verify_closing_and_dashboard(self):
+        lead_estetika = WhatsAppLead.objects.filter(tenant=self.tenant_estetika).exclude(funnel_status='CLOSING').first()
+        self.assertIsNotNone(lead_estetika)
+
+        # Cross-tenant OWNER -> HTTP 403
+        self.client.force_login(self.owner_dental)
+        cross_res = self.client.post(reverse('portal:api_cs_wa_verify_closing', args=[lead_estetika.id]))
+        self.assertEqual(cross_res.status_code, 403)
+
+        # Cross-tenant dashboard URL -> HTTP 403
+        cross_dash = self.client.get(reverse('portal:cs_wa_funnel'), {'tenant': self.tenant_estetika.slug})
+        self.assertEqual(cross_dash.status_code, 403)
+
+        # CREATIVE_LEAD (not SPOC_ADMIN or OWNER) -> HTTP 403 on verify-closing
+        self.client.force_login(self.creative_user)
+        creative_res = self.client.post(reverse('portal:api_cs_wa_verify_closing', args=[lead_estetika.id]))
+        self.assertEqual(creative_res.status_code, 403)
+
+        # Same-tenant OWNER -> HTTP 200 and updates CLOSING
+        self.client.force_login(self.owner_estetika)
+        ok_res = self.client.post(reverse('portal:api_cs_wa_verify_closing', args=[lead_estetika.id]))
+        self.assertEqual(ok_res.status_code, 200)
+        lead_estetika.refresh_from_db()
+        self.assertEqual(lead_estetika.funnel_status, 'CLOSING')
+        self.assertEqual(lead_estetika.verified_by, self.owner_estetika)
+        self.assertIsNotNone(lead_estetika.verified_closing_at)
+
+    def test_cs_wa_funnel_dashboard_and_report_exports_render_cleanly(self):
+        self.client.force_login(self.owner_estetika)
+
+        dash_res = self.client.get(reverse('portal:cs_wa_funnel'))
+        self.assertEqual(dash_res.status_code, 200)
+        dash_html = dash_res.content.decode('utf-8')
+        self.assertIn('CS WA Lead Funnel', dash_html)
+        self.assertIn('Perlu Di-Up', dash_html)
+        self._assert_no_emojis(dash_html)
+
+        print_res = self.client.get(reverse('portal:cs_wa_report_print'))
+        self.assertEqual(print_res.status_code, 200)
+        print_html = print_res.content.decode('utf-8')
+        self.assertIn('Laporan Riset', print_html)
+        self._assert_no_emojis(print_html)
+
+        csv_res = self.client.get(reverse('portal:cs_wa_report_csv'))
+        self.assertEqual(csv_res.status_code, 200)
+        self.assertIn('text/csv', csv_res['Content-Type'])
+        csv_text = csv_res.content.decode('utf-8')
+        self.assertIn('LAPORAN RISET & INOVASI CS WHATSAPP AI', csv_text)
+
+
+class ContentToolkitAndAdSpyTests(TestCase):
+    def setUp(self):
+        ensure_seed_data()
+        self.owner_estetika = User.objects.get(username='dr_hendra')
+        self.owner_dental = User.objects.get(username='drg_maya')
+        self.spoc_user = User.objects.get(username='fitri_spoc')
+        self.creative_user = User.objects.get(username='creative_lead')
+        self.tenant_estetika = Tenant.objects.get(slug='klinik-estetika-borneo')
+        self.tenant_dental = Tenant.objects.get(slug='borneo-dental-multi-branch')
+
+    def _assert_no_emojis(self, html_text: str):
+        for ch in html_text:
+            code = ord(ch)
+            self.assertFalse(
+                0x1F300 <= code <= 0x1FAFF or 0x2600 <= code <= 0x27BF,
+                f"Found disallowed emoji/symbol {repr(ch)} (U+{code:04X})",
+            )
+
+    def test_subscribed_owner_can_view_published_toolkit_and_adspy_across_tabs_zero_emojis(self):
+        self.client.force_login(self.owner_estetika)
+        for tab in ('overview', 'explorer', 'trending', 'product', 'competitor', 'toolkit', 'collections'):
+            res = self.client.get(reverse('portal:toolkit_dashboard'), {'tab': tab})
+            self.assertEqual(res.status_code, 200)
+            html = res.content.decode('utf-8')
+            self.assertIn('ADSPY INTELLIGENCE', html)
+            self._assert_no_emojis(html)
+
+        print_res = self.client.get(reverse('portal:toolkit_report_print'))
+        self.assertEqual(print_res.status_code, 200)
+        self._assert_no_emojis(print_res.content.decode('utf-8'))
+
+        csv_res = self.client.get(reverse('portal:toolkit_report_csv'))
+        self.assertEqual(csv_res.status_code, 200)
+        self.assertIn('THE ULTIMATE CONTENT TOOLKIT & ADSPY INTELLIGENCE REPORT', csv_res.content.decode('utf-8'))
+
+    def test_owner_blocked_from_admin_analysis_actions_and_cross_tenant_403(self):
+        self.client.force_login(self.owner_estetika)
+        # Cross-tenant view -> 403
+        self.assertEqual(
+            self.client.get(reverse('portal:toolkit_dashboard'), {'tenant': self.tenant_dental.slug}).status_code,
+            403,
+        )
+        # Admin-only analysis mutations -> 403 for OWNER
+        self.assertEqual(
+            self.client.post(reverse('portal:toolkit_profile_update'), {'action': 'auto_analyze'}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse('portal:toolkit_ad_save'), {'ad_title': 'Test', 'advertiser_name': 'Adv'}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse('portal:toolkit_tracker_save'), {'action': 'recompute_verdicts'}).status_code,
+            403,
+        )
+
+    def test_admin_can_run_auto_and_manual_analysis_and_publish_to_client(self):
+        self.client.force_login(self.creative_user)
+
+        # 1. Admin auto-analyze Ikigai & ICP
+        res_auto_prof = self.client.post(
+            f"{reverse('portal:toolkit_profile_update')}?tenant={self.tenant_dental.slug}",
+            {'action': 'auto_analyze'},
+        )
+        self.assertEqual(res_auto_prof.status_code, 302)
+        prof = ContentToolkitProfile.objects.get(tenant=self.tenant_dental)
+        self.assertEqual(prof.analysis_mode, 'AUTO')
+        self.assertTrue(bool(prof.niche_final))
+
+        # 2. Admin adds ad & runs auto AI analyzer
+        res_ad = self.client.post(
+            f"{reverse('portal:toolkit_ad_save')}?tenant={self.tenant_dental.slug}",
+            {
+                'action': 'auto_analyze',
+                'ad_title': 'Aligner Transparan Cicilan 0%',
+                'advertiser_name': 'OrthoBright ID',
+                'platform': 'META',
+                'ad_format': 'VIDEO',
+                'niche': 'Dental',
+                'active_days': '21',
+                'creative_variations': '5',
+                'cta_count': '2',
+                'is_trending': 'on',
+                'is_published_to_client': 'on',
+            },
+        )
+        self.assertEqual(res_ad.status_code, 302)
+        ad = AdSpyItem.objects.get(tenant=self.tenant_dental, ad_title='Aligner Transparan Cicilan 0%')
+        self.assertEqual(ad.analysis_source, 'AUTO_AI')
+        self.assertGreater(ad.product_opportunity_score, 0)
+        self.assertTrue(bool(ad.ai_hook))
+
+        # 3. Admin adds Performance Tracker & auto-computes Verdict
+        res_tr = self.client.post(
+            f"{reverse('portal:toolkit_tracker_save')}?tenant={self.tenant_dental.slug}",
+            {
+                'topic': 'Edukasi Clear Aligner 30 Detik',
+                'funnel_layer': 'AUTHORITY',
+                'views': '10000',
+                'saves': '700',
+                'is_published_to_client': 'on',
+            },
+        )
+        self.assertEqual(res_tr.status_code, 302)
+        plan = ToolkitContentPlan.objects.get(tenant=self.tenant_dental, topic='Edukasi Clear Aligner 30 Detik')
+        self.assertEqual(plan.save_rate_pct, 7.0)
+
+        # 4. Subscribed Owner sees published ad and can generate similar ad & toggle collection
+        self.client.force_login(self.owner_dental)
+        dash_html = self.client.get(reverse('portal:toolkit_dashboard'), {'tab': 'explorer'}).content.decode('utf-8')
+        self.assertIn('Aligner Transparan Cicilan 0%', dash_html)
+
+        sim_res = self.client.post(
+            reverse('portal:api_toolkit_ad_analyze', args=[ad.id]),
+            data=json.dumps({'mode': 'similar'}),
+            content_type='application/json',
+        )
+        self.assertEqual(sim_res.status_code, 200)
+        self.assertIn('KONSEP ORIGINAL', sim_res.json()['ai_similar_ad_concept'])
+
+        col_res = self.client.post(reverse('portal:api_toolkit_ad_toggle_collection', args=[ad.id]))
+        self.assertEqual(col_res.status_code, 200)
+        ad.refresh_from_db()
+        self.assertTrue(ad.is_saved_collection)
+
+    def test_gemini_multi_key_failover_automatically_uses_backup_key(self):
+        import io
+        import os
+        import urllib.error
+        from unittest.mock import patch
+        from .services.ai_gateway import generate_gemini_json, get_gemini_api_keys
+
+        class _FakeResp:
+            def __init__(self, body_bytes):
+                self._body = body_bytes
+
+            def read(self):
+                return self._body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        calls = []
+
+        def _mock_urlopen(req, timeout=12.0):
+            key = req.headers.get('X-goog-api-key') or req.headers.get('x-goog-api-key')
+            calls.append(key)
+            if key == 'key-1':
+                raise urllib.error.HTTPError(req.full_url, 429, 'Quota exceeded', {}, io.BytesIO(b''))
+            if key == 'key-2':
+                raise urllib.error.URLError('Temporary network error')
+            payload = {
+                'candidates': [
+                    {'content': {'parts': [{'text': '{"niche_final": "Klinik Estetika Modern"}'}]}}
+                ]
+            }
+            return _FakeResp(json.dumps(payload).encode('utf-8'))
+
+        with patch.dict(os.environ, {'GEMINI_API_KEYS': 'key-1, key-2, key-3', 'GEMINI_API_KEY': 'key-2'}):
+            self.assertEqual(get_gemini_api_keys(), ['key-1', 'key-2', 'key-3'])
+            with patch('urllib.request.urlopen', side_effect=_mock_urlopen):
+                result = generate_gemini_json('Test failover')
+
+        self.assertEqual(calls, ['key-1', 'key-2', 'key-3'])
+        self.assertEqual(result, {'niche_final': 'Klinik Estetika Modern'})
+
+
+class PortalThemeConsistencyTests(TestCase):
+    """Verify Warm Alabaster Glassmorphism shell, print consistency, and zero emojis across portal pages."""
+
+    def setUp(self):
+        ensure_seed_data()
+        self.spoc_user = User.objects.get(username='fitri_spoc')
+        self.owner_estetika = User.objects.get(username='dr_hendra')
+        self.tenant_estetika = Tenant.objects.get(slug='klinik-estetika-borneo')
+
+    def _assert_no_emojis(self, html_text: str):
+        for ch in html_text:
+            code = ord(ch)
+            self.assertFalse(
+                0x1F300 <= code <= 0x1FAFF
+                or 0x2600 <= code <= 0x27BF
+                or 0xFE00 <= code <= 0xFE0F
+                or code == 0x200D,
+                f"Found disallowed emoji/symbol character {repr(ch)} (U+{code:04X})",
+            )
+
+    def test_all_dashboards_share_warm_alabaster_shell_and_zero_divergent_classes(self):
+        dashboard_urls = [
+            reverse('portal:dashboard'),
+            reverse('portal:toolkit_dashboard'),
+            reverse('portal:socify_dashboard'),
+            reverse('portal:cs_wa_funnel'),
+        ]
+        sub_dashboard_urls = dashboard_urls[1:]
+
+        required_shell_tokens = [
+            'data-theme="mdtglass"',
+            'drawer lg:drawer-open',
+            'id="dashboard-drawer"',
+            'glass-navbar',
+            'rounded-2xl',
+            'glass-surface',
+            'glass-elevated',
+            'glass-recessed',
+            'champagne-ribbon',
+            'btn-charcoal-luxury',
+            'data-lucide=',
+            'mdt_logo_icon.png',
+            'Must Dhiya',
+            'id="sidebarMenu"',
+            reverse('portal:logout'),
+            'PT Mustdhiya Teknologi Indonesia',
+        ]
+        disallowed_tokens = [
+            'id="portal-drawer"',
+            'for="portal-drawer"',
+            'bg-[#FAF8F5]',
+            'hero-showcase-dark',
+            'div-bento-card',
+            'sm:grid-cols-24',
+        ]
+
+        for user in (self.spoc_user, self.owner_estetika):
+            self.client.force_login(user)
+            for url in dashboard_urls:
+                res = self.client.get(url)
+                self.assertEqual(res.status_code, 200, f"Expected HTTP 200 for {user.username} on {url}")
+                html = res.content.decode('utf-8')
+                self._assert_no_emojis(html)
+                for token in required_shell_tokens:
+                    self.assertIn(token, html, f"Missing token {token!r} for {user.username} on {url}")
+
+            for url in sub_dashboard_urls:
+                res = self.client.get(url)
+                html = res.content.decode('utf-8')
+                self.assertIn('bg-white/60', html, f"Missing sidebar bg-white/60 on {url}")
+                self.assertIn('backdrop-blur-xl', html, f"Missing sidebar backdrop-blur-xl on {url}")
+                for bad in disallowed_tokens:
+                    self.assertNotIn(bad, html, f"Found disallowed token {bad!r} on {url}")
+
+    def test_sub_dashboard_interactive_anchors_and_tenant_switcher_preserved(self):
+        self.client.force_login(self.spoc_user)
+
+        # Toolkit anchors & admin modals + tenant switcher
+        tk_html = self.client.get(reverse('portal:toolkit_dashboard')).content.decode('utf-8')
+        for anchor in (
+            'id="tenantSelect"',
+            'id="adAnalyzerModal"',
+            'id="adminAddAdModal"',
+            'id="adminManualProfileModal"',
+            'id="adminAddTrackerModal"',
+            reverse('portal:toolkit_report_print'),
+            reverse('portal:toolkit_report_csv'),
+            reverse('portal:cs_wa_funnel'),
+            reverse('portal:socify_dashboard'),
+        ):
+            self.assertIn(anchor, tk_html)
+
+        # Socify anchors & modal + tenant switcher
+        soc_html = self.client.get(reverse('portal:socify_dashboard')).content.decode('utf-8')
+        for anchor in (
+            'id="tenantSelect"',
+            'id="socify-attribution"',
+            'id="socify-timeseries"',
+            'id="socify-extractor"',
+            'id="socify-kanban"',
+            'id="socify-strategist"',
+            'id="newContentModal"',
+            reverse('portal:socify_report_print'),
+            reverse('portal:socify_report_csv'),
+            reverse('portal:toolkit_dashboard'),
+            reverse('portal:cs_wa_funnel'),
+        ):
+            self.assertIn(anchor, soc_html)
+
+        # CS WA Funnel anchors & modal + tenant switcher + cross-links
+        cs_html = self.client.get(reverse('portal:cs_wa_funnel')).content.decode('utf-8')
+        for anchor in (
+            'id="tenantSelect"',
+            'id="leadChatModal"',
+            reverse('portal:cs_wa_report_print'),
+            reverse('portal:cs_wa_report_csv'),
+            reverse('portal:toolkit_dashboard'),
+            reverse('portal:socify_dashboard'),
+        ):
+            self.assertIn(anchor, cs_html)
+
+    def test_all_print_reports_share_warm_alabaster_theme_and_print_rules(self):
+        print_urls = [
+            reverse('portal:toolkit_report_print'),
+            reverse('portal:socify_report_print'),
+            reverse('portal:cs_wa_report_print'),
+        ]
+        required_print_tokens = [
+            'data-theme="mdtglass"',
+            'glass-navbar',
+            'champagne-ribbon',
+            'glass-elevated',
+            'glass-recessed',
+            'btn-charcoal-luxury',
+            'mdt_logo_icon.png',
+            'data-lucide=',
+            '@page',
+            '@media print',
+            'backdrop-filter: none',
+            'window.print()',
+            'PT Mustdhiya Teknologi Indonesia',
+        ]
+
+        for user in (self.spoc_user, self.owner_estetika):
+            self.client.force_login(user)
+            for url in print_urls:
+                res = self.client.get(url)
+                self.assertEqual(res.status_code, 200, f"Expected HTTP 200 for {user.username} on {url}")
+                html = res.content.decode('utf-8')
+                self._assert_no_emojis(html)
+                for token in required_print_tokens:
+                    self.assertIn(token, html, f"Missing print token {token!r} on {url}")
+                self.assertNotIn('text-blue-', html, f"Found off-palette text-blue- class on {url}")
+
+
 
 

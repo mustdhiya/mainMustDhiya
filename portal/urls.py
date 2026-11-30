@@ -1,11 +1,13 @@
-from django.urls import path
-from . import views, omnichannel_views
+from django.urls import include, path
+from . import views, omnichannel_views, cs_wa_views, toolkit_views, feed_studio_views
 
 app_name = 'portal'
 
 urlpatterns = [
     # 1. Public Marketing & Direct Response Funnel
     path('', views.landing_page_view, name='landing'),
+    path('portofolio-bukti-tf/', views.proof_portfolio_view, name='proof_portfolio'),
+    path('tim/<str:member_slug>/', views.team_portfolio_view, name='team_portfolio'),
     path('lead/submit/', views.submit_audit_lead_view, name='submit_lead'),
 
     # 2. Dedicated Multi-Tenant Login & Quick Demo Switcher
@@ -42,4 +44,46 @@ urlpatterns = [
     path('api/v1/omnichannel/configs/<int:pk>/', omnichannel_views.OmnichannelCSConfigDetailAPIView.as_view(), name='api_omnichannel_config_detail'),
     path('api/v1/omnichannel/sessions/', omnichannel_views.OmnichannelChatSessionListAPIView.as_view(), name='api_omnichannel_sessions'),
     path('api/v1/omnichannel/sessions/<int:pk>/', omnichannel_views.OmnichannelChatSessionDetailAPIView.as_view(), name='api_omnichannel_session_detail'),
+
+    # 6. Multi-Tenant CS WA Lead Funnel & n8n-Flowise Webhook Engine
+    path('dashboard/cs-wa-funnel/', cs_wa_views.cs_wa_funnel_view, name='cs_wa_funnel'),
+    path('dashboard/cs-wa-funnel/report/print/', cs_wa_views.cs_wa_report_print_view, name='cs_wa_report_print'),
+    path('dashboard/cs-wa-funnel/report/csv/', cs_wa_views.cs_wa_report_csv_view, name='cs_wa_report_csv'),
+    path('api/v1/cs-wa/webhooks/n8n-sync/', cs_wa_views.N8nFlowiseWebhookSyncAPIView.as_view(), name='api_cs_wa_n8n_sync'),
+    path('api/v1/cs-wa/leads/<int:lead_id>/verify-closing/', cs_wa_views.VerifyWhatsAppClosingAPIView.as_view(), name='api_cs_wa_verify_closing'),
+    path('api/v1/cs-wa/leads/<int:lead_id>/resolve-handoff/', cs_wa_views.ResolveWhatsAppHandoffAPIView.as_view(), name='api_cs_wa_resolve_handoff'),
+    path('api/v1/cs-wa/leads/<int:lead_id>/messages/', cs_wa_views.WhatsAppLeadMessagesAPIView.as_view(), name='api_cs_wa_lead_messages'),
+
+    # 7. Socify SPOC Content Analytics, Attribution & AI Strategist
+    path('', include('portal.socify_urls')),
+    path('', include('portal.socify_attribution_urls')),
+    path('', include('portal.socify_ai_urls')),
+    path('', include('portal.socify_ui_urls')),
+
+    # 8. The Ultimate Content Toolkit & All-in-One Ads Intelligence (AdSpy AI)
+    path('dashboard/toolkit/', toolkit_views.toolkit_dashboard_view, name='toolkit_dashboard'),
+    path('dashboard/toolkit/profile/update/', toolkit_views.toolkit_profile_update_view, name='toolkit_profile_update'),
+    path('dashboard/toolkit/ad/save/', toolkit_views.toolkit_ad_save_view, name='toolkit_ad_save'),
+    path('dashboard/toolkit/tracker/save/', toolkit_views.toolkit_tracker_save_view, name='toolkit_tracker_save'),
+    path('dashboard/toolkit/report/print/', toolkit_views.toolkit_report_print_view, name='toolkit_report_print'),
+    path('dashboard/toolkit/report/csv/', toolkit_views.toolkit_report_csv_view, name='toolkit_report_csv'),
+    path('api/v1/toolkit/ads/<int:ad_id>/analyze/', toolkit_views.AdSpyAnalyzeAPIView.as_view(), name='api_toolkit_ad_analyze'),
+    path('api/v1/toolkit/ads/<int:ad_id>/toggle-collection/', toolkit_views.AdSpyToggleCollectionAPIView.as_view(), name='api_toolkit_ad_toggle_collection'),
+
+    # 8b. Yearly Content Plan (Generate, Re-generate, Delete)
+    path('dashboard/toolkit/yearly/generate/', toolkit_views.toolkit_yearly_generate_view, name='toolkit_yearly_generate'),
+    path('dashboard/toolkit/yearly/progress/', toolkit_views.toolkit_yearly_progress_view, name='toolkit_yearly_progress'),
+    path('dashboard/toolkit/yearly/regenerate-week/', toolkit_views.toolkit_yearly_regenerate_week_view, name='toolkit_yearly_regenerate_week'),
+    path('dashboard/toolkit/yearly/delete/', toolkit_views.toolkit_yearly_delete_view, name='toolkit_yearly_delete'),
+
+    # 8c. AI Competitor Research (Generate & Progress)
+    path('dashboard/toolkit/competitor/generate/', toolkit_views.toolkit_competitor_generate_view, name='toolkit_competitor_generate'),
+    path('dashboard/toolkit/competitor/progress/', toolkit_views.toolkit_competitor_progress_view, name='toolkit_competitor_progress'),
+
+    # 9. AI Feed Studio Pro + Motion Feed + Poster Quota Enforcement
+    path('dashboard/feed-studio/', feed_studio_views.feed_studio_view, name='feed_studio'),
+    path('api/v1/feed-studio/save/', feed_studio_views.FeedStudioSaveAPIView.as_view(), name='api_feed_studio_save'),
+    path('api/v1/feed-studio/generate-batch/', feed_studio_views.FeedStudioGenerateBatchAPIView.as_view(), name='api_feed_studio_generate_batch'),
+    path('api/v1/feed-studio/generate-image/', feed_studio_views.FeedStudioGenerateSlideImageAPIView.as_view(), name='api_feed_studio_generate_image'),
+    path('api/v1/feed-studio/generate-motion/', feed_studio_views.FeedStudioGenerateMotionAPIView.as_view(), name='api_feed_studio_generate_motion'),
 ]

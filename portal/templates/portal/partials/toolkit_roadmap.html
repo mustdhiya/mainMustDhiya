@@ -1,0 +1,56 @@
+{% load humanize %}
+<section class="card rounded-2xl glass-surface">
+    <div class="card-body gap-4 p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <p class="eyebrow text-[10px] text-sage">Peta Jalan 1 Tahun · Berdasarkan Analisis Ikigai &amp; Audience Profile</p>
+                <h2 class="text-sm font-extrabold text-charcoal">Peta Jalan Konten: 4 Fase, 52 Minggu</h2>
+                <p class="text-[11px] text-charcoal-subtle">Setiap fase menghasilkan konten mingguan yang masuk ke Performance Tracker dan dinilai otomatis (Winning / Good / Optimasi / Stop).</p>
+            </div>
+            {% if is_admin %}
+            <div class="flex flex-wrap items-center gap-2">
+                {% if yearly_total == 0 or generation_state.status == 'running' %}
+                <button type="button" data-yearly-trigger-btn onclick="document.getElementById('yearlyConfirmModal').showModal()" class="btn btn-sm btn-charcoal-luxury gap-1.5">
+                    {% if generation_state.status == 'running' %}
+                    <span class="loading loading-spinner loading-xs"></span><span>Lihat Progres Generate</span>
+                    {% else %}
+                    <i data-lucide="map" class="h-4 w-4"></i><span>Generate Peta Jalan</span>
+                    {% endif %}
+                </button>
+                {% else %}
+                <a href="?tenant={{ active_tenant.slug }}&tab=yearly" class="btn btn-xs rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
+                    <i data-lucide="calendar-range" class="h-3.5 w-3.5"></i>Kelola 52 Minggu
+                </a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {% for ph in roadmap %}
+            <div class="flex flex-col justify-between rounded-2xl p-4 text-xs glass-recessed space-y-2.5">
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="badge badge-xs whitespace-nowrap border border-sand-300 bg-white font-mono font-bold text-charcoal">Fase {{ ph.index }}</span>
+                        <span class="whitespace-nowrap font-mono text-[10px] text-charcoal-subtle">Minggu {{ ph.start_week }}-{{ ph.end_week }}</span>
+                    </div>
+                    <p class="font-extrabold text-charcoal">{{ ph.name }}</p>
+                    {% if not compact %}<p class="text-[11px] text-charcoal-muted">{{ ph.theme }}</p>{% endif %}
+                    <p class="text-[11px] text-charcoal-subtle"><strong class="text-charcoal">Target:</strong> {{ ph.goal }}</p>
+                </div>
+                <div class="space-y-1.5 pt-1">
+                    <progress class="progress progress-success h-1.5 w-full" value="{{ ph.progress_pct }}" max="100"></progress>
+                    <div class="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] text-charcoal-subtle">
+                        <span>{{ ph.total }} konten · {{ ph.posted }} terukur</span>
+                        {% if compact and ph.total > 0 %}
+                        <button type="button" onclick="if (window.filterTrackerByPhase) window.filterTrackerByPhase('F{{ ph.index }}');" class="font-sans font-bold text-sage hover:underline">Filter Fase</button>
+                        {% endif %}
+                    </div>
+                    {% if ph.posted > 0 %}
+                    <p class="font-mono text-[10px] text-charcoal-subtle">{{ ph.winning }} winning · {{ ph.good }} good · {{ ph.stop }} stop</p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>

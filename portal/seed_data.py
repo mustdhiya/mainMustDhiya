@@ -14,6 +14,11 @@ from .models import (
     AuditLeadRequest,
     OmnichannelCSConfig,
     OmnichannelChatSession,
+    WhatsAppLead,
+    WhatsAppMessageLog,
+    ContentToolkitProfile,
+    AdSpyItem,
+    ToolkitContentPlan,
 )
 
 
@@ -1281,3 +1286,213 @@ def ensure_omnichannel_seed_data():
                             'ended_at': item['ended_at'],
                         },
                     )
+
+    ensure_cs_wa_funnel_seed_data()
+
+
+def ensure_cs_wa_funnel_seed_data():
+    """
+    Seed idempotent data CS WA Lead Funnel (4-Stage Funnel) & WhatsAppMessageLog
+    untuk demo tracking prospek n8n + Flowise RAG.
+    """
+    estetika = Tenant.objects.filter(slug='klinik-estetika-borneo').first()
+    if estetika and not WhatsAppLead.objects.filter(tenant=estetika).exists():
+        now_dt = timezone.localtime(timezone.now())
+        night_21 = now_dt.replace(hour=21, minute=15, second=0, microsecond=0)
+        night_23 = now_dt.replace(hour=23, minute=40, second=0, microsecond=0)
+        day_10 = now_dt.replace(hour=10, minute=20, second=0, microsecond=0)
+        day_14 = now_dt.replace(hour=14, minute=5, second=0, microsecond=0)
+
+        samples = [
+            {
+                'phone_number': '6281255001122',
+                'display_name': 'Nadia Kusuma',
+                'funnel_status': 'CLOSING',
+                'handoff_status': 'RESOLVED',
+                'confidence_score': 0.96,
+                'first_response_time_sec': 34,
+                'source_channel': 'META_ADS',
+                'lead_metadata': {'segmen': 'pasien_baru', 'layanan': 'Pico Laser + Skin Booster', 'kota': 'Samarinda'},
+                'ts': night_21,
+                'user_msg': 'Malam kak, mau booking Pico Laser + Skin Booster besok jam 10 sama dr. Hendra.',
+                'ai_msg': 'Selamat malam Kak Nadia! Slot jam 10.00 WITA besok tersedia. Paket bundling Rp 1.850.000 sudah kami kunci.',
+            },
+            {
+                'phone_number': '6281344889900',
+                'display_name': 'Rani Maharani',
+                'funnel_status': 'SANGAT_TERTARIK',
+                'handoff_status': 'PERLU_DI_UP',
+                'confidence_score': 0.78,
+                'first_response_time_sec': 48,
+                'source_channel': 'OUTREACH_APOTEK',
+                'lead_metadata': {'segmen': 'kulit_sensitif', 'layanan': 'Konsultasi Dokter Sp.DVE', 'kota': 'Balikpapan'},
+                'ts': night_23,
+                'user_msg': 'Kak saya lagi hamil 5 bulan, aman gak ya pakai treatment pencerah & berapa biaya cicilan?',
+                'ai_msg': 'Terima kasih Kak Rani. Untuk kondisi kehamilan, tim SPOC/Dokter kami akan mengonfirmasi protokol aman secara langsung.',
+            },
+            {
+                'phone_number': '6282199887766',
+                'display_name': 'Dina Anggraini',
+                'funnel_status': 'TERTARIK',
+                'handoff_status': 'AI_HANDLED',
+                'confidence_score': 0.92,
+                'first_response_time_sec': 29,
+                'source_channel': 'REFERRAL_MHS',
+                'lead_metadata': {'segmen': 'mahasiswa', 'layanan': 'Acne Peeling Basic', 'kota': 'Samarinda'},
+                'ts': day_10,
+                'user_msg': 'Kak kalau perawatan jerawat mahasiswa ada paket apa aja?',
+                'ai_msg': 'Halo Kak Dina! Kami ada paket Acne Peeling Basic mulai Rp 350.000 dengan konsultasi dokter.',
+            },
+            {
+                'phone_number': '6285211223344',
+                'display_name': 'Budi Santoso',
+                'funnel_status': 'MENJAWAB',
+                'handoff_status': 'AI_HANDLED',
+                'confidence_score': 0.90,
+                'first_response_time_sec': 41,
+                'source_channel': 'ORGANIC',
+                'lead_metadata': {'segmen': 'umum', 'layanan': 'Informasi Jam Buka', 'kota': 'Samarinda'},
+                'ts': day_14,
+                'user_msg': 'Halo klinik buka hari Minggu gak?',
+                'ai_msg': 'Halo Kak Budi, Klinik Estetika Borneo buka Senin–Minggu pukul 09.00–20.00 WITA.',
+            },
+        ]
+        for s in samples:
+            lead = WhatsAppLead.objects.create(
+                tenant=estetika,
+                phone_number=s['phone_number'],
+                display_name=s['display_name'],
+                funnel_status=s['funnel_status'],
+                handoff_status=s['handoff_status'],
+                confidence_score=s['confidence_score'],
+                first_response_time_sec=s['first_response_time_sec'],
+                source_channel=s['source_channel'],
+                lead_metadata=s['lead_metadata'],
+            )
+            WhatsAppMessageLog.objects.create(
+                lead=lead,
+                sender='USER',
+                message_text=s['user_msg'],
+                n8n_execution_id='seed-n8n-001',
+                timestamp=s['ts'],
+            )
+            WhatsAppMessageLog.objects.create(
+                lead=lead,
+                sender='AI_FLOWISE',
+                message_text=s['ai_msg'],
+                n8n_execution_id='seed-n8n-001',
+                timestamp=s['ts'] + timedelta(seconds=s['first_response_time_sec']),
+            )
+
+    dental = Tenant.objects.filter(slug='borneo-dental-multi-branch').first()
+    if dental and not WhatsAppLead.objects.filter(tenant=dental).exists():
+        d_lead = WhatsAppLead.objects.create(
+            tenant=dental,
+            phone_number='6281177889900',
+            display_name='Sinta Permata',
+            funnel_status='TERTARIK',
+            handoff_status='AI_HANDLED',
+            confidence_score=0.93,
+            first_response_time_sec=38,
+            source_channel='META_ADS',
+            lead_metadata={'layanan': 'Scaling & Bleaching', 'cabang': 'Samarinda Kota'},
+        )
+        WhatsAppMessageLog.objects.create(
+            lead=d_lead,
+            sender='USER',
+            message_text='Halo, promo scaling gigi bulan ini berapa?',
+            n8n_execution_id='seed-n8n-dental-001',
+        )
+
+    ensure_toolkit_adspy_seed_data()
+
+
+def ensure_toolkit_adspy_seed_data():
+    """Seed idempotent data awal The Ultimate Content Toolkit & AdSpy Intelligence per Tenant."""
+    from .services.toolkit_analyzer import (
+        auto_analyze_ad_spy_item,
+        auto_analyze_toolkit_profile,
+        recompute_tracker_verdicts,
+    )
+
+    estetika = Tenant.objects.filter(slug='klinik-estetika-borneo').first()
+    if estetika:
+        if not ContentToolkitProfile.objects.filter(tenant=estetika).exists():
+            auto_analyze_toolkit_profile(estetika, use_llm=False)
+
+        if not AdSpyItem.objects.filter(tenant=estetika).exists():
+            ad1 = AdSpyItem.objects.create(
+                tenant=estetika,
+                platform='META',
+                country='Indonesia',
+                niche='Beauty & Clinic',
+                ad_format='VIDEO',
+                status='ACTIVE',
+                is_trending=True,
+                period_bucket='7D',
+                advertiser_name='GlowDerma Jakarta',
+                brand_domain='glowderma.id',
+                ad_title='Skincare Brightening & Pico Laser 1x Sesi Terlihat Hasilnya',
+                product_name='Bundling Pico Laser + Skin Booster',
+                landing_page_url='https://glowderma.id/pico-laser',
+                active_days=24,
+                creative_variations=6,
+                cta_count=3,
+                engagement_score=88.0,
+                is_saved_collection=True,
+            )
+            auto_analyze_ad_spy_item(ad1, estetika, use_llm=False)
+
+            ad2 = AdSpyItem.objects.create(
+                tenant=estetika,
+                platform='TIKTOK',
+                country='Indonesia',
+                niche='Health',
+                ad_format='VIDEO',
+                status='ACTIVE',
+                is_trending=True,
+                period_bucket='24H',
+                advertiser_name='Aesthetic Lab Borneo',
+                brand_domain='aestheticlab.co.id',
+                ad_title='Stop Pakai Krim Abal-Abal! Cek Kondisi Kulit Gratis Dokter Sp.DVE',
+                product_name='Konsultasi & Acne Peeling',
+                landing_page_url='https://aestheticlab.co.id/acne',
+                active_days=16,
+                creative_variations=4,
+                cta_count=2,
+                engagement_score=82.0,
+            )
+            auto_analyze_ad_spy_item(ad2, estetika, use_llm=False)
+
+        if not ToolkitContentPlan.objects.filter(tenant=estetika).exists():
+            ToolkitContentPlan.objects.create(
+                tenant=estetika,
+                funnel_layer='AUTHORITY',
+                topic='Mitos Pico Laser Bikin Kulit Tipis — Penjelasan dr. Hendra Sp.DVE',
+                platform='IG + TikTok',
+                format_type='Reels',
+                status='POSTED',
+                hook_text='Banyak yang takut laser bikin kulit tipis — ini fakta medisnya.',
+                views=68000,
+                likes=4100,
+                comments=280,
+                shares=490,
+                saves=4200,
+                learning_notes='Save rate >6% — replikasi pola debunk mitos medis.',
+            )
+            ToolkitContentPlan.objects.create(
+                tenant=estetika,
+                funnel_layer='ENGAGEMENT',
+                topic='POV Pasien Pertama Kali Konsultasi Kulit Sensitif',
+                platform='TikTok',
+                format_type='Reels',
+                status='POSTED',
+                hook_text='POV: lo udah gonta-ganti skincare tapi flek masih bandel.',
+                views=24000,
+                likes=1200,
+                comments=95,
+                shares=110,
+                saves=620,
+                learning_notes='Engagement stabil; tingkatkan CTA ke booking WA.',
+            )
+            recompute_tracker_verdicts(estetika)

@@ -1,0 +1,671 @@
+{% extends "portal/base.html" %}
+{% load humanize static %}
+
+{% block title %}Socify SPOC Analytics &amp; AI Strategist — {{ active_tenant.company_name }}{% endblock %}
+
+{% block content %}
+<div class="drawer lg:drawer-open">
+    <input id="dashboard-drawer" type="checkbox" class="drawer-toggle" />
+
+    <!-- ================================================================== -->
+    <!-- MAIN CONTENT                                                       -->
+    <!-- ================================================================== -->
+    <div class="drawer-content flex min-h-screen min-w-0 flex-col">
+        <!-- Floating Glass Navbar (identik dengan /dashboard/) -->
+        <div class="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+            <header class="navbar glass-navbar min-h-14 gap-2 rounded-2xl px-2 sm:px-4">
+                <div class="flex min-w-0 flex-1 items-center gap-2">
+                    <label for="dashboard-drawer" class="btn btn-ghost btn-sm btn-square lg:hidden" aria-label="Buka menu">
+                        <i data-lucide="menu" class="h-5 w-5"></i>
+                    </label>
+                    <div class="min-w-0">
+                        <h1 class="truncate text-sm font-bold sm:text-base" title="{{ active_tenant.company_name }}">
+                            Socify SPOC Analytics — {{ active_tenant.company_name }}
+                        </h1>
+                        <p class="truncate text-[11px] text-charcoal-subtle">
+                            Content Analytics, Attribution &amp; AI Strategist · Zero-API Friction
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex shrink-0 items-center gap-1.5">
+                    <button type="button" onclick="document.getElementById('newContentModal').showModal()"
+                            class="btn btn-sm gap-1.5 rounded-full border border-sand-300 bg-white/90 px-3 text-xs font-bold text-charcoal hover:bg-white">
+                        <i data-lucide="plus" class="h-3.5 w-3.5 text-sage"></i>
+                        <span class="hidden md:inline">Konten Baru</span>
+                    </button>
+                    <a href="{% url 'portal:socify_report_print' %}?tenant={{ active_tenant.slug }}" target="_blank" rel="noopener"
+                       class="btn btn-sm btn-charcoal-luxury gap-1.5 px-3">
+                        <i data-lucide="printer" class="h-3.5 w-3.5 text-amber-300"></i>
+                        <span class="hidden sm:inline">Cetak Laporan (PDF)</span>
+                    </a>
+                    <a href="{% url 'portal:socify_report_csv' %}?tenant={{ active_tenant.slug }}"
+                       class="btn btn-sm gap-1.5 rounded-full border border-sand-300 bg-white/90 px-3 text-xs font-bold text-charcoal hover:bg-white">
+                        <i data-lucide="download" class="h-3.5 w-3.5 text-sage"></i>
+                        <span class="hidden md:inline">Export CSV</span>
+                    </a>
+                    <form method="post" action="{% url 'portal:socify_report_save_document' %}?tenant={{ active_tenant.slug }}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm gap-1.5 rounded-full border border-sand-300 bg-white/90 px-3 text-xs font-bold text-charcoal hover:bg-white">
+                            <i data-lucide="file-plus" class="h-3.5 w-3.5 text-sage"></i>
+                            <span class="hidden lg:inline">Simpan Laporan</span>
+                        </button>
+                    </form>
+
+                    <div class="dropdown dropdown-end">
+                        <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Menu akun">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-sand-200 text-xs font-bold text-sand-900">
+                                {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
+                            </span>
+                        </div>
+                        <ul tabindex="0" class="menu dropdown-content z-50 mt-2 w-60 rounded-2xl p-2 text-sm glass-elevated">
+                            <li class="menu-title min-w-0 px-3 pb-1">
+                                <span class="block truncate text-xs font-semibold text-charcoal">{{ request.user.get_full_name|default:request.user.username }}</span>
+                                <span class="block truncate text-[11px] font-normal text-charcoal-subtle">{{ user_role }}</span>
+                            </li>
+                            <li class="menu-title px-3 pt-2 text-[10px] uppercase text-charcoal-subtle">Ganti akun demo</li>
+                            <li><a href="{% url 'portal:demo_login' 'dr_hendra' %}"><i data-lucide="stethoscope" class="h-4 w-4"></i>Owner Klinik</a></li>
+                            <li><a href="{% url 'portal:demo_login' 'drg_maya' %}"><i data-lucide="building-2" class="h-4 w-4"></i>Owner Multi-Branch</a></li>
+                            <li><a href="{% url 'portal:demo_login' 'fitri_spoc' %}"><i data-lucide="shield-check" class="h-4 w-4"></i>Admin SPOC</a></li>
+                            <li class="mt-1 border-t border-sand-200 pt-1">
+                                <a href="{% url 'portal:logout' %}" class="text-red-700"><i data-lucide="log-out" class="h-4 w-4"></i>Keluar</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+        </div>
+
+        <main class="mx-auto w-full max-w-7xl flex-1 space-y-6 px-3 py-6 sm:px-6">
+            <!-- ========================================================== -->
+            <!-- 1. FULL-FUNNEL ATTRIBUTION KPI CARDS                       -->
+            <!-- ========================================================== -->
+            <section id="socify-attribution" aria-label="Full-Funnel Attribution KPI" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                <div class="card rounded-2xl glass-surface">
+                    <div class="card-body gap-1.5 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-charcoal-muted">Total Views</span>
+                            <i data-lucide="eye" class="h-4 w-4 text-charcoal"></i>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-charcoal">{{ attribution.totals.views|intcomma }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Engagement: <strong class="font-mono text-charcoal">{{ attribution.totals.engagement|intcomma }}</strong></p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl glass-surface">
+                    <div class="card-body gap-1.5 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-champagne-dark">Link Clicks</span>
+                            <i data-lucide="mouse-pointer-click" class="h-4 w-4 text-champagne-dark"></i>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-charcoal">{{ attribution.totals.clicks|intcomma }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Shortlink / UTM aktif</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl border border-sage/25 glass-surface">
+                    <div class="card-body gap-1.5 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-sage">WA Leads</span>
+                            <i data-lucide="message-circle" class="h-4 w-4 text-sage"></i>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-charcoal">{{ attribution.totals.wa_lead|intcomma }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Atribusi n8n + WA</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl border border-amber-300/60 glass-surface">
+                    <div class="card-body gap-1.5 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-amber-900">Meeting Booked</span>
+                            <i data-lucide="calendar-check" class="h-4 w-4 text-amber-800"></i>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-amber-900">{{ attribution.totals.meeting_booked|intcomma }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Kualifikasi prospek</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl border border-sage/30 glass-elevated">
+                    <div class="card-body gap-1.5 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-sage">Closed Won</span>
+                            <i data-lucide="badge-check" class="h-4 w-4 text-sage"></i>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-sage">{{ attribution.totals.closed_won|intcomma }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Konversi klien nyata</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl border border-champagne/40 glass-elevated">
+                    <div class="card-body gap-1.5 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-champagne-dark">Deal Value</span>
+                            <i data-lucide="wallet" class="h-4 w-4 text-champagne-dark"></i>
+                        </div>
+                        <p class="font-mono text-lg font-extrabold text-charcoal sm:text-xl">Rp {{ attribution.totals.total_deal_value|floatformat:0|intcomma }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Nilai revenue terhubung</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================================== -->
+            <!-- 2. TIME-SERIES GROWTH CHART + AI METRICS EXTRACTOR         -->
+            <!-- ========================================================== -->
+            <section class="grid gap-5 lg:grid-cols-12">
+                <!-- Time-Series Growth Chart (H+1, H+7, H+30) -->
+                <div id="socify-timeseries" class="card overflow-hidden rounded-2xl glass-elevated lg:col-span-6">
+                    <div class="champagne-ribbon h-1 w-full"></div>
+                    <div class="card-body gap-4 p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p class="eyebrow text-[10px] text-sage">Time-Series Growth Tracking</p>
+                                <h2 class="text-base font-extrabold text-charcoal">Grafik Pertumbuhan Konten (H+1, H+7, H+30)</h2>
+                            </div>
+                            <span class="badge badge-sm border border-sand-300 bg-white font-mono text-[11px] text-charcoal">{{ timeseries.series|length }} Konten Terukur</span>
+                        </div>
+
+                        <!-- Milestone Bars -->
+                        <div class="grid grid-cols-3 gap-3 rounded-2xl p-4 glass-recessed">
+                            {% for bar in timeseries.milestone_bars %}
+                            <div class="flex flex-col items-center gap-2">
+                                <div class="flex h-28 w-full items-end justify-center rounded-xl bg-white/80 p-2">
+                                    <div class="w-10 rounded-t-lg bg-sage transition-all" style="height: {{ bar.height_pct }}%;"></div>
+                                </div>
+                                <div class="text-center">
+                                    <p class="font-mono text-xs font-extrabold text-charcoal">{{ bar.label }}</p>
+                                    <p class="font-mono text-[11px] text-charcoal-subtle">{{ bar.views|intcomma }} views</p>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <!-- Per-content Time-Series Table -->
+                        <div class="space-y-2">
+                            {% for s in timeseries.series|slice:":4" %}
+                            <div class="rounded-xl p-3 text-xs glass-recessed">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="truncate font-bold text-charcoal">{{ s.title }}</span>
+                                    <span class="badge badge-xs border-0 bg-sand-200 font-mono text-[10px] uppercase">{{ s.platform }}</span>
+                                </div>
+                                <div class="mt-2 flex flex-wrap gap-2">
+                                    {% for pt in s.points %}
+                                    <span class="rounded-lg border border-sand-200 bg-white/80 px-2 py-1 font-mono text-[10px] text-charcoal">
+                                        <strong>{{ pt.day_bucket }}</strong>: {{ pt.views|intcomma }}v · {{ pt.retention_3s_pct|floatformat:0 }}% ret
+                                    </span>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% empty %}
+                            <p class="text-xs text-charcoal-subtle">Belum ada snapshot metrik time-series. Unggah screenshot/screen record Insight di panel Extractor.</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Metrics Extractor (Zero-API Friction) -->
+                <div id="socify-extractor" class="card overflow-hidden rounded-2xl glass-elevated lg:col-span-6">
+                    <div class="champagne-ribbon h-1 w-full"></div>
+                    <div class="card-body gap-4 p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p class="eyebrow text-[10px] text-sand-800">AI Metrics Extractor (Zero-API Friction)</p>
+                                <h2 class="text-base font-extrabold text-charcoal">Upload Screenshot / Screen Record Insight</h2>
+                            </div>
+                            <span class="badge badge-sm border border-sage/30 bg-sage-light font-mono text-[11px] font-bold text-sage">Auto-Match &amp; Quick Review</span>
+                        </div>
+
+                        <form id="extractorUploadForm" onsubmit="runSocifyExtractor(event)" class="space-y-3 rounded-2xl p-4 glass-recessed">
+                            <label class="block text-xs font-bold text-charcoal">
+                                Pilih 1–5 Screenshot (PNG/JPG/WEBP) atau Screen Record (MP4/MOV/WEBM)
+                            </label>
+                            <input id="extractorFilesInput" type="file" name="files" multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.webm"
+                                   class="file-input field-luxury file-input-sm w-full rounded-xl text-xs" required />
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[11px] text-charcoal-muted">Berjalan otomatis via Multimodal LLM atau fallback lokal terstruktur.</span>
+                                <button type="submit" id="extractorAnalyzeBtn" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-xl px-4 text-xs font-bold">
+                                    <i data-lucide="scan-line" class="h-3.5 w-3.5 text-amber-300"></i>
+                                    <span>Ekstrak Metrik AI</span>
+                                </button>
+                            </div>
+                        </form>
+
+                        <!-- Quick Review Panel -->
+                        <div id="extractorQuickReview" class="hidden space-y-3 rounded-2xl border border-sage/30 bg-sage-light/60 p-4 text-xs">
+                            <div class="flex items-center justify-between">
+                                <span class="font-extrabold text-charcoal">Quick Review — Konfirmasi &amp; Simpan ke Time-Series</span>
+                                <span id="qrConfidenceBadge" class="badge badge-xs border-0 bg-sage font-mono text-white">0.95</span>
+                            </div>
+                            <div class="grid gap-2 sm:grid-cols-2">
+                                <label class="form-control">
+                                    <span class="label-text text-[11px] font-bold">Konten Target</span>
+                                    <select id="qrContentSelect" class="select field-luxury select-xs rounded-lg">
+                                        {% for item in contents %}
+                                        <option value="{{ item.id }}">[{{ item.platform }}] {{ item.title }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </label>
+                                <label class="form-control">
+                                    <span class="label-text text-[11px] font-bold">Sumber Ekstraksi</span>
+                                    <input id="qrSourceInput" type="text" readonly class="input field-luxury input-xs rounded-lg font-mono" value="ai_screenshot" />
+                                </label>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                                <label class="form-control"><span class="label-text text-[10px]">Views</span><input id="qrViews" type="number" class="input field-luxury input-xs rounded-lg font-mono" value="0" /></label>
+                                <label class="form-control"><span class="label-text text-[10px]">Likes</span><input id="qrLikes" type="number" class="input field-luxury input-xs rounded-lg font-mono" value="0" /></label>
+                                <label class="form-control"><span class="label-text text-[10px]">Comments</span><input id="qrComments" type="number" class="input field-luxury input-xs rounded-lg font-mono" value="0" /></label>
+                                <label class="form-control"><span class="label-text text-[10px]">Shares</span><input id="qrShares" type="number" class="input field-luxury input-xs rounded-lg font-mono" value="0" /></label>
+                                <label class="form-control"><span class="label-text text-[10px]">Saves</span><input id="qrSaves" type="number" class="input field-luxury input-xs rounded-lg font-mono" value="0" /></label>
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="confirmSocifyExtractor()" class="btn btn-sm bg-sage text-white hover:bg-sage/90 gap-1.5 rounded-xl border-0 px-4 text-xs font-bold">
+                                    <i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i>
+                                    <span>Konfirmasi &amp; Simpan</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================================== -->
+            <!-- 3. KANBAN BOARD & CONTENT CALENDAR                         -->
+            <!-- ========================================================== -->
+            <section id="socify-kanban" class="card overflow-hidden rounded-2xl glass-elevated">
+                <div class="champagne-ribbon h-1 w-full"></div>
+                <div class="card-body gap-4 p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p class="eyebrow text-[10px] text-sage">Master Konten &amp; Produksi</p>
+                            <h2 class="text-base font-extrabold text-charcoal">Kanban Board &amp; Content Calendar ({{ contents|length }} Konten)</h2>
+                        </div>
+                        <div role="tablist" class="tabs tabs-boxed bg-white/50 p-1">
+                            <button type="button" role="tab" onclick="switchSocifyView('kanban', this)" class="tab tab-sm rounded-full text-xs font-bold tab-active !bg-charcoal !text-sand-50">Kanban Board</button>
+                            <button type="button" role="tab" onclick="switchSocifyView('calendar', this)" class="tab tab-sm rounded-full text-xs font-bold">Content Calendar</button>
+                        </div>
+                    </div>
+
+                    <!-- Kanban View -->
+                    <div id="socifyKanbanPanel" class="grid gap-3 md:grid-cols-5">
+                        {% for col in kanban_columns %}
+                        <div class="flex flex-col gap-2.5 rounded-2xl p-3 glass-recessed">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-extrabold uppercase tracking-wide text-charcoal">{{ col.label }}</span>
+                                <span class="badge badge-xs border-0 bg-charcoal font-mono text-sand-50">{{ col.count }}</span>
+                            </div>
+                            <div class="space-y-2">
+                                {% for item in col.items %}
+                                <div class="rounded-xl border border-sand-200/80 bg-white/85 p-3 text-xs shadow-sm">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <span class="badge badge-xs border border-sand-300 bg-sand-50 font-mono text-[10px] uppercase">{{ item.platform }}</span>
+                                        <span class="font-mono text-[10px] text-charcoal-subtle">{{ item.format }}</span>
+                                    </div>
+                                    <p class="mt-1.5 font-bold leading-snug text-charcoal">{{ item.title }}</p>
+                                    {% if item.hook_text %}
+                                    <p class="mt-1 line-clamp-2 text-[11px] text-charcoal-muted">{{ item.hook_text }}</p>
+                                    {% endif %}
+                                    <div class="mt-2 flex items-center justify-between border-t border-sand-100 pt-1.5 font-mono text-[10px] text-sage">
+                                        <span>/r/{{ item.utm_code }}/</span>
+                                        <span>{{ item.get_content_pillar_display }}</span>
+                                    </div>
+                                </div>
+                                {% empty %}
+                                <p class="py-4 text-center text-[11px] text-charcoal-subtle">Kosong</p>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Calendar View -->
+                    <div id="socifyCalendarPanel" class="hidden overflow-x-auto">
+                        <table class="table table-sm w-full">
+                            <thead>
+                                <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                    <th>Tanggal Terbit</th>
+                                    <th>Judul Konten</th>
+                                    <th>Platform &amp; Format</th>
+                                    <th>Pillar</th>
+                                    <th>Shortlink Atribusi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-xs">
+                                {% for item in calendar_items %}
+                                <tr class="border-sand-200/70">
+                                    <td class="font-mono">{{ item.scheduled_date|default:item.published_at|date:"d M Y"|default:"Terjadwal" }}</td>
+                                    <td class="font-bold text-charcoal">{{ item.title }}</td>
+                                    <td><span class="badge badge-xs border-0 bg-sand-200 font-mono uppercase">{{ item.platform }} · {{ item.format }}</span></td>
+                                    <td>{{ item.get_content_pillar_display }}</td>
+                                    <td class="font-mono text-sage">/r/{{ item.utm_code }}/</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="5" class="py-6 text-center text-charcoal-subtle">Belum ada konten terjadwal/terbit.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================================== -->
+            <!-- 4. AI STRATEGIST & ATTRIBUTION ROI TABLE                   -->
+            <!-- ========================================================== -->
+            <section class="grid gap-5 lg:grid-cols-12">
+                <!-- AI Strategist & Script Generator -->
+                <div id="socify-strategist" class="card overflow-hidden rounded-2xl glass-elevated lg:col-span-5">
+                    <div class="champagne-ribbon h-1 w-full"></div>
+                    <div class="card-body gap-4 p-5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <p class="eyebrow text-[10px] text-sage">Performance-Grounded RAG</p>
+                                <h2 class="text-base font-extrabold text-charcoal">AI Strategist &amp; Script Generator</h2>
+                            </div>
+                            <button type="button" onclick="evaluateSocifyPerformance()" class="btn btn-xs rounded-lg border border-sand-300 bg-white font-bold text-charcoal hover:bg-sand-100">
+                                <i data-lucide="refresh-cw" class="h-3 w-3 text-sage"></i>Evaluasi Memori
+                            </button>
+                        </div>
+
+                        <!-- Memory Badges -->
+                        <div class="space-y-1.5">
+                            {% for mem in memories|slice:":3" %}
+                            <div class="rounded-xl p-2.5 text-xs glass-recessed">
+                                <div class="flex items-center justify-between">
+                                    <span class="badge badge-xs border-0 font-mono font-bold
+                                        {% if mem.performance_tier == 'top_performer' %}bg-sage-light text-sage
+                                        {% elif mem.performance_tier == 'underperformer' %}bg-amber-100 text-amber-900
+                                        {% else %}bg-sand-200 text-sand-900{% endif %}">{{ mem.get_performance_tier_display }}</span>
+                                    {% if mem.content %}<span class="truncate pl-2 font-semibold text-charcoal">{{ mem.content.title }}</span>{% endif %}
+                                </div>
+                                <p class="mt-1 text-[11px] text-charcoal-muted">{{ mem.insight_summary }}</p>
+                            </div>
+                            {% empty %}
+                            <p class="text-xs text-charcoal-subtle">Klik "Evaluasi Memori" untuk mengklasifikasikan Top Performer &amp; Underperformer.</p>
+                            {% endfor %}
+                        </div>
+
+                        <!-- Script Generator Form -->
+                        <form onsubmit="generateSocifyScript(event)" class="space-y-2.5 border-t border-sand-200 pt-3">
+                            <div class="grid grid-cols-2 gap-2">
+                                <select id="genPlatform" class="select field-luxury select-xs rounded-lg font-semibold">
+                                    {% for p_code, p_label in platform_choices %}<option value="{{ p_code }}">{{ p_label }}</option>{% endfor %}
+                                </select>
+                                <select id="genPillar" class="select field-luxury select-xs rounded-lg font-semibold">
+                                    {% for pil_code, pil_label in pillar_choices %}<option value="{{ pil_code }}">{{ pil_label }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <input id="genTopic" type="text" required placeholder="Topik konten / promo baru..." class="input field-luxury input-xs w-full rounded-lg" />
+                            <button type="submit" class="btn btn-sm btn-charcoal-luxury w-full gap-1.5 rounded-xl text-xs font-bold">
+                                <i data-lucide="wand-sparkles" class="h-3.5 w-3.5 text-amber-300"></i>
+                                <span>Generate Ide &amp; Skrip Berbasis Data</span>
+                            </button>
+                        </form>
+
+                        <div id="genResultBox" class="hidden space-y-2 rounded-2xl border border-sage/30 bg-sage-light/60 p-3.5 text-xs">
+                            <p id="genResultHook" class="font-extrabold text-charcoal"></p>
+                            <p id="genResultScript" class="whitespace-pre-line text-[11px] leading-relaxed text-charcoal-muted"></p>
+                            <p id="genResultReason" class="border-t border-sage/20 pt-2 text-[11px] font-semibold text-sage"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Attribution ROI Score Table -->
+                <div class="card overflow-hidden rounded-2xl glass-elevated lg:col-span-7">
+                    <div class="champagne-ribbon h-1 w-full"></div>
+                    <div class="card-body gap-3 p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p class="eyebrow text-[10px] text-sage">ROI Score: Views &rarr; Engagement &rarr; Leads &rarr; Closing</p>
+                                <h2 class="text-base font-extrabold text-charcoal">Peringkat Atribusi &amp; ROI Konten</h2>
+                            </div>
+                            <span class="font-mono text-xs text-charcoal-subtle">Webhook: <code class="text-charcoal">/api/v1/attribution/</code></span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="table table-sm w-full">
+                                <thead>
+                                    <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                        <th>Konten</th>
+                                        <th class="text-right">Views</th>
+                                        <th class="text-right">Clicks</th>
+                                        <th class="text-right">WA Leads</th>
+                                        <th class="text-right">Closing</th>
+                                        <th class="text-right">Deal Value</th>
+                                        <th class="text-right">ROI Score</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-xs">
+                                    {% for row in attribution.contents %}
+                                    <tr class="border-sand-200/70">
+                                        <td>
+                                            <p class="font-bold text-charcoal">{{ row.title }}</p>
+                                            <p class="font-mono text-[10px] text-charcoal-subtle">{{ row.platform }} · /r/{{ row.utm_code }}/</p>
+                                        </td>
+                                        <td class="text-right font-mono">{{ row.views|intcomma }}</td>
+                                        <td class="text-right font-mono">{{ row.clicks }}</td>
+                                        <td class="text-right font-mono font-bold text-champagne-dark">{{ row.wa_lead }}</td>
+                                        <td class="text-right font-mono font-bold text-sage">{{ row.closed_won }}</td>
+                                        <td class="text-right font-mono">Rp {{ row.total_deal_value|floatformat:0|intcomma }}</td>
+                                        <td class="text-right">
+                                            <span class="badge badge-sm border-0 bg-charcoal font-mono font-bold text-amber-200">{{ row.roi_score }}</span>
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr><td colspan="7" class="py-6 text-center text-charcoal-subtle">Belum ada data konten untuk dihitung ROI-nya.</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="px-3 pb-6 text-center text-[11px] text-charcoal-subtle sm:px-6">
+            PT Mustdhiya Teknologi Indonesia · NIB 1609260063203
+        </footer>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- SIDEBAR NAVIGATION                                                 -->
+    <!-- ================================================================== -->
+    <div class="drawer-side z-40">
+        <label for="dashboard-drawer" aria-label="Tutup menu" class="drawer-overlay"></label>
+        <aside class="flex min-h-full w-64 flex-col gap-5 border-r border-sand-300/60 bg-white/60 p-4 backdrop-blur-xl">
+            {% include "portal/partials/brand.html" with subtitle="Client Portal" %}
+
+            {% if is_spoc %}
+            <form method="get" action="{% url 'portal:socify_dashboard' %}" class="space-y-1">
+                <label for="tenantSelect" class="eyebrow block px-1">Tenant</label>
+                <select id="tenantSelect" name="tenant" onchange="this.form.submit()" class="select select-bordered select-sm w-full rounded-xl bg-white/80 text-xs font-semibold">
+                    {% for t in accessible_tenants %}
+                    <option value="{{ t.slug }}" {% if t.id == active_tenant.id %}selected{% endif %}>{{ t.company_name }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+            {% else %}
+            <div class="rounded-xl p-3 glass-recessed">
+                <p class="truncate text-xs font-semibold" title="{{ active_tenant.company_name }}">{{ active_tenant.company_name }}</p>
+                <p class="mt-0.5 text-[11px] text-charcoal-subtle">{{ active_tenant.package.name }}</p>
+            </div>
+            {% endif %}
+
+            <ul class="menu w-full gap-0.5 p-0 text-sm" id="sidebarMenu">
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#virtual-office" class="rounded-xl"><i data-lucide="monitor" class="h-4 w-4"></i>Virtual Office</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#business-dna" class="rounded-xl"><i data-lucide="compass" class="h-4 w-4"></i>Panduan Bisnis</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#overview" class="rounded-xl"><i data-lucide="layout-dashboard" class="h-4 w-4"></i>Overview</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#tickets" class="rounded-xl"><i data-lucide="list-checks" class="h-4 w-4"></i>Tiket</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#reports" class="rounded-xl"><i data-lucide="bar-chart-3" class="h-4 w-4"></i>Laporan</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#knowledge" class="rounded-xl"><i data-lucide="database" class="h-4 w-4"></i>Knowledge Base</a></li>
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#omnichannel-cs" class="rounded-xl"><i data-lucide="messages-square" class="h-4 w-4"></i>Omnichannel CS</a></li>
+                <li><a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="filter" class="h-4 w-4 text-sage"></i>CS WA Funnel</a></li>
+                <li><a href="{% url 'portal:socify_dashboard' %}?tenant={{ active_tenant.slug }}" class="active rounded-xl !bg-charcoal !text-sand-50"><i data-lucide="sparkles" class="h-4 w-4 text-amber-300"></i>Socify SPOC</a></li>
+                <li><a href="{% url 'portal:feed_studio' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="layout-grid" class="h-4 w-4 text-sage"></i>AI Feed Studio</a></li>
+                <li><a href="{% url 'portal:toolkit_dashboard' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="radar" class="h-4 w-4 text-indigo-700"></i>Content Toolkit &amp; AdSpy</a></li>
+                {% if is_spoc %}
+                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#leads" class="rounded-xl"><i data-lucide="inbox" class="h-4 w-4"></i>Lead Masuk</a></li>
+                {% endif %}
+            </ul>
+
+            <div class="mt-auto border-t border-sand-200/80 pt-3">
+                <a href="{% url 'portal:landing' %}" class="btn btn-ghost btn-sm w-full justify-start gap-2 font-medium">
+                    <i data-lucide="globe" class="h-4 w-4"></i>Website
+                </a>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<!-- MODAL: NEW CONTENT ITEM -->
+<dialog id="newContentModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury max-w-lg overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">Master Konten Socify</p>
+                <h3 class="truncate text-base font-extrabold text-charcoal sm:text-lg">Tambah Konten Baru</h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+        <form onsubmit="createSocifyContent(event)" class="flex flex-col text-xs">
+            <div class="space-y-3 px-5 py-5 sm:px-6">
+                <input id="newTitle" type="text" required placeholder="Judul konten..." class="input field-luxury input-sm w-full rounded-xl" />
+                <div class="grid grid-cols-3 gap-2">
+                    <select id="newPlatform" class="select field-luxury select-xs rounded-xl">{% for c, l in platform_choices %}<option value="{{ c }}">{{ l }}</option>{% endfor %}</select>
+                    <select id="newPillar" class="select field-luxury select-xs rounded-xl">{% for c, l in pillar_choices %}<option value="{{ c }}">{{ l }}</option>{% endfor %}</select>
+                    <select id="newFormat" class="select field-luxury select-xs rounded-xl">{% for c, l in format_choices %}<option value="{{ c }}">{{ l }}</option>{% endfor %}</select>
+                </div>
+                <input id="newHook" type="text" placeholder="Hook 3 detik pertama..." class="input field-luxury input-sm w-full rounded-xl" />
+                <textarea id="newScript" rows="3" placeholder="Isi skrip konten..." class="textarea field-luxury w-full rounded-xl text-xs"></textarea>
+            </div>
+            <div class="modal-footer-luxury flex justify-end gap-2 px-5 py-3.5 sm:px-6">
+                <button type="button" onclick="document.getElementById('newContentModal').close()" class="btn btn-ghost btn-sm rounded-xl border border-sand-300 bg-white/80 px-4">Batal</button>
+                <button type="submit" class="btn btn-sm btn-charcoal-luxury rounded-xl px-5">Simpan Konten</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const ACTIVE_TENANT_SLUG = "{{ active_tenant.slug|escapejs }}";
+    let lastExtractedRawJson = {};
+
+    function getCookie(name) {
+        const cookies = document.cookie ? document.cookie.split(';') : [];
+        for (const raw of cookies) {
+            const c = raw.trim();
+            if (c.startsWith(name + '=')) return decodeURIComponent(c.slice(name.length + 1));
+        }
+        return '';
+    }
+
+    function switchSocifyView(mode, btn) {
+        document.getElementById('socifyKanbanPanel').classList.toggle('hidden', mode !== 'kanban');
+        document.getElementById('socifyCalendarPanel').classList.toggle('hidden', mode !== 'calendar');
+        btn.parentElement.querySelectorAll('.tab').forEach((t) => {
+            t.classList.remove('tab-active', '!bg-charcoal', '!text-sand-50');
+        });
+        btn.classList.add('tab-active', '!bg-charcoal', '!text-sand-50');
+    }
+
+    async function createSocifyContent(ev) {
+        ev.preventDefault();
+        const res = await fetch(`/api/v1/socify/contents/?tenant=${encodeURIComponent(ACTIVE_TENANT_SLUG)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+            body: JSON.stringify({
+                title: document.getElementById('newTitle').value,
+                platform: document.getElementById('newPlatform').value,
+                content_pillar: document.getElementById('newPillar').value,
+                format: document.getElementById('newFormat').value,
+                hook_text: document.getElementById('newHook').value,
+                script_body: document.getElementById('newScript').value,
+                status: 'idea',
+            }),
+        });
+        if (res.ok) window.location.reload();
+    }
+
+    async function runSocifyExtractor(ev) {
+        ev.preventDefault();
+        const files = document.getElementById('extractorFilesInput').files;
+        if (!files.length) return;
+        const fd = new FormData();
+        for (const f of files) fd.append('files', f);
+
+        const res = await fetch(`/api/v1/socify/extractor/analyze/?tenant=${encodeURIComponent(ACTIVE_TENANT_SLUG)}`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCookie('csrftoken') },
+            body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) return;
+
+        const m = data.metrics || {};
+        lastExtractedRawJson = data;
+        document.getElementById('qrViews').value = m.views || 0;
+        document.getElementById('qrLikes').value = m.likes || 0;
+        document.getElementById('qrComments').value = m.comments || 0;
+        document.getElementById('qrShares').value = m.shares || 0;
+        document.getElementById('qrSaves').value = m.saves || 0;
+        document.getElementById('qrSourceInput').value = data.extraction_source || 'ai_screenshot';
+        document.getElementById('qrConfidenceBadge').textContent = data.confidence_score || '0.90';
+        if (data.candidates && data.candidates.length) {
+            document.getElementById('qrContentSelect').value = String(data.candidates[0].content_id);
+        }
+        document.getElementById('extractorQuickReview').classList.remove('hidden');
+    }
+
+    async function confirmSocifyExtractor() {
+        const res = await fetch(`/api/v1/socify/extractor/confirm/?tenant=${encodeURIComponent(ACTIVE_TENANT_SLUG)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+            body: JSON.stringify({
+                content_id: parseInt(document.getElementById('qrContentSelect').value, 10),
+                views: parseInt(document.getElementById('qrViews').value || '0', 10),
+                likes: parseInt(document.getElementById('qrLikes').value || '0', 10),
+                comments: parseInt(document.getElementById('qrComments').value || '0', 10),
+                shares: parseInt(document.getElementById('qrShares').value || '0', 10),
+                saves: parseInt(document.getElementById('qrSaves').value || '0', 10),
+                extraction_source: document.getElementById('qrSourceInput').value,
+                raw_ai_json: lastExtractedRawJson,
+            }),
+        });
+        if (res.ok) window.location.reload();
+    }
+
+    async function evaluateSocifyPerformance() {
+        const res = await fetch(`/api/v1/socify/strategist/evaluate/?tenant=${encodeURIComponent(ACTIVE_TENANT_SLUG)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+            body: JSON.stringify({}),
+        });
+        if (res.ok) window.location.reload();
+    }
+
+    async function generateSocifyScript(ev) {
+        ev.preventDefault();
+        const res = await fetch(`/api/v1/socify/strategist/generate/?tenant=${encodeURIComponent(ACTIVE_TENANT_SLUG)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+            body: JSON.stringify({
+                platform: document.getElementById('genPlatform').value,
+                content_pillar: document.getElementById('genPillar').value,
+                topic: document.getElementById('genTopic').value,
+            }),
+        });
+        const data = await res.json();
+        if (!res.ok) return;
+        document.getElementById('genResultHook').textContent = data.hook_text || data.title || 'Ide Konten';
+        document.getElementById('genResultScript').textContent = data.script_body || '';
+        document.getElementById('genResultReason').textContent = data.rationale || '';
+        document.getElementById('genResultBox').classList.remove('hidden');
+    }
+
+    document.querySelectorAll('#sidebarMenu a').forEach(function (link) {
+        link.addEventListener('click', function () {
+            const drawer = document.getElementById('dashboard-drawer');
+            if (drawer) drawer.checked = false;
+        });
+    });
+</script>
+{% endblock %}

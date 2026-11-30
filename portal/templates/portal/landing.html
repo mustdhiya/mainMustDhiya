@@ -64,7 +64,7 @@
 <!-- ===================================================================== -->
 <div class="sticky top-3 z-40 mx-auto max-w-7xl px-3 sm:px-6">
     <header class="navbar glass-navbar min-h-14 gap-2 rounded-2xl border border-sand-300/70 px-2.5 sm:px-5">
-        <div class="flex min-w-0 flex-1 items-center gap-1.5">
+        <div class="flex shrink-0 items-center gap-1.5">
             <div class="dropdown lg:hidden">
                 <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" aria-label="Buka menu navigasi">
                     <i data-lucide="menu" class="h-5 w-5"></i>
@@ -76,6 +76,9 @@
                     <li><a href="#kalkulator"><i data-lucide="calculator" class="h-4 w-4 text-sand-700"></i>Kalkulator TCO</a></li>
                     <li><a href="#komparasi"><i data-lucide="table-2" class="h-4 w-4 text-sand-700"></i>Komparasi Solusi</a></li>
                     <li><a href="#paket"><i data-lucide="package-check" class="h-4 w-4 text-sand-700"></i>Paket Retainer</a></li>
+                    <li><a href="#tentang"><i data-lucide="users" class="h-4 w-4 text-sage"></i>Tentang Kami</a></li>
+                    <li><a href="#bukti-pendapatan"><i data-lucide="badge-dollar-sign" class="h-4 w-4 text-sage"></i>Penghasilan &amp; Bukti TF</a></li>
+                    <li><a href="{% url 'portal:proof_portfolio' %}"><i data-lucide="folder-check" class="h-4 w-4 text-sand-700"></i>Galeri Portofolio Lengkap</a></li>
                     <li><a href="#faq"><i data-lucide="help-circle" class="h-4 w-4 text-sand-700"></i>FAQ</a></li>
                     <li class="my-1 border-t border-sand-200"></li>
                     {% if user.is_authenticated %}
@@ -90,14 +93,16 @@
         </div>
 
         <nav aria-label="Navigasi utama" class="hidden lg:flex">
-            <ul class="menu menu-horizontal gap-0.5 px-1 text-xs font-semibold text-charcoal-muted">
-                <li><a href="#divisi" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">5 Divisi AI</a></li>
-                <li><a href="#solusi" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Solusi</a></li>
-                <li><a href="#metodologi" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Metodologi</a></li>
-                <li><a href="#kalkulator" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Kalkulator TCO</a></li>
-                <li><a href="#komparasi" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Komparasi</a></li>
-                <li><a href="#paket" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Paket Harga</a></li>
-                <li><a href="#faq" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">FAQ</a></li>
+            <ul class="menu menu-horizontal gap-0 px-1 text-xs font-semibold text-charcoal-muted">
+                <li><a href="#divisi" class="whitespace-nowrap rounded-full px-2 hover:bg-sand-100/80 hover:text-charcoal">Divisi AI</a></li>
+                <li><a href="#solusi" class="whitespace-nowrap rounded-full px-2 hover:bg-sand-100/80 hover:text-charcoal">Solusi</a></li>
+                <li><a href="#metodologi" class="whitespace-nowrap rounded-full px-2 hover:bg-sand-100/80 hover:text-charcoal">Metodologi</a></li>
+                <li><a href="#kalkulator" class="whitespace-nowrap rounded-full px-2 hover:bg-sand-100/80 hover:text-charcoal">Kalkulator</a></li>
+                <li><a href="#komparasi" class="whitespace-nowrap rounded-full px-2 hover:bg-sand-100/80 hover:text-charcoal">Komparasi</a></li>
+                <li><a href="#paket" class="whitespace-nowrap rounded-full px-2 hover:bg-sand-100/80 hover:text-charcoal">Paket</a></li>
+                <li><a href="#tentang" class="whitespace-nowrap rounded-full px-2 hover:bg-sand-100/80 hover:text-charcoal">Tim</a></li>
+                <li><a href="#bukti-pendapatan" class="whitespace-nowrap rounded-full px-2 hover:bg-sand-100/80 hover:text-charcoal">Penghasilan</a></li>
+                <li><a href="#faq" class="whitespace-nowrap rounded-full px-2 hover:bg-sand-100/80 hover:text-charcoal">FAQ</a></li>
             </ul>
         </nav>
 
@@ -881,6 +886,344 @@
 </section>
 
 <!-- ===================================================================== -->
+<!-- 7B. TENTANG KAMI & TIM KEPEMIMPINAN (#tentang)                        -->
+<!-- ===================================================================== -->
+<section id="tentang" class="scroll-mt-24 py-12 lg:py-16">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div class="max-w-2xl">
+                <p class="eyebrow text-sage">Tentang Kami · PT Mustdhiya Teknologi Indonesia</p>
+                <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight text-charcoal sm:text-3xl lg:text-4xl">
+                    Tim Kepemimpinan &amp; Arsitek Sistem di Balik Must Dhiya Technology
+                </h2>
+            </div>
+            <p class="max-w-md text-xs leading-relaxed text-charcoal-muted sm:text-sm">
+                Binaan <strong>BRIDA Provinsi Kalimantan Timur</strong> &amp; <strong>Inkubasi Bisnis FST UMKT</strong> (NIB 1609260063203). Klik portofolio masing-masing pimpinan untuk melihat rekam jejak dan karya lengkap kami.
+            </p>
+        </div>
+
+        <div class="mt-9 grid gap-6 lg:grid-cols-3">
+            <!-- 1. CEO & Founder: Muhammad Fauzan Nur Ilham, S.Kom. -->
+            <div class="card div-bento-card overflow-hidden rounded-3xl hero-showcase-dark text-white ring-2 ring-amber-300/60 shadow-xl">
+                <div class="champagne-ribbon h-1.5 w-full"></div>
+                <div class="card-body flex h-full flex-col justify-between gap-5 p-6">
+                    <div class="space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-amber-300/40 bg-amber-400/15 font-mono text-base font-extrabold text-amber-200">
+                                MF
+                            </span>
+                            <span class="badge badge-sm border border-amber-300/40 bg-amber-400/20 px-3 py-2.5 font-mono text-[11px] font-bold text-amber-200">
+                                CEO &amp; Founder
+                            </span>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-extrabold leading-snug text-white">
+                                Muhammad Fauzan Nur Ilham, S.Kom.
+                            </h3>
+                            <p class="mt-1 font-mono text-xs text-amber-200/90">
+                                Chief Executive Officer · Systems &amp; AI Architect
+                            </p>
+                        </div>
+                        <p class="text-xs italic leading-relaxed text-sand-200">
+                            &ldquo;Turning ideas into extraordinary digital experiences.&rdquo;
+                        </p>
+                        <p class="text-xs leading-relaxed text-sand-200/90">
+                            Memimpin visi teknologi PT Mustdhiya Teknologi Indonesia, arsitektur Digital Department as a Service (DDaaS), integrasi AI RAG, serta otomasi workflow bisnis end-to-end.
+                        </p>
+                        <div class="flex flex-wrap gap-1.5 pt-1">
+                            <span class="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-[10px] text-sand-100">AI Automation</span>
+                            <span class="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-[10px] text-sand-100">Full-Stack Architecture</span>
+                            <span class="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-[10px] text-sand-100">Digital Identity</span>
+                        </div>
+                    </div>
+                    <div class="pt-2">
+                        <a href="{% url 'portal:team_portfolio' 'fauzan' %}" target="_blank" rel="noopener" class="btn btn-warm-glow min-h-11 h-auto w-full gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-charcoal">
+                            <i data-lucide="external-link" class="h-4 w-4 shrink-0"></i>
+                            <span>Buka Portofolio CEO (Fauzan)</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Head of Operations & Dedicated SPOC: Fitri Nur Andriyani -->
+            <div class="card div-bento-card overflow-hidden rounded-3xl glass-elevated border border-sand-300/80">
+                <div class="champagne-ribbon h-1.5 w-full"></div>
+                <div class="card-body flex h-full flex-col justify-between gap-5 p-6">
+                    <div class="space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sage text-white font-mono text-base font-extrabold shadow-sm">
+                                FN
+                            </span>
+                            <span class="badge badge-sm border border-sage/25 bg-sage-light px-3 py-2.5 font-mono text-[11px] font-bold text-sage">
+                                Operations &amp; SPOC Lead
+                            </span>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-extrabold leading-snug text-charcoal">
+                                Fitri Nur Andriyani
+                            </h3>
+                            <p class="mt-1 font-mono text-xs text-sand-800">
+                                Operations · Client Success · Business Analysis
+                            </p>
+                        </div>
+                        <p class="text-xs italic leading-relaxed text-charcoal-muted">
+                            &ldquo;Connecting Business, People, and Possibilities.&rdquo;
+                        </p>
+                        <p class="text-xs leading-relaxed text-charcoal-muted">
+                            Mengawal keberhasilan klien sebagai Dedicated Single Point of Contact (SPOC), memastikan ketepatan SLA operasional, analisis kebutuhan bisnis, dan keselarasan eksekusi lintas 5 divisi.
+                        </p>
+                        <div class="flex flex-wrap gap-1.5 pt-1">
+                            <span class="rounded-full border border-sand-300 bg-sand-50 px-2.5 py-1 font-mono text-[10px] font-semibold text-charcoal">Client Success</span>
+                            <span class="rounded-full border border-sand-300 bg-sand-50 px-2.5 py-1 font-mono text-[10px] font-semibold text-charcoal">Business Analysis</span>
+                            <span class="rounded-full border border-sand-300 bg-sand-50 px-2.5 py-1 font-mono text-[10px] font-semibold text-charcoal">Operations</span>
+                        </div>
+                    </div>
+                    <div class="pt-2">
+                        <a href="{% url 'portal:team_portfolio' 'fitri' %}" target="_blank" rel="noopener" class="btn btn-charcoal-luxury min-h-11 h-auto w-full gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold">
+                            <i data-lucide="external-link" class="h-4 w-4 shrink-0 text-amber-300"></i>
+                            <span>Buka Portofolio Fitri</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Creative Director: Zeva Ahmad Zainuri -->
+            <div class="card div-bento-card overflow-hidden rounded-3xl glass-elevated border border-sand-300/80">
+                <div class="champagne-ribbon h-1.5 w-full"></div>
+                <div class="card-body flex h-full flex-col justify-between gap-5 p-6">
+                    <div class="space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-charcoal text-sand-50 font-mono text-base font-extrabold shadow-sm">
+                                ZA
+                            </span>
+                            <span class="badge badge-sm border border-sand-300 bg-sand-100 px-3 py-2.5 font-mono text-[11px] font-bold text-charcoal">
+                                Creative Direction
+                            </span>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-extrabold leading-snug text-charcoal">
+                                Zeva Ahmad Zainuri
+                            </h3>
+                            <p class="mt-1 font-mono text-xs text-sand-800">
+                                Editorial Photography · Creative Direction · Informatics
+                            </p>
+                        </div>
+                        <p class="text-xs italic leading-relaxed text-charcoal-muted">
+                            &ldquo;Life, Seen Differently.&rdquo;
+                        </p>
+                        <p class="text-xs leading-relaxed text-charcoal-muted">
+                            Mengarahkan identitas visual editorial, produksi konten kreatif, dan estetika komunikasi brand klien agar tampil berkelas dan memicu konversi di seluruh kanal digital.
+                        </p>
+                        <div class="flex flex-wrap gap-1.5 pt-1">
+                            <span class="rounded-full border border-sand-300 bg-sand-50 px-2.5 py-1 font-mono text-[10px] font-semibold text-charcoal">Creative Direction</span>
+                            <span class="rounded-full border border-sand-300 bg-sand-50 px-2.5 py-1 font-mono text-[10px] font-semibold text-charcoal">Editorial Visual</span>
+                            <span class="rounded-full border border-sand-300 bg-sand-50 px-2.5 py-1 font-mono text-[10px] font-semibold text-charcoal">Informatics UMKT</span>
+                        </div>
+                    </div>
+                    <div class="pt-2">
+                        <a href="{% url 'portal:team_portfolio' 'zeva' %}" target="_blank" rel="noopener" class="btn btn-charcoal-luxury min-h-11 h-auto w-full gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold">
+                            <i data-lucide="external-link" class="h-4 w-4 shrink-0 text-amber-300"></i>
+                            <span>Buka Portofolio Zeva</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 7C. TRANSPARANSI PENGHASILAN, PORTOFOLIO & BUKTI TRANSFER (#bukti-pendapatan) -->
+<!-- ===================================================================== -->
+<section id="bukti-pendapatan" class="scroll-mt-24 py-12 lg:py-16">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <!-- Section Heading -->
+        <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div class="max-w-2xl">
+                <p class="eyebrow text-sage">Verified Revenue &amp; Track Record · {{ revenue_summary.total_proof_files }} Bukti Transfer</p>
+                <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight text-charcoal sm:text-3xl lg:text-4xl">
+                    Total Penghasilan Must Dhiya, Portofolio Proyek &amp; Bukti Transfer Bank
+                </h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <a href="{% url 'portal:proof_portfolio' %}" class="btn btn-charcoal-luxury min-h-11 h-auto gap-2 rounded-2xl px-5 py-2.5 text-xs font-bold shadow-md">
+                    <i data-lucide="folder-open" class="h-4 w-4 text-amber-300"></i>
+                    <span>Buka Halaman Lengkap ({{ revenue_summary.total_proof_files }} Struk &amp; {{ revenue_summary.certificate_count }} Sertifikat)</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- 4 Executive Revenue Cards -->
+        <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <!-- Card 1: Total Historical Revenue -->
+            <div class="hero-showcase-dark relative overflow-hidden rounded-3xl p-5 text-white ring-2 ring-amber-300/50 shadow-xl">
+                <div class="champagne-ribbon absolute inset-x-0 top-0 h-1.5"></div>
+                <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200">
+                    Total Penghasilan Historis
+                </p>
+                <p class="mt-2 font-mono text-2xl font-extrabold text-white sm:text-3xl">
+                    {{ revenue_summary.historical_revenue_headline }}
+                </p>
+                <p class="mt-1.5 text-[11px] leading-relaxed text-sand-200">
+                    Rekam jejak pendapatan proyek digital &amp; {{ revenue_summary.total_bimbel_proofs }} transaksi bimbel (2024–2025).
+                </p>
+            </div>
+
+            <!-- Card 2: Audited Direct Cash-In -->
+            <div class="glass-elevated rounded-3xl border border-sage/35 p-5">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-sage">Kas Masuk Proyek Teraudit</p>
+                    <span class="rounded-full bg-sage-light px-2 py-0.5 font-mono text-[10px] font-bold text-sage">{{ revenue_summary.verified_unique_income_count }} Transaksi</span>
+                </div>
+                <p class="mt-2 font-mono text-2xl font-extrabold text-charcoal sm:text-3xl">
+                    {{ revenue_summary.verified_project_cash_in_display }}
+                </p>
+                <p class="mt-1.5 text-[11px] leading-relaxed text-charcoal-muted">
+                    Akumulasi riil dari invoice PDF BCA, BRI, Bank Muamalat &amp; OCTO CIMB Niaga tanpa double counting.
+                </p>
+            </div>
+
+            <!-- Card 3: Gross Project Volume -->
+            <div class="glass-elevated rounded-3xl border border-sand-300/80 p-5">
+                <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-charcoal-muted">
+                    Gross Volume Proyek (+ Server)
+                </p>
+                <p class="mt-2 font-mono text-2xl font-extrabold text-charcoal sm:text-3xl">
+                    {{ revenue_summary.verified_gross_project_flow_display }}
+                </p>
+                <p class="mt-1.5 text-[11px] leading-relaxed text-charcoal-muted">
+                    Sudah termasuk bukti terpisah outlay cloud server Rumahweb ({{ revenue_summary.verified_infra_outlay_display }}).
+                </p>
+            </div>
+
+            <!-- Card 4: Live Portal Retainer MRR -->
+            <div class="glass-elevated rounded-3xl border border-sand-300/80 p-5">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-charcoal-muted">MRR Portal DDaaS Aktif</p>
+                    <span class="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">{{ revenue_summary.active_tenant_count }} Tenant</span>
+                </div>
+                <p class="mt-2 font-mono text-2xl font-extrabold text-sage sm:text-3xl">
+                    {{ revenue_summary.active_ddaas_mrr_display }}
+                </p>
+                <p class="mt-1.5 text-[11px] leading-relaxed text-charcoal-muted">
+                    Run-rate kontrak bulanan aktif di portal klien PT Mustdhiya Teknologi Indonesia.
+                </p>
+            </div>
+        </div>
+
+        <!-- Revenue Breakdown + Partner Strip -->
+        <div class="mt-6 grid gap-6 lg:grid-cols-12">
+            <!-- Breakdown Bars -->
+            <div class="glass-elevated rounded-3xl border border-sand-300/80 p-6 lg:col-span-5">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-extrabold text-charcoal sm:text-base">Rincian Kontribusi Kas Masuk Proyek</h3>
+                    <span class="font-mono text-[11px] font-bold text-sage">{{ revenue_summary.verified_project_cash_in_display }}</span>
+                </div>
+                <div class="mt-4 space-y-3">
+                    {% for item in revenue_breakdown %}
+                    <div>
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <span class="font-bold text-charcoal">{{ item.label }}</span>
+                            <span class="shrink-0 font-mono font-extrabold text-charcoal">{{ item.amount_display }}</span>
+                        </div>
+                        <div class="mt-1 h-2 w-full overflow-hidden rounded-full bg-sand-200/80">
+                            <div class="h-full rounded-full bg-gradient-to-r from-[#2E6F56] to-[#C59B76]" style="width: {{ item.share_pct }}%"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-sand-200 pt-4">
+                    <span class="text-[11px] text-charcoal-muted">Audit lengkap 10 struk proyek + {{ revenue_summary.total_bimbel_proofs }} struk bimbel</span>
+                    <a href="{% url 'portal:proof_portfolio' %}#ledger-proyek" class="font-mono text-xs font-bold text-sage hover:underline">Lihat Ledger Lengkap &rarr;</a>
+                </div>
+            </div>
+
+            <!-- Verified Proof Gallery Preview (6 Cards) -->
+            <div class="glass-elevated rounded-3xl border border-sand-300/80 p-6 lg:col-span-7">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-charcoal sm:text-base">Sampel Bukti Transfer Masuk &amp; Invoice Resmi (Klik untuk Perbesar)</h3>
+                        <p class="text-[11px] text-charcoal-muted">PDF BCA resmi &amp; tangkapan layar notifikasi bank asli masuk ke rekening tim MDT.</p>
+                    </div>
+                    <a href="{% url 'portal:proof_portfolio' %}#galeri-bukti" class="btn btn-xs rounded-full border border-sand-300 bg-white font-bold text-charcoal">
+                        Semua {{ revenue_summary.total_proof_files }} Bukti
+                    </a>
+                </div>
+
+                <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {% for tx in featured_transfers %}
+                    <button
+                        type="button"
+                        onclick="openLandingProofModal('{% static tx.static_path %}', '{{ tx.title|escapejs }}', '{{ tx.date_label|escapejs }} · {{ tx.channel|escapejs }} — {{ tx.notes|escapejs }}', '{{ tx.file_type }}')"
+                        class="group overflow-hidden rounded-2xl border border-sand-300/80 bg-white text-left transition hover:-translate-y-0.5 hover:border-champagne hover:shadow-md">
+                        <div class="relative flex aspect-[16/10] items-center justify-center overflow-hidden bg-sand-100">
+                            {% if tx.file_type == 'pdf' %}
+                            <div class="flex flex-col items-center gap-1 p-2 text-center">
+                                <i data-lucide="file-text" class="h-6 w-6 text-charcoal"></i>
+                                <span class="font-mono text-[10px] font-bold text-charcoal">INVOICE PDF BCA</span>
+                            </div>
+                            {% else %}
+                            <img src="{% static tx.static_path %}" alt="{{ tx.title }}" loading="lazy" class="h-full w-full object-cover object-top transition duration-300 group-hover:scale-105" />
+                            {% endif %}
+                            <span class="badge badge-xs absolute left-2 top-2 border border-white/60 bg-[#1C1917]/90 font-mono text-[9px] font-bold text-emerald-300">
+                                {{ tx.amount_display }}
+                            </span>
+                        </div>
+                        <div class="p-2.5">
+                            <p class="truncate font-mono text-[10px] font-bold text-sage">{{ tx.date_label }}</p>
+                            <p class="truncate text-[11px] font-bold text-charcoal">{{ tx.client }}</p>
+                        </div>
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 4 Featured Portfolio Cards -->
+        <div class="mt-8">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-lg font-extrabold text-charcoal">Portofolio Proyek Produksi &amp; Klien Utama</h3>
+                <a href="{% url 'portal:proof_portfolio' %}#galeri-bukti" class="font-mono text-xs font-bold text-sage hover:underline">
+                    Jelajahi {{ revenue_summary.portfolio_count }} Portofolio &amp; {{ revenue_summary.certificate_count }} Sertifikat &rarr;
+                </a>
+            </div>
+            <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {% for proj in featured_portfolios %}
+                <div class="glass-elevated flex flex-col justify-between overflow-hidden rounded-3xl border border-sand-300/80 transition hover:-translate-y-1 hover:shadow-xl">
+                    <div>
+                        <div class="relative aspect-video overflow-hidden bg-sand-100">
+                            <img src="{% static proj.preview_path %}" alt="{{ proj.title }}" loading="lazy" class="h-full w-full object-cover" />
+                            <span class="badge badge-xs absolute bottom-2 right-2 border border-white/50 bg-[#1C1917]/90 font-mono text-[10px] font-bold text-emerald-300">
+                                {{ proj.verified_value }}
+                            </span>
+                        </div>
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <img src="{% static proj.logo_path %}" alt="{{ proj.client }}" loading="lazy" class="h-8 w-8 rounded-lg border border-sand-200 bg-white object-contain p-0.5" />
+                                <div class="min-w-0">
+                                    <p class="truncate font-mono text-[11px] font-bold text-sage">{{ proj.domain }}</p>
+                                    <p class="truncate text-xs font-extrabold text-charcoal">{{ proj.client }}</p>
+                                </div>
+                            </div>
+                            <p class="mt-2.5 line-clamp-3 text-[11px] leading-relaxed text-charcoal-muted">{{ proj.summary }}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between border-t border-sand-200/80 px-4 py-2.5 text-[11px]">
+                        <button type="button" onclick="openLandingProofModal('{% static proj.preview_path %}', '{{ proj.title|escapejs }}', '{{ proj.client|escapejs }} · {{ proj.verified_value|escapejs }}', 'image')" class="font-bold text-charcoal hover:underline">
+                            Preview Layar
+                        </button>
+                        {% if proj.url %}
+                        <a href="{{ proj.url }}" target="_blank" rel="noopener" class="font-mono font-bold text-sage hover:underline">Kunjungi &rarr;</a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================================================================== -->
 <!-- 8. FREQUENTLY ASKED QUESTIONS & GOVERNANCE (#faq)                     -->
 <!-- ===================================================================== -->
 <section id="faq" class="scroll-mt-24 py-12 lg:py-16">
@@ -983,6 +1326,7 @@
             <span class="hidden text-charcoal-muted md:inline">· NIB 1609260063203 · Binaan BRIDA Provinsi Kaltim &amp; FST UMKT</span>
         </div>
         <div class="flex flex-wrap items-center gap-4 font-semibold text-charcoal-muted">
+            <a href="{% url 'portal:proof_portfolio' %}" class="transition-colors hover:text-charcoal">Portofolio &amp; Bukti TF</a>
             <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="transition-colors hover:text-charcoal">Demo Owner Klinik</a>
             <a href="{% url 'portal:demo_login' 'drg_maya' %}" class="transition-colors hover:text-charcoal">Demo Multi-Cabang</a>
             <a href="{% url 'portal:demo_login' 'fitri_spoc' %}" class="transition-colors hover:text-charcoal">Demo Admin SPOC</a>
@@ -1338,5 +1682,72 @@
         openAuditModal('FREE_AUDIT', 'PILOT');
         document.getElementById('inputCtvKeyword').value = kw;
     }
+
+    function openLandingProofModal(fileUrl, title, metaText, fileType) {
+        const modal = document.getElementById('landingProofModal');
+        const viewer = document.getElementById('landingProofViewer');
+        document.getElementById('landingProofTitle').textContent = title || 'Bukti Terverifikasi';
+        document.getElementById('landingProofMeta').textContent = metaText || 'PT Mustdhiya Teknologi Indonesia';
+        document.getElementById('landingProofOpenTab').href = fileUrl;
+
+        viewer.innerHTML = '';
+        if (fileType === 'pdf') {
+            viewer.innerHTML = `
+                <div class="w-full max-w-lg rounded-3xl border border-sand-300 bg-white p-6 text-center shadow-lg">
+                    <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1C1917] text-amber-300 shadow">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                    </div>
+                    <p class="mt-3 font-mono text-[11px] font-bold uppercase tracking-wider text-sage">Dokumen PDF Terverifikasi</p>
+                    <h4 class="mt-1 text-base font-extrabold text-charcoal"></h4>
+                    <p class="mt-2 text-xs leading-relaxed text-charcoal-muted"></p>
+                    <div class="mt-5 flex flex-wrap justify-center gap-2">
+                        <a href="${fileUrl}" target="_blank" rel="noopener" class="btn btn-sm btn-charcoal-luxury rounded-full px-5 font-bold">
+                            Buka / Unduh PDF Asli
+                        </a>
+                    </div>
+                </div>
+            `;
+            viewer.querySelector('h4').textContent = title || 'Dokumen PDF';
+            viewer.querySelector('p:nth-of-type(2)').textContent = metaText || '';
+        } else {
+            const img = document.createElement('img');
+            img.src = fileUrl;
+            img.alt = title || 'Bukti Transfer';
+            img.className = 'max-h-[70vh] w-auto rounded-2xl border border-sand-300 object-contain shadow-lg';
+            viewer.appendChild(img);
+        }
+        if (!modal.dataset.closeBound) {
+            modal.addEventListener('close', function () { viewer.innerHTML = ''; });
+            modal.dataset.closeBound = '1';
+        }
+        modal.showModal();
+    }
 </script>
+
+<!-- Lightbox Modal untuk Bukti Transfer & Portofolio di Landing Page -->
+<dialog id="landingProofModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury flex max-h-[90dvh] max-w-3xl flex-col overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex items-center justify-between gap-3 px-5 py-3.5 shrink-0">
+            <div class="min-w-0">
+                <p id="landingProofMeta" class="truncate font-mono text-[11px] font-semibold text-sage">Bukti Terverifikasi</p>
+                <h3 id="landingProofTitle" class="truncate text-sm font-extrabold text-charcoal sm:text-base">Detail Bukti</h3>
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
+                <a id="landingProofOpenTab" href="#" target="_blank" rel="noopener" class="btn btn-xs rounded-full border border-sand-300 bg-white font-semibold text-charcoal">
+                    <i data-lucide="external-link" class="h-3.5 w-3.5"></i>Buka Tab Baru
+                </a>
+                <form method="dialog">
+                    <button type="submit" class="btn btn-ghost btn-sm btn-circle" aria-label="Tutup preview bukti">
+                        <i data-lucide="x" class="h-4 w-4"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+        <div id="landingProofViewer" class="flex min-h-[320px] flex-1 items-center justify-center overflow-auto bg-[#161412]/5 p-4"></div>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/55 backdrop-blur-xs">
+        <button type="submit">close</button>
+    </form>
+</dialog>
 {% endblock %}

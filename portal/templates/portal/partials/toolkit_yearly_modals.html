@@ -1,0 +1,192 @@
+{% if is_admin %}
+{{ generation_state|json_script:"yearly-gen-state" }}
+
+<dialog id="yearlyConfirmModal" class="modal">
+    <form id="yearlyGenerateForm" method="post" action="{% url 'portal:toolkit_yearly_generate' %}" class="modal-box max-w-2xl rounded-2xl glass-elevated space-y-3">
+        {% csrf_token %}
+        <input type="hidden" name="tenant_slug" value="{{ active_tenant.slug }}" />
+        <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-charcoal">Konfirmasi Generate Peta Jalan Content Plan 1 Tahun</h3>
+            <span id="yearlyModalStatusPill" class="hidden badge badge-xs border-0 bg-amber-100 px-2 py-2 font-mono font-bold text-amber-900">BERJALAN DI LATAR</span>
+        </div>
+
+        <div id="yearlyConfirmBody" class="space-y-3">
+            <div class="rounded-xl p-3 text-xs glass-recessed space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="eyebrow text-[10px] font-bold text-sage">Sumber: Konfigurasi Bisnis &amp; Ikigai</span>
+                    <a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#business-dna" class="text-[11px] font-bold text-sage hover:underline">Lihat / Edit di Dashboard →</a>
+                </div>
+                <p><strong>Niche:</strong> {{ toolkit_profile.niche_final|default:active_tenant.industry_type }}</p>
+                <p><strong>Persona &amp; Audiens:</strong> {{ toolkit_profile.persona_name|default:"-" }} · {{ active_tenant.target_audience|default:toolkit_profile.age_range|truncatechars:120 }}</p>
+                <p><strong>Panduan &amp; Strategi:</strong> {{ active_tenant.content_guidelines|default:active_tenant.marketing_strategy|default:toolkit_profile.pain_points|default:"-"|truncatechars:140 }}</p>
+            </div>
+            <p class="text-xs text-charcoal-muted">AI menyusun 4 fase peta jalan, lalu membuat 52 minggu x 3 konten = 156 konten (Engagement, Authority, Sales). Hasil setiap fase langsung masuk ke Performance Tracker. Proses berjalan di server — aman jika modal ditutup atau pindah tab.</p>
+            <ol class="space-y-1 text-[11px] text-charcoal-muted">
+                {% for ph in roadmap %}<li><strong class="text-charcoal">Fase {{ ph.index }} · {{ ph.name }}</strong> (minggu {{ ph.start_week }}-{{ ph.end_week }}): {{ ph.goal }}</li>{% endfor %}
+            </ol>
+        </div>
+
+        <div id="yearlyProgressBody" class="hidden space-y-2 text-xs"></div>
+        <p id="yearlyError" class="hidden text-xs font-bold text-red-700"></p>
+
+        <div class="modal-action">
+            <button type="button" id="yearlyCancelBtn" onclick="this.closest('dialog').close()" class="btn btn-sm btn-ghost">Batal</button>
+            <button type="submit" id="yearlySubmitBtn" class="btn btn-sm btn-charcoal-luxury">Setuju &amp; Generate</button>
+        </div>
+    </form>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+{% if yearly_batch_id %}
+<dialog id="yearlyDeleteModal" class="modal">
+    <form method="post" action="{% url 'portal:toolkit_yearly_delete' %}" class="modal-box rounded-2xl glass-elevated space-y-3">
+        {% csrf_token %}
+        <input type="hidden" name="tenant_slug" value="{{ active_tenant.slug }}" />
+        <input type="hidden" name="batch_id" value="{{ yearly_batch_id }}" />
+        <h3 class="text-sm font-extrabold text-charcoal">Hapus seluruh Content Plan 1 Tahun?</h3>
+        <p class="text-xs text-charcoal-muted">{{ yearly_total }} konten akan dihapus dari peta jalan dan Performance Tracker. Setelah itu Anda bisa generate ulang dengan konfirmasi.</p>
+        <div class="modal-action">
+            <button type="button" onclick="this.closest('dialog').close()" class="btn btn-sm btn-ghost">Batal</button>
+            <button type="submit" class="btn btn-sm border-0 bg-red-700 text-white">Ya, Hapus</button>
+        </div>
+    </form>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+{% endif %}
+
+<script>
+(function () {
+    var form = document.getElementById('yearlyGenerateForm');
+    if (!form) return;
+    var progressUrl = "{% url 'portal:toolkit_yearly_progress' %}?tenant={{ active_tenant.slug }}";
+    var doneUrl = "?tenant={{ active_tenant.slug }}&tab=toolkit";
+    var body = document.getElementById('yearlyProgressBody');
+    var confirmBody = document.getElementById('yearlyConfirmBody');
+    var submitBtn = document.getElementById('yearlySubmitBtn');
+    var cancelBtn = document.getElementById('yearlyCancelBtn');
+    var statusPill = document.getElementById('yearlyModalStatusPill');
+    var err = document.getElementById('yearlyError');
+    var liveBanner = document.getElementById('yearlyLiveBanner');
+    var liveBannerText = document.getElementById('yearlyLiveBannerText');
+    var liveBannerPct = document.getElementById('yearlyLiveBannerPct');
+    var liveBannerBar = document.getElementById('yearlyLiveBannerBar');
+    var triggerBtns = document.querySelectorAll('[data-yearly-trigger-btn]');
+    var storageKey = 'yearlyGenRunning_{{ active_tenant.slug }}';
+    var timer = null;
+
+    function switchToRunningUI() {
+        confirmBody.classList.add('hidden');
+        submitBtn.classList.add('hidden');
+        body.classList.remove('hidden');
+        if (statusPill) statusPill.classList.remove('hidden');
+        if (cancelBtn) cancelBtn.textContent = 'Sembunyikan (Jalan di Latar)';
+        triggerBtns.forEach(function (btn) {
+            btn.innerHTML = '<span class="loading loading-spinner loading-xs"></span><span>Lihat Progres Generate</span>';
+        });
+    }
+
+    function render(state) {
+        if (!state || !state.phases) return;
+        var created = state.created_so_far || 0;
+        var totalWeeksDone = 0;
+        var totalWeeksAll = 0;
+        var activePhaseLabel = 'Menyiapkan...';
+
+        var html = '<p class="font-bold text-charcoal">Peta jalan sedang disusun di server. Anda aman menutup modal atau berpindah tab (' + created + ' / 156 konten tersimpan).</p>';
+        state.phases.forEach(function (ph) {
+            var pct = ph.total_weeks ? Math.round(ph.done_weeks / ph.total_weeks * 100) : 0;
+            totalWeeksDone += (ph.done_weeks || 0);
+            totalWeeksAll += (ph.total_weeks || 0);
+            if (ph.state === 'running') {
+                activePhaseLabel = 'Fase ' + ph.index + ': ' + ph.name + ' (' + (ph.done_weeks || 0) + '/' + ph.total_weeks + ' minggu)';
+            }
+            var label = ph.state === 'done' ? 'Selesai' : (ph.state === 'running' ? 'Berjalan' : 'Menunggu');
+            var badgeCls = ph.state === 'done' ? 'bg-sage-light text-sage' : (ph.state === 'running' ? 'bg-amber-100 text-amber-900' : 'bg-sand-200 text-charcoal-subtle');
+            html += '<div class="rounded-xl p-3 glass-recessed"><div class="flex items-center justify-between gap-2"><strong>Fase ' + ph.index + ' · ' + ph.name + '</strong><span class="badge badge-xs border-0 font-mono text-[10px] ' + badgeCls + '">' + label + '</span></div>' +
+                '<p class="mt-0.5 text-[11px] text-charcoal-muted">' + ph.theme + '</p>' +
+                '<progress class="progress progress-success mt-1.5 h-1.5 w-full" value="' + pct + '" max="100"></progress></div>';
+        });
+        body.innerHTML = html;
+
+        var overallPct = totalWeeksAll ? Math.round((totalWeeksDone / totalWeeksAll) * 100) : 0;
+        if (liveBanner && state.status === 'running') {
+            liveBanner.classList.remove('hidden');
+            if (liveBannerText) liveBannerText.textContent = activePhaseLabel + ' · ' + created + ' / 156 konten masuk ke Performance Tracker';
+            if (liveBannerPct) liveBannerPct.textContent = overallPct + '%';
+            if (liveBannerBar) liveBannerBar.value = overallPct;
+        }
+    }
+
+    function startPolling() {
+        if (timer) return;
+        try { localStorage.setItem(storageKey, '1'); } catch (e) {}
+        switchToRunningUI();
+        timer = setInterval(poll, 2000);
+    }
+
+    function poll() {
+        fetch(progressUrl, {credentials: 'same-origin'})
+            .then(function (r) { return r.json(); })
+            .then(function (state) {
+                render(state);
+                if (state.status === 'done') {
+                    clearInterval(timer);
+                    timer = null;
+                    try { localStorage.removeItem(storageKey); } catch (e) {}
+                    if (liveBannerText) liveBannerText.textContent = 'Selesai! 156 konten berhasil dibuat. Memuat ulang halaman...';
+                    if (liveBannerPct) liveBannerPct.textContent = '100%';
+                    if (liveBannerBar) liveBannerBar.value = 100;
+                    setTimeout(function () { window.location.href = doneUrl; }, 700);
+                } else if (state.status === 'error') {
+                    clearInterval(timer);
+                    timer = null;
+                    try { localStorage.removeItem(storageKey); } catch (e) {}
+                    err.textContent = 'Generate gagal (' + (state.error || 'Unknown') + '). Silakan coba lagi.';
+                    err.classList.remove('hidden');
+                    if (liveBanner) liveBanner.classList.add('hidden');
+                } else if (state.status === 'idle') {
+                    clearInterval(timer);
+                    timer = null;
+                    try { localStorage.removeItem(storageKey); } catch (e) {}
+                }
+            })
+            .catch(function () {});
+    }
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        err.classList.add('hidden');
+        switchToRunningUI();
+        fetch(form.action, {method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
+            .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+            .then(function (res) {
+                if (!res.ok) {
+                    err.textContent = res.d.error || 'Gagal memulai generate.';
+                    err.classList.remove('hidden');
+                    return;
+                }
+                render(res.d.state);
+                startPolling();
+            })
+            .catch(function () {
+                err.textContent = 'Koneksi terputus saat memulai generate. Coba lagi.';
+                err.classList.remove('hidden');
+            });
+    });
+
+    // Auto-resume polling if generation is already running on page load / tab reopen
+    var stateEl = document.getElementById('yearly-gen-state');
+    var initialState = stateEl ? JSON.parse(stateEl.textContent) : null;
+    var hadLocal = false;
+    try { hadLocal = localStorage.getItem(storageKey) === '1'; } catch (e) {}
+    if (initialState && initialState.status === 'running') {
+        render(initialState);
+        startPolling();
+    } else if (hadLocal) {
+        // Server might have finished while tab was closed — check once
+        try { localStorage.removeItem(storageKey); } catch (e) {}
+        poll();
+    }
+})();
+</script>
+{% endif %}

@@ -2,6 +2,7 @@ import uuid
 from decimal import Decimal
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
 
@@ -142,12 +143,31 @@ class Tenant(models.Model):
         help_text="Status apakah Owner sudah mengonfirmasi konfigurasi bisnis sebelum membuat penugasan",
     )
     onboarding_updated_at = models.DateTimeField(null=True, blank=True)
+    api_key = models.CharField(
+        max_length=64,
+        blank=True,
+        default='',
+        help_text="API Key tenant untuk header X-Tenant-API-Key pada integrasi n8n + Flowise",
+    )
+    webhook_secret = models.CharField(
+        max_length=128,
+        blank=True,
+        default='',
+        help_text="Secret HMAC-SHA256 untuk validasi header X-MDT-Signature dari n8n",
+    )
     contract_start_date = models.DateField(default=timezone.now)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['company_name']
+
+    def save(self, *args, **kwargs):
+        if not self.api_key:
+            self.api_key = f"mdt_{uuid.uuid4().hex[:24]}"
+        if not self.webhook_secret:
+            self.webhook_secret = uuid.uuid4().hex
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.company_name} [{self.package.name}]"
@@ -803,3 +823,795 @@ class OmnichannelChatSession(models.Model):
             self.ended_at = None
 
         super().save(*args, **kwargs)
+
+
+def normalize_wa_e164(raw_phone: str) -> str:
+    """Normalisasi nomor WhatsApp ke format digit E.164 (contoh: 62812xxx)."""
+    digits = ''.join(ch for ch in str(raw_phone or '') if ch.isdigit())
+    if digits.startswith('0'):
+        digits = '62' + digits[1:]
+    elif digits.startswith('8'):
+        digits = '62' + digits
+    return digits[:32]
+
+
+class WhatsAppLead(models.Model):
+    """
+    Tracking Prospek CS WhatsApp (4-Stage Funnel) terintegrasi real-time dengan n8n + Flowise RAG.
+    Terikat ketat pada Tenant untuk isolasi multi-tenant (HTTP 403).
+    """
+    FUNNEL_STATUS_CHOICES = [
+        ('MENJAWAB', 'Menjawab'),
+        ('TERTARIK', 'Tertarik'),
+        ('SANGAT_TERTARIK', 'Sangat Tertarik'),
+        ('CLOSING', 'Closing'),
+    ]
+    FUNNEL_RANK = {
+        'MENJAWAB': 1,
+        'TERTARIK': 2,
+        'SANGAT_TERTARIK': 3,
+        'CLOSING': 4,
+    }
+    HANDOFF_STATUS_CHOICES = [
+        ('AI_HANDLED', 'AI Handled'),
+        ('PERLU_DI_UP', 'Perlu Di-Up'),
+        ('RESOLVED', 'Resolved'),
+    ]
+    SOURCE_CHANNEL_CHOICES = [
+        ('META_ADS', 'Meta Ads'),
+        ('OUTREACH_APOTEK', 'Outreach Apotek'),
+        ('OUTREACH_SMK', 'Outreach SMK'),
+        ('REFERRAL_MHS', 'Referral Mahasiswa'),
+        ('ORGANIC', 'Organic / Website'),
+        ('OTHER', 'Lainnya'),
+    ]
+
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name='whatsapp_leads',
+    )
+    phone_number = models.CharField(
+        max_length=32,
+        db_index=True,
+        help_text="Nomor WhatsApp format E.164 (contoh: 6281234567890)",
+    )
+    display_name = models.CharField(max_length=120, blank=True, default='')
+    funnel_status = models.CharField(
+        max_length=25,
+        choices=FUNNEL_STATUS_CHOICES,
+        default='MENJAWAB',
+    )
+    handoff_status = models.CharField(
+        max_length=20,
+        choices=HANDOFF_STATUS_CHOICES,
+        default='AI_HANDLED',
+    )
+    confidence_score = models.FloatField(
+        default=1.0,
+        help_text="Skor confidence AI Flowise/n8n (0.0 - 1.0); < 0.85 otomatis memicu PERLU_DI_UP",
+    )
+    first_response_time_sec = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="First Response Time (FRT) dalam detik untuk bukti SLA < 120 detik",
+    )
+    source_channel = models.CharField(
+        max_length=40,
+        default='ORGANIC',
+        db_index=True,
+        help_text="Kanal akuisisi prospek (META_ADS, OUTREACH_APOTEK, OUTREACH_SMK, REFERRAL_MHS, ORGANIC)",
+    )
+    lead_metadata = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Metadata fleksibel per tenant (misal: segmen, prodi, gratispol_eligible, layanan)",
+    )
+    verified_closing_at = models.DateTimeField(null=True, blank=True)
+    verified_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='verified_wa_closings',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at', '-id']
+        verbose_name = 'WhatsApp Lead'
+        verbose_name_plural = 'WhatsApp Leads'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['tenant', 'phone_number'],
+                name='uniq_wa_lead_tenant_phone',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['tenant', 'funnel_status'], name='idx_wa_lead_t_funnel'),
+            models.Index(fields=['tenant', 'handoff_status'], name='idx_wa_lead_t_handoff'),
+            models.Index(fields=['tenant', 'source_channel'], name='idx_wa_lead_t_source'),
+        ]
+
+    def __str__(self):
+        label = self.display_name or self.phone_number
+        return f"[{self.tenant.slug}] {label} ({self.get_funnel_status_display()})"
+
+    @property
+    def frt_display(self) -> str:
+        if self.first_response_time_sec is None:
+            return '-'
+        if self.first_response_time_sec < 60:
+            return f"{self.first_response_time_sec} dtk"
+        mins = self.first_response_time_sec / 60.0
+        return f"{mins:.1f} mnt"
+
+    @property
+    def source_channel_display(self) -> str:
+        mapping = dict(self.SOURCE_CHANNEL_CHOICES)
+        return mapping.get(self.source_channel, self.source_channel.replace('_', ' ').title())
+
+    def save(self, *args, **kwargs):
+        self.phone_number = normalize_wa_e164(self.phone_number)
+        self.display_name = (self.display_name or '')[:120]
+        self.source_channel = (self.source_channel or 'ORGANIC').strip().upper()[:40]
+        if self.confidence_score is not None:
+            self.confidence_score = max(0.0, min(1.0, float(self.confidence_score)))
+            if self.confidence_score < 0.85 and self.handoff_status == 'AI_HANDLED':
+                self.handoff_status = 'PERLU_DI_UP'
+        if self.funnel_status == 'CLOSING' and not self.verified_closing_at:
+            self.verified_closing_at = timezone.now()
+        super().save(*args, **kwargs)
+
+
+class WhatsAppMessageLog(models.Model):
+    """
+    Riwayat transkrip percakapan WhatsApp per prospek dari n8n + Flowise atau Human Agent.
+    """
+    SENDER_CHOICES = [
+        ('USER', 'User / Prospek'),
+        ('AI_FLOWISE', 'AI Flowise'),
+        ('HUMAN_AGENT', 'Human Agent'),
+    ]
+
+    lead = models.ForeignKey(
+        WhatsAppLead,
+        on_delete=models.CASCADE,
+        related_name='message_logs',
+    )
+    sender = models.CharField(max_length=20, choices=SENDER_CHOICES, default='USER')
+    message_text = models.TextField()
+    n8n_execution_id = models.CharField(max_length=120, null=True, blank=True)
+    timestamp = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ['timestamp', 'id']
+        verbose_name = 'WhatsApp Message Log'
+        verbose_name_plural = 'WhatsApp Message Logs'
+
+    def __str__(self):
+        return f"[{self.lead.phone_number}] {self.sender}: {self.message_text[:40]}"
+
+
+class ContentItem(models.Model):
+    """
+    Master Konten Socify (Kanban, Content Calendar, & Script Workspace) per Tenant.
+    """
+    PLATFORM_CHOICES = [
+        ('instagram', 'Instagram'),
+        ('tiktok', 'TikTok'),
+        ('youtube', 'YouTube'),
+        ('linkedin', 'LinkedIn'),
+    ]
+    PILLAR_CHOICES = [
+        ('edukasi', 'Edukasi'),
+        ('studi_kasus', 'Studi Kasus'),
+        ('hard_sell', 'Hard Sell'),
+    ]
+    FORMAT_CHOICES = [
+        ('reels', 'Reels'),
+        ('carousel', 'Carousel'),
+        ('short', 'Short'),
+        ('video', 'Video'),
+    ]
+    STATUS_CHOICES = [
+        ('idea', 'Idea'),
+        ('scripting', 'Scripting'),
+        ('production', 'Production'),
+        ('approval', 'Approval'),
+        ('published', 'Published'),
+    ]
+
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name='socify_contents',
+    )
+    platform = models.CharField(max_length=20, choices=PLATFORM_CHOICES)
+    content_pillar = models.CharField(max_length=20, choices=PILLAR_CHOICES)
+    format = models.CharField(max_length=20, choices=FORMAT_CHOICES)
+    title = models.CharField(max_length=200, blank=True, default='')
+    hook_text = models.TextField()
+    script_body = models.TextField(blank=True, default='')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='idea')
+    scheduled_date = models.DateField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    post_url = models.URLField(max_length=500, blank=True, default='')
+    utm_code = models.CharField(max_length=64, unique=True, db_index=True, blank=True)
+    target_url = models.URLField(max_length=500, blank=True, default='')
+    created_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='created_socify_contents',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        verbose_name = 'Socify Content Item'
+        verbose_name_plural = 'Socify Content Items'
+        indexes = [
+            models.Index(fields=['tenant', 'status'], name='idx_soc_cnt_t_status'),
+            models.Index(fields=['tenant', 'platform'], name='idx_soc_cnt_t_plat'),
+            models.Index(fields=['tenant', 'scheduled_date'], name='idx_soc_cnt_t_sched'),
+        ]
+
+    @property
+    def display_title(self) -> str:
+        return (self.title or '').strip() or (self.hook_text or '')[:80]
+
+    def _generate_unique_utm_code(self) -> str:
+        raw_slug = getattr(self.tenant, 'slug', '') if self.tenant_id else ''
+        slug_prefix = ''.join(ch for ch in raw_slug.lower() if ch.isalnum() or ch == '-')[:12].strip('-') or 'mdt'
+        for _ in range(10):
+            candidate = f"soc-{slug_prefix}-{uuid.uuid4().hex[:8]}"
+            if not ContentItem.objects.filter(utm_code=candidate).exclude(pk=self.pk).exists():
+                return candidate
+        return f"soc-{slug_prefix}-{uuid.uuid4().hex[:16]}"[:64]
+
+    def save(self, *args, **kwargs):
+        self.title = (self.title or '')[:200]
+        self.utm_code = (self.utm_code or '').strip()[:64]
+        if not self.utm_code:
+            self.utm_code = self._generate_unique_utm_code()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        tenant_slug = self.tenant.slug if self.tenant_id else 'no-tenant'
+        return f"[{tenant_slug}] {self.get_platform_display()} - {self.display_title[:50]} ({self.utm_code})"
+
+
+class ContentMetricsSnapshot(models.Model):
+    """
+    Time-series metrics snapshot per ContentItem (H+1, H+7, hingga H+30).
+    """
+    EXTRACTION_SOURCE_CHOICES = [
+        ('ai_screenshot', 'AI Screenshot'),
+        ('ai_screenrecord', 'AI Screenrecord'),
+        ('manual', 'Manual'),
+        ('api', 'API'),
+    ]
+
+    content = models.ForeignKey(
+        ContentItem,
+        on_delete=models.CASCADE,
+        related_name='snapshots',
+    )
+    recorded_at = models.DateTimeField(default=timezone.now, db_index=True)
+    views = models.PositiveIntegerField(default=0)
+    likes = models.PositiveIntegerField(default=0)
+    comments = models.PositiveIntegerField(default=0)
+    shares = models.PositiveIntegerField(default=0)
+    saves = models.PositiveIntegerField(default=0)
+    avg_watch_time_sec = models.FloatField(default=0.0)
+    retention_3s_pct = models.FloatField(default=0.0)
+    extraction_source = models.CharField(
+        max_length=20,
+        choices=EXTRACTION_SOURCE_CHOICES,
+        default='manual',
+    )
+    raw_ai_json = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['recorded_at', 'id']
+        verbose_name = 'Socify Metrics Snapshot'
+        verbose_name_plural = 'Socify Metrics Snapshots'
+        indexes = [
+            models.Index(fields=['content', 'recorded_at'], name='idx_soc_snap_cnt_rec'),
+        ]
+
+    @property
+    def engagement_total(self) -> int:
+        return int((self.likes or 0) + (self.comments or 0) + (self.shares or 0) + (self.saves or 0))
+
+    @property
+    def engagement_rate_pct(self) -> float:
+        return round((self.engagement_total / self.views) * 100.0, 2) if self.views else 0.0
+
+    @property
+    def day_offset(self) -> int:
+        rec = self.recorded_at
+        if rec is None or not self.content_id:
+            return 0
+        if timezone.is_naive(rec):
+            rec = timezone.make_aware(rec, timezone.get_current_timezone())
+        baseline = self.content.published_at
+        if baseline is None:
+            baseline = (
+                ContentMetricsSnapshot.objects
+                .filter(content_id=self.content_id)
+                .order_by('recorded_at', 'id')
+                .values_list('recorded_at', flat=True)
+                .first()
+            ) or rec
+        if timezone.is_naive(baseline):
+            baseline = timezone.make_aware(baseline, timezone.get_current_timezone())
+        return max(0, (rec - baseline).days)
+
+    @property
+    def day_label(self) -> str:
+        return f"H+{self.day_offset}"
+
+    def save(self, *args, **kwargs):
+        if self.raw_ai_json is None:
+            self.raw_ai_json = {}
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        title = self.content.display_title[:35] if self.content_id else 'no-content'
+        return f"{title} ({self.day_label}, views={self.views})"
+
+
+class AttributionEvent(models.Model):
+    """
+    Full-funnel attribution event (Click -> WhatsApp Lead -> Meeting Booked -> Closed Won).
+    """
+    EVENT_TYPE_CHOICES = [
+        ('click', 'Shortlink Click'),
+        ('wa_lead', 'WhatsApp Lead'),
+        ('meeting_booked', 'Meeting Booked'),
+        ('closed_won', 'Closed Won'),
+    ]
+
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name='socify_attributions',
+    )
+    content = models.ForeignKey(
+        ContentItem,
+        on_delete=models.CASCADE,
+        related_name='attribution_events',
+    )
+    wa_lead = models.ForeignKey(
+        WhatsAppLead,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='socify_attribution_events',
+    )
+    event_type = models.CharField(max_length=24, choices=EVENT_TYPE_CHOICES, db_index=True)
+    source_channel = models.CharField(max_length=50, blank=True, default='socify_shortlink')
+    lead_phone = models.CharField(max_length=32, blank=True, default='')
+    lead_name = models.CharField(max_length=120, blank=True, default='')
+    deal_value = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    metadata_json = models.JSONField(default=dict, blank=True)
+    occurred_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ['-occurred_at', '-id']
+        verbose_name = 'Socify Attribution Event'
+        verbose_name_plural = 'Socify Attribution Events'
+        indexes = [
+            models.Index(fields=['tenant', 'event_type', '-occurred_at'], name='idx_soc_attr_t_evt_occ'),
+            models.Index(fields=['content', 'event_type'], name='idx_soc_attr_cnt_evt'),
+        ]
+
+    def clean(self):
+        if self.content_id and self.tenant_id and self.content.tenant_id != self.tenant_id:
+            raise ValidationError({'content': 'ContentItem harus berasal dari Tenant yang sama.'})
+        if self.wa_lead_id and self.tenant_id and self.wa_lead.tenant_id != self.tenant_id:
+            raise ValidationError({'wa_lead': 'WhatsAppLead harus berasal dari Tenant yang sama.'})
+
+    def save(self, *args, **kwargs):
+        if not self.tenant_id and self.content_id:
+            self.tenant_id = self.content.tenant_id
+        if self.metadata_json is None:
+            self.metadata_json = {}
+        if self.deal_value is None:
+            self.deal_value = Decimal('0')
+        self.source_channel = (self.source_channel or 'socify_shortlink')[:50]
+        self.lead_phone = (self.lead_phone or '')[:32]
+        self.lead_name = (self.lead_name or '')[:120]
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        tenant_slug = self.tenant.slug if self.tenant_id else 'no-tenant'
+        utm = self.content.utm_code if self.content_id else 'no-content'
+        return f"[{tenant_slug}] {self.get_event_type_display()} -> {utm}"
+
+
+class BrandInsightMemory(models.Model):
+    """
+    Performance-Grounded RAG memory per Tenant (Top Performer, Average, Underperformer).
+    """
+    TIER_CHOICES = [
+        ('top_performer', 'Top Performer'),
+        ('average', 'Average'),
+        ('underperformer', 'Underperformer'),
+    ]
+
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name='socify_insights',
+    )
+    content = models.ForeignKey(
+        ContentItem,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='insight_memories',
+    )
+    performance_tier = models.CharField(max_length=20, choices=TIER_CHOICES, db_index=True)
+    engagement_rate_pct = models.FloatField(default=0.0)
+    roi_score = models.FloatField(default=0.0)
+    insight_summary = models.TextField()
+    hook_pattern = models.CharField(max_length=255, blank=True, default='')
+    recommended_action = models.TextField(blank=True, default='')
+    metrics_snapshot_json = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        verbose_name = 'Socify Brand Insight Memory'
+        verbose_name_plural = 'Socify Brand Insight Memories'
+        indexes = [
+            models.Index(fields=['tenant', 'performance_tier', '-created_at'], name='idx_soc_ins_t_tier_crt'),
+        ]
+
+    def clean(self):
+        if self.content_id and self.tenant_id and self.content.tenant_id != self.tenant_id:
+            raise ValidationError({'content': 'ContentItem harus berasal dari Tenant yang sama.'})
+
+    def save(self, *args, **kwargs):
+        if not self.tenant_id and self.content_id:
+            self.tenant_id = self.content.tenant_id
+        if self.metrics_snapshot_json is None:
+            self.metrics_snapshot_json = {}
+        self.hook_pattern = (self.hook_pattern or '')[:255]
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        tenant_slug = self.tenant.slug if self.tenant_id else 'no-tenant'
+        label = self.hook_pattern or self.insight_summary[:40]
+        return f"[{tenant_slug}] {self.get_performance_tier_display()} - {label}"
+
+
+class ContentToolkitProfile(models.Model):
+    """
+    The Ultimate Content Creation Toolkit — Setup Foundation per Tenant:
+    Ikigai 4 Kuadran, Niche & Value Statement, Audience Profile (ICP), serta status analisis Admin.
+    """
+    ANALYSIS_MODE_CHOICES = [
+        ('AUTO', 'Analisis Otomatis (AI)'),
+        ('MANUAL', 'Analisis Manual Admin'),
+        ('HYBRID', 'Hybrid (AI + Kurasi Admin)'),
+    ]
+
+    tenant = models.OneToOneField(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name='toolkit_profile',
+    )
+    # 01. Ikigai 4 Kuadran + Niche & Value
+    ikigai_love = models.JSONField(default=list, blank=True)
+    ikigai_skill = models.JSONField(default=list, blank=True)
+    ikigai_world_needs = models.JSONField(default=list, blank=True)
+    ikigai_paid_for = models.JSONField(default=list, blank=True)
+    niche_final = models.CharField(max_length=255, blank=True, default='')
+    core_value = models.TextField(blank=True, default='')
+    bio_formula = models.TextField(blank=True, default='')
+
+    # 02. Audience Profile (Demografis & Psikografis)
+    persona_name = models.CharField(max_length=120, blank=True, default='')
+    age_range = models.CharField(max_length=60, blank=True, default='')
+    gender_focus = models.CharField(max_length=80, blank=True, default='')
+    location_focus = models.CharField(max_length=150, blank=True, default='')
+    occupation = models.CharField(max_length=150, blank=True, default='')
+    income_range = models.CharField(max_length=100, blank=True, default='')
+    primary_platforms = models.CharField(max_length=150, blank=True, default='Instagram + TikTok')
+    active_hours = models.CharField(max_length=120, blank=True, default='Pagi 07.00-08.30 · Malam 20.00-22.30')
+    pain_points = models.TextField(blank=True, default='')
+    desires = models.TextField(blank=True, default='')
+    fears = models.TextField(blank=True, default='')
+    language_style = models.CharField(max_length=180, blank=True, default='')
+    buying_triggers = models.TextField(blank=True, default='')
+    persona_statement = models.TextField(blank=True, default='')
+
+    # Tata Kelola Analisis Admin (Otomatis & Manual)
+    analysis_mode = models.CharField(max_length=15, choices=ANALYSIS_MODE_CHOICES, default='HYBRID')
+    analysis_notes = models.TextField(blank=True, default='')
+    is_published_to_client = models.BooleanField(default=True)
+    last_analyzed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='analyzed_toolkit_profiles',
+    )
+    last_analyzed_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Content Toolkit Profile'
+        verbose_name_plural = 'Content Toolkit Profiles'
+
+    def __str__(self):
+        return f"Toolkit Profile - {self.tenant.company_name}"
+
+
+class AdSpyItem(models.Model):
+    """
+    All-in-One Ads Intelligence Dashboard (Ad Explorer, Trending Ads, Product & Competitor Research,
+    AI Ad Analyzer & Generate Similar Ad) terisolasi per Tenant.
+    """
+    PLATFORM_CHOICES = [
+        ('META', 'Meta Ads'),
+        ('TIKTOK', 'TikTok Ads'),
+        ('INSTAGRAM', 'Instagram Ads'),
+        ('GOOGLE', 'Google Ads'),
+    ]
+    FORMAT_CHOICES = [
+        ('VIDEO', 'Video Ad'),
+        ('IMAGE', 'Image Ad'),
+        ('CAROUSEL', 'Carousel'),
+    ]
+    STATUS_CHOICES = [
+        ('ACTIVE', 'Active'),
+        ('INACTIVE', 'Inactive'),
+    ]
+    PERIOD_CHOICES = [
+        ('24H', '24 Jam'),
+        ('7D', '7 Hari'),
+        ('30D', '30 Hari'),
+    ]
+    ANALYSIS_SOURCE_CHOICES = [
+        ('AUTO_AI', 'Otomatis AI'),
+        ('MANUAL_ADMIN', 'Manual Admin'),
+    ]
+
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name='adspy_items',
+    )
+    platform = models.CharField(max_length=20, choices=PLATFORM_CHOICES, default='META', db_index=True)
+    country = models.CharField(max_length=80, default='Indonesia', db_index=True)
+    niche = models.CharField(max_length=80, default='Health', db_index=True)
+    ad_format = models.CharField(max_length=20, choices=FORMAT_CHOICES, default='VIDEO')
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='ACTIVE', db_index=True)
+    is_trending = models.BooleanField(default=False, db_index=True)
+    period_bucket = models.CharField(max_length=10, choices=PERIOD_CHOICES, default='7D')
+
+    advertiser_name = models.CharField(max_length=150)
+    brand_domain = models.CharField(max_length=180, blank=True, default='')
+    ad_title = models.CharField(max_length=255)
+    product_name = models.CharField(max_length=180, blank=True, default='')
+    landing_page_url = models.URLField(max_length=500, blank=True, default='')
+    creative_preview_url = models.URLField(max_length=500, blank=True, default='')
+
+    active_days = models.PositiveIntegerField(default=14)
+    creative_variations = models.PositiveIntegerField(default=3)
+    cta_count = models.PositiveIntegerField(default=1)
+    engagement_score = models.FloatField(default=75.0)
+    product_opportunity_score = models.PositiveSmallIntegerField(
+        default=0,
+        help_text="Skor indikator riset produk 0-100 berdasarkan durasi aktif, variasi kreatif & engagement.",
+    )
+
+    # AI Ad Analyzer & Manual Admin Breakdown
+    ai_hook = models.TextField(blank=True, default='')
+    ai_pain_point = models.TextField(blank=True, default='')
+    ai_desire = models.TextField(blank=True, default='')
+    ai_copywriting = models.TextField(blank=True, default='')
+    ai_marketing_angle = models.TextField(blank=True, default='')
+    ai_cta = models.CharField(max_length=255, blank=True, default='')
+    ai_creative_strategy = models.TextField(blank=True, default='')
+    ai_landing_page_analysis = models.TextField(blank=True, default='')
+    ai_similar_ad_concept = models.TextField(blank=True, default='')
+
+    analysis_source = models.CharField(max_length=20, choices=ANALYSIS_SOURCE_CHOICES, default='AUTO_AI')
+    is_saved_collection = models.BooleanField(default=False)
+    is_published_to_client = models.BooleanField(default=True)
+    first_seen_date = models.DateField(default=timezone.now)
+    analyzed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='analyzed_adspy_items',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-is_trending', '-product_opportunity_score', '-created_at']
+        verbose_name = 'AdSpy Intelligence Item'
+        verbose_name_plural = 'AdSpy Intelligence Items'
+        indexes = [
+            models.Index(fields=['tenant', 'platform', 'status'], name='idx_adspy_t_plat_st'),
+            models.Index(fields=['tenant', 'is_trending', 'period_bucket'], name='idx_adspy_t_trend_per'),
+        ]
+
+    def compute_opportunity_score(self) -> int:
+        days_pts = min(self.active_days, 30) / 30.0 * 35.0
+        var_pts = min(self.creative_variations, 10) / 10.0 * 30.0
+        eng_pts = min(max(self.engagement_score, 0.0), 100.0) / 100.0 * 25.0
+        cta_pts = min(self.cta_count, 5) / 5.0 * 10.0
+        return max(0, min(100, int(round(days_pts + var_pts + eng_pts + cta_pts))))
+
+    def save(self, *args, **kwargs):
+        if not self.product_opportunity_score:
+            self.product_opportunity_score = self.compute_opportunity_score()
+        self.ad_title = (self.ad_title or '')[:255]
+        self.advertiser_name = (self.advertiser_name or '')[:150]
+        self.ai_cta = (self.ai_cta or '')[:255]
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"[{self.tenant.slug}] {self.platform}: {self.ad_title[:50]}"
+
+
+class ToolkitContentPlan(models.Model):
+    """
+    Monthly/Weekly Planner (FLSR), Content Brief (HTPC), dan Performance Tracker
+    dengan Verdict otomatis (WINNING / GOOD / OPTIMASI / STOP) atau override manual Admin.
+    """
+    FUNNEL_CHOICES = [
+        ('ENGAGEMENT', 'Engagement'),
+        ('AUTHORITY', 'Authority'),
+        ('SALES', 'Sales'),
+    ]
+    STATUS_CHOICES = [
+        ('IDE', 'Ide'),
+        ('ON_PROCESS', 'On Process'),
+        ('DONE', 'Done'),
+        ('POSTED', 'Posted'),
+    ]
+    VERDICT_CHOICES = [
+        ('WINNING', 'Winning'),
+        ('GOOD', 'Good'),
+        ('OPTIMASI', 'Optimasi'),
+        ('STOP', 'Stop'),
+    ]
+
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name='toolkit_plans',
+    )
+    funnel_layer = models.CharField(max_length=20, choices=FUNNEL_CHOICES, default='ENGAGEMENT')
+    topic = models.CharField(max_length=255)
+    flsr_reference_url = models.URLField(max_length=500, blank=True, default='')
+    platform = models.CharField(max_length=50, default='IG + TikTok')
+    format_type = models.CharField(max_length=40, default='Reels')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='IDE')
+    scheduled_date = models.DateField(null=True, blank=True)
+
+    # Yearly Content Plan (batch generate)
+    week_number = models.PositiveSmallIntegerField(
+        null=True, blank=True, db_index=True,
+        help_text="Minggu ke-N dalam 1 tahun (1-52). NULL untuk tracker manual.",
+    )
+    batch_id = models.CharField(
+        max_length=36, blank=True, default='',
+        db_index=True,
+        help_text="UUID batch generate; kosong untuk tracker manual.",
+    )
+
+    # HTPC Content Brief
+    hook_category = models.CharField(max_length=40, blank=True, default='CURIOSITY')
+    hook_text = models.TextField(blank=True, default='')
+    tension_text = models.TextField(blank=True, default='')
+    payoff_text = models.TextField(blank=True, default='')
+    ctv_text = models.TextField(blank=True, default='')
+
+    # Performance Tracker
+    views = models.PositiveIntegerField(default=0)
+    likes = models.PositiveIntegerField(default=0)
+    comments = models.PositiveIntegerField(default=0)
+    shares = models.PositiveIntegerField(default=0)
+    saves = models.PositiveIntegerField(default=0)
+    save_rate_pct = models.FloatField(default=0.0)
+    verdict = models.CharField(max_length=20, choices=VERDICT_CHOICES, default='OPTIMASI')
+    verdict_override = models.BooleanField(default=False)
+    learning_notes = models.TextField(blank=True, default='')
+    is_published_to_client = models.BooleanField(default=True)
+    evaluated_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        verbose_name = 'Toolkit Content Plan & Tracker'
+        verbose_name_plural = 'Toolkit Content Plans & Trackers'
+
+    def save(self, *args, **kwargs):
+        self.save_rate_pct = round((self.saves / self.views) * 100.0, 2) if self.views > 0 else 0.0
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"[{self.tenant.slug}] {self.funnel_layer}: {self.topic[:45]} ({self.verdict})"
+
+
+class FeedStudioProject(models.Model):
+    """
+    AI Feed Studio Pro per Tenant: menyimpan konfigurasi brand (pre-filled dari
+    Konfigurasi Bisnis & Panduan Konten), palet warna, preset Motion Feed, dan 9 slide 3x3.
+    """
+    TYPO_CHOICES = [
+        ('grotesk', 'Modern Grotesk (Plus Jakarta Sans)'),
+        ('geometric', 'Bold Geometric (Space Grotesk)'),
+        ('editorial', 'Editorial Serif (Playfair Display)'),
+    ]
+    MODE_CHOICES = [
+        ('full_ai', 'Full AI (Copy + Images)'),
+        ('fast_studio', 'Fast Studio Mode'),
+    ]
+    MOTION_PRESET_CHOICES = [
+        ('ken_burns', 'Ken Burns Pan & Zoom'),
+        ('kinetic_type', 'Kinetic Typography'),
+        ('parallax_stagger', 'Parallax Depth & Stagger'),
+        ('pulse_spotlight', 'Spotlight Pulse'),
+        ('editorial_wipe', 'Editorial Wipe & Reveal'),
+        ('none', 'Static Editorial'),
+    ]
+
+    tenant = models.OneToOneField(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name='feed_studio',
+    )
+    brand_name = models.CharField(max_length=150, blank=True, default='')
+    brand_handle = models.CharField(max_length=100, blank=True, default='')
+    brand_bio = models.TextField(blank=True, default='')
+    niche_description = models.TextField(blank=True, default='')
+    target_audience = models.CharField(max_length=255, blank=True, default='')
+    campaign_goal = models.CharField(max_length=80, blank=True, default='Brand Awareness')
+    typo_style = models.CharField(max_length=20, choices=TYPO_CHOICES, default='grotesk')
+    color_primary = models.CharField(max_length=16, default='#1C1917')
+    color_accent = models.CharField(max_length=16, default='#C59B76')
+    color_surface = models.CharField(max_length=16, default='#FAF8F5')
+    generation_mode = models.CharField(max_length=20, choices=MODE_CHOICES, default='full_ai')
+
+    # Motion Feed choreography settings
+    motion_preset = models.CharField(max_length=30, choices=MOTION_PRESET_CHOICES, default='ken_burns')
+    motion_duration_sec = models.FloatField(default=4.0)
+    motion_loop = models.BooleanField(default=True)
+
+    # 9 slides JSON (badge, headline, subheadline, cta, layoutType, overlayOpacity, fontScale,
+    # imagePrompt, imageUrl, caption, hashtags, motionPreset, motionDirection)
+    slides_json = models.JSONField(default=list, blank=True)
+
+    updated_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='updated_feed_studios',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Feed Studio Project'
+        verbose_name_plural = 'Feed Studio Projects'
+
+    def __str__(self):
+        return f"Feed Studio - {self.tenant.company_name}"

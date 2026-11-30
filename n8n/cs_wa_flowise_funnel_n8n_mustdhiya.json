@@ -1,0 +1,109 @@
+{
+  "name": "MDT CS WA Funnel + Flowise RAG Sync -> mustdhiya.com",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mdt-cs-wa-flowise-sync",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-wa-webhook-trigger",
+      "name": "1. Webhook WhatsApp Masuk",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FLOWISE_PREDICTION_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ question: $json.body.user_message || $json.user_message || '', overrideConfig: { sessionId: $json.body.phone_number || $json.phone_number || '' } }) }}",
+        "options": {}
+      },
+      "id": "node-flowise-rag",
+      "name": "2. Flowise RAG AI Prediction",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst incoming = $('1. Webhook WhatsApp Masuk').first().json.body || $('1. Webhook WhatsApp Masuk').first().json;\nconst flowise = $input.first().json;\n\nconst payloadObj = {\n  phone_number: incoming.phone_number || '',\n  display_name: incoming.display_name || '',\n  user_message: incoming.user_message || '',\n  ai_reply: flowise.text || incoming.ai_reply || '',\n  funnel_status: incoming.funnel_status || 'MENJAWAB',\n  confidence_score: typeof flowise.confidence_score === 'number' ? flowise.confidence_score : (incoming.confidence_score ?? 0.92),\n  trigger_handoff: Boolean(incoming.trigger_handoff),\n  first_response_time_sec: incoming.first_response_time_sec ?? 35,\n  source_channel: incoming.source_channel || 'ORGANIC',\n  lead_metadata: incoming.lead_metadata || {},\n  n8n_execution_id: $execution.id\n};\n\nconst rawBody = JSON.stringify(payloadObj);\nconst secret = $env.MDT_TENANT_WEBHOOK_SECRET || '';\nconst signature = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');\n\nreturn [{\n  json: {\n    payloadObj,\n    rawBody,\n    signature,\n    tenantSlug: incoming.tenant_slug || $env.MDT_TENANT_SLUG,\n    tenantApiKey: incoming.tenant_api_key || $env.MDT_TENANT_API_KEY\n  }\n}];"
+      },
+      "id": "node-sign-hmac",
+      "name": "3. Susun Payload & Sign HMAC-SHA256",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MDT_PORTAL_BASE_URL || 'https://mustdhiya.com').replace(/\\/$/, '') }}/api/v1/cs-wa/webhooks/n8n-sync/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Tenant-Slug",
+              "value": "={{ $json.tenantSlug }}"
+            },
+            {
+              "name": "X-Tenant-API-Key",
+              "value": "={{ $json.tenantApiKey }}"
+            },
+            {
+              "name": "X-MDT-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
+        "options": {}
+      },
+      "id": "node-sync-django",
+      "name": "4. Sync ke Django CS WA Funnel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "node-respond",
+      "name": "5. Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1260, 300]
+    }
+  ],
+  "connections": {
+    "1. Webhook WhatsApp Masuk": {
+      "main": [[{ "node": "2. Flowise RAG AI Prediction", "type": "main", "index": 0 }]]
+    },
+    "2. Flowise RAG AI Prediction": {
+      "main": [[{ "node": "3. Susun Payload & Sign HMAC-SHA256", "type": "main", "index": 0 }]]
+    },
+    "3. Susun Payload & Sign HMAC-SHA256": {
+      "main": [[{ "node": "4. Sync ke Django CS WA Funnel", "type": "main", "index": 0 }]]
+    },
+    "4. Sync ke Django CS WA Funnel": {
+      "main": [[{ "node": "5. Respond to Webhook", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

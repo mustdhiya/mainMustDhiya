@@ -11,6 +11,15 @@ from .models import (
     AuditLeadRequest,
     OmnichannelCSConfig,
     OmnichannelChatSession,
+    WhatsAppLead,
+    WhatsAppMessageLog,
+    ContentItem,
+    ContentMetricsSnapshot,
+    AttributionEvent,
+    BrandInsightMemory,
+    ContentToolkitProfile,
+    AdSpyItem,
+    ToolkitContentPlan,
 )
 
 
@@ -141,3 +150,143 @@ class OmnichannelChatSessionAdmin(admin.ModelAdmin):
         'ai_summary',
     )
     readonly_fields = ('created_at', 'updated_at')
+
+
+class WhatsAppMessageLogInline(admin.TabularInline):
+    model = WhatsAppMessageLog
+    extra = 0
+    readonly_fields = ('timestamp',)
+
+
+@admin.register(WhatsAppLead)
+class WhatsAppLeadAdmin(admin.ModelAdmin):
+    list_display = (
+        'phone_number',
+        'display_name',
+        'tenant',
+        'funnel_status',
+        'handoff_status',
+        'confidence_score',
+        'first_response_time_sec',
+        'source_channel',
+        'updated_at',
+    )
+    list_filter = ('funnel_status', 'handoff_status', 'source_channel', 'tenant')
+    search_fields = ('phone_number', 'display_name')
+    readonly_fields = ('created_at', 'updated_at', 'verified_closing_at')
+    inlines = [WhatsAppMessageLogInline]
+
+
+@admin.register(WhatsAppMessageLog)
+class WhatsAppMessageLogAdmin(admin.ModelAdmin):
+    list_display = ('lead', 'sender', 'n8n_execution_id', 'timestamp')
+    list_filter = ('sender', 'lead__tenant')
+    search_fields = ('lead__phone_number', 'lead__display_name', 'message_text', 'n8n_execution_id')
+
+
+class ContentMetricsSnapshotInline(admin.TabularInline):
+    model = ContentMetricsSnapshot
+    extra = 0
+    fields = (
+        'recorded_at',
+        'day_label',
+        'views',
+        'likes',
+        'comments',
+        'shares',
+        'saves',
+        'engagement_total',
+        'extraction_source',
+    )
+    readonly_fields = ('day_label', 'engagement_total', 'created_at')
+
+
+@admin.register(ContentItem)
+class ContentItemAdmin(admin.ModelAdmin):
+    list_display = (
+        'display_title',
+        'tenant',
+        'platform',
+        'content_pillar',
+        'format',
+        'status',
+        'utm_code',
+        'scheduled_date',
+        'published_at',
+    )
+    list_filter = ('platform', 'content_pillar', 'format', 'status', 'tenant')
+    search_fields = ('title', 'hook_text', 'utm_code', 'post_url', 'tenant__company_name')
+    readonly_fields = ('created_at', 'updated_at')
+    inlines = [ContentMetricsSnapshotInline]
+
+
+@admin.register(ContentMetricsSnapshot)
+class ContentMetricsSnapshotAdmin(admin.ModelAdmin):
+    list_display = (
+        'content',
+        'recorded_at',
+        'day_label',
+        'views',
+        'engagement_total',
+        'avg_watch_time_sec',
+        'retention_3s_pct',
+        'extraction_source',
+    )
+    list_filter = ('extraction_source', 'content__platform', 'content__tenant')
+    search_fields = ('content__title', 'content__hook_text', 'content__utm_code')
+    readonly_fields = ('day_label', 'engagement_total', 'created_at')
+
+
+@admin.register(AttributionEvent)
+class AttributionEventAdmin(admin.ModelAdmin):
+    list_display = (
+        'event_type',
+        'tenant',
+        'content',
+        'wa_lead',
+        'lead_phone',
+        'lead_name',
+        'deal_value',
+        'source_channel',
+        'occurred_at',
+    )
+    list_filter = ('event_type', 'source_channel', 'tenant')
+    search_fields = ('content__utm_code', 'content__hook_text', 'lead_phone', 'lead_name')
+    raw_id_fields = ('content', 'wa_lead')
+
+
+@admin.register(BrandInsightMemory)
+class BrandInsightMemoryAdmin(admin.ModelAdmin):
+    list_display = (
+        'tenant',
+        'performance_tier',
+        'content',
+        'engagement_rate_pct',
+        'roi_score',
+        'hook_pattern',
+        'created_at',
+    )
+    list_filter = ('performance_tier', 'tenant')
+    search_fields = ('insight_summary', 'hook_pattern', 'recommended_action', 'content__utm_code')
+    readonly_fields = ('created_at',)
+
+
+@admin.register(ContentToolkitProfile)
+class ContentToolkitProfileAdmin(admin.ModelAdmin):
+    list_display = ('tenant', 'niche_final', 'persona_name', 'analysis_mode', 'is_published_to_client', 'last_analyzed_at')
+    list_filter = ('analysis_mode', 'is_published_to_client')
+    search_fields = ('tenant__company_name', 'niche_final', 'persona_name')
+
+
+@admin.register(AdSpyItem)
+class AdSpyItemAdmin(admin.ModelAdmin):
+    list_display = ('ad_title', 'tenant', 'platform', 'niche', 'status', 'is_trending', 'product_opportunity_score', 'analysis_source', 'is_published_to_client')
+    list_filter = ('platform', 'status', 'is_trending', 'analysis_source', 'is_published_to_client', 'tenant')
+    search_fields = ('ad_title', 'advertiser_name', 'product_name', 'brand_domain')
+
+
+@admin.register(ToolkitContentPlan)
+class ToolkitContentPlanAdmin(admin.ModelAdmin):
+    list_display = ('topic', 'tenant', 'funnel_layer', 'platform', 'status', 'views', 'save_rate_pct', 'verdict', 'is_published_to_client')
+    list_filter = ('funnel_layer', 'status', 'verdict', 'is_published_to_client', 'tenant')
+    search_fields = ('topic', 'hook_text', 'learning_notes')
