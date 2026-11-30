@@ -1,0 +1,27 @@
+# ── PT Mustdhiya Teknologi Indonesia — Production Docker Compose ──
+# Usage:  docker compose -f docker-compose.prod.yml up -d --build
+#
+# Assumes:
+#   - mdt_mysql container already running in network "mdt_net"
+#   - mdt_caddy handles TLS termination and reverse-proxies to this service
+#   - .env.production file exists in the same directory
+
+services:
+  web:
+    build: .
+    container_name: mdt_web_mustdhiya
+    restart: always
+    env_file: .env.production
+    environment:
+      - DJANGO_DEBUG=False
+      - DJANGO_ALLOWED_HOSTS=mustdhiya.com,www.mustdhiya.com
+      - DJANGO_CSRF_TRUSTED_ORIGINS=https://mustdhiya.com,https://www.mustdhiya.com
+      - DJANGO_SECURE_SSL_REDIRECT=True
+    ports:
+      - "8003:8000"
+    networks:
+      - mdt_net
+
+networks:
+  mdt_net:
+    external: true
