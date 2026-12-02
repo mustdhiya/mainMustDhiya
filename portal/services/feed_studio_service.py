@@ -163,6 +163,8 @@ def build_default_slides(
          f'#{handle} #MulaiSekarang #KonsultasiGratis #AksiNyata'),
     ]
 
+    # 9 gaya berbeda (lintas 9 kategori skin & 9 arketipe layout dari katalog 100 gaya)
+    diverse_default_styles = [1, 12, 23, 34, 45, 56, 67, 78, 89]
     slides = []
     for idx, pillar, badge, headline, sub, cta, img_prompt, caption, hashtags in specs:
         preset_key = PILLAR_DEFAULT_MOTION.get(idx, 'ken_burns')
@@ -174,7 +176,7 @@ def build_default_slides(
             'headline': headline[:64],
             'subheadline': sub,
             'cta': cta,
-            'layoutType': idx,
+            'layoutType': diverse_default_styles[(idx - 1) % len(diverse_default_styles)],
             'overlayOpacity': 54 if idx not in (5, 7, 9) else 64,
             'fontScale': 100,
             'imagePrompt': img_prompt,
@@ -279,16 +281,16 @@ Create a complete 3x3 Instagram Feed (9 posts) in crisp Indonesian for:
 - Palette: Primary {palette.get('primary', '#1C1917')}, Accent {palette.get('accent', '#C59B76')}, Surface {palette.get('surface', '#FAF8F5')}
 { '- A brand visual reference image is attached. Match its aesthetic mood and color balance.' if ref_image_data_url else '' }
 
-Strictly follow these 9 post pillars in order (index 1 to 9, layoutType 1 to 9):
-1: Hero Hook (layoutType 1)
-2: Social Proof / Testimonial (layoutType 2)
-3: Product Showcase (layoutType 3)
-4: Action / Feature (layoutType 4)
-5: Comparison / Myth (layoutType 5 — subheadline format: "Cara lama | Cara baru")
-6: Education / Tips (layoutType 6 — 3 concise tips in subheadline separated by ·)
-7: Offer / Pricing (layoutType 7)
-8: Lifestyle / BTS (layoutType 8)
-9: Direct CTA (layoutType 9)
+Strictly follow these 9 post pillars in order (index 1 to 9), and choose a DIFFERENT visual style ID (`layoutType` integer from 1 to 100, spanning 10 aesthetic categories x 10 structural layouts) for each slide so every post looks maximally varied and editorial (never repeat the same style):
+1: Hero Hook
+2: Social Proof / Testimonial
+3: Product Showcase
+4: Action / Feature
+5: Comparison / Myth (subheadline format: "Cara lama | Cara baru")
+6: Education / Tips (3 concise tips in subheadline separated by ·)
+7: Offer / Pricing
+8: Lifestyle / BTS
+9: Direct CTA
 
 {MOTION_FEED_SKILL_PROMPT}
 
@@ -343,7 +345,11 @@ Return ONLY a valid JSON object with keys: "bio" (string) and "posts" (array of 
                 'headline': strip_emojis(str(ai_post.get('headline') or fb['headline']))[:90],
                 'subheadline': strip_emojis(str(ai_post.get('subheadline') or fb['subheadline'])),
                 'cta': strip_emojis(str(ai_post.get('cta') or fb['cta']))[:36],
-                'layoutType': int(ai_post.get('layoutType') or (idx + 1)) if str(ai_post.get('layoutType', '')).isdigit() else (idx + 1),
+                'layoutType': (
+                    max(1, min(100, int(ai_post.get('layoutType'))))
+                    if str(ai_post.get('layoutType', '')).isdigit()
+                    else fb['layoutType']
+                ),
                 'overlayOpacity': fb['overlayOpacity'],
                 'fontScale': 100,
                 'imagePrompt': strip_emojis(str(ai_post.get('imagePrompt') or fb['imagePrompt'])),

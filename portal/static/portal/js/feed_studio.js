@@ -351,9 +351,20 @@
   }
 
   // -------------------------------------------------------------------------
-  // 9 DISTINCT EDITORIAL POSTER LAYOUTS (with Motion Feed Layer Hooks)
+  // 100 DISTINCT EDITORIAL POSTER STYLES (10 Archetypes x 10 Skins)
   // -------------------------------------------------------------------------
   function renderPosterHTML(post, compact) {
+    const imgSrc = post.imageUrl || generateStudioProceduralVisual((post.index || 1) - 1, state.palette);
+    if (typeof window.renderStyledPosterInnerHTML === 'function') {
+      const inner = window.renderStyledPosterInnerHTML(post, state, compact, {
+        escapeHtml,
+        getContrastColor,
+        hexToRgba,
+        motionClassAttr,
+        imgSrc,
+      });
+      return decoratePosterOutput(inner, post, compact);
+    }
     return decoratePosterOutput(renderPosterInnerHTML(post, compact), post, compact);
   }
 
@@ -2244,8 +2255,127 @@
     copyTextSafe(all, 'Semua 9 caption Instagram disalin.');
   };
 
+  let activeStyleGalleryCategory = 'all';
+
+  function populateStyleSelect100() {
+    const sel = document.getElementById('inspLayoutSelect');
+    if (!sel || !Array.isArray(window.FEED_STYLE_CATALOG)) return;
+    sel.innerHTML = '';
+    const cats = window.FEED_STYLE_CATEGORIES || [];
+    cats.forEach((cat) => {
+      const grp = document.createElement('optgroup');
+      grp.label = `${cat.label} (${cat.desc})`;
+      window.FEED_STYLE_CATALOG.filter((s) => s.category === cat.key).forEach((s) => {
+        const opt = document.createElement('option');
+        opt.value = String(s.id);
+        opt.textContent = `${s.code} · ${s.name}`;
+        grp.appendChild(opt);
+      });
+      sel.appendChild(grp);
+    });
+  }
+
+  window.openStyleGalleryModal = function () {
+    const lbl = document.getElementById('styleGalleryTargetLabel');
+    if (lbl) lbl.textContent = `Slide 0${state.selectedIndex + 1}`;
+    renderStyleGalleryCategories();
+    window.filterStyleGallery(activeStyleGalleryCategory);
+    const modal = document.getElementById('styleGalleryModal');
+    if (modal && typeof modal.showModal === 'function') modal.showModal();
+  };
+
+  function renderStyleGalleryCategories() {
+    const bar = document.getElementById('styleGalleryCategoryBar');
+    if (!bar || !Array.isArray(window.FEED_STYLE_CATEGORIES)) return;
+    const allActive = activeStyleGalleryCategory === 'all';
+    let html = `<button type="button" onclick="window.filterStyleGallery('all')" class="rounded-full px-2.5 py-1 text-[11px] font-bold transition ${allActive ? 'bg-charcoal text-sand-50' : 'border border-sand-300 bg-white text-charcoal hover:bg-sand-100'}">Semua (100)</button>`;
+    window.FEED_STYLE_CATEGORIES.forEach((cat) => {
+      const isAct = activeStyleGalleryCategory === cat.key;
+      html += `<button type="button" onclick="window.filterStyleGallery('${cat.key}')" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${isAct ? 'bg-charcoal text-sand-50' : 'border border-sand-300 bg-white text-charcoal hover:bg-sand-100'}"><span class="h-2.5 w-2.5 rounded-full border border-black/15" style="background:${cat.swatchBg};box-shadow:inset 0 0 0 2px ${cat.swatchAccent}"></span>${escapeHtml(cat.label)}</button>`;
+    });
+    bar.innerHTML = html;
+  }
+
+  window.filterStyleGallery = function (catKey) {
+    if (catKey !== null && catKey !== undefined) {
+      activeStyleGalleryCategory = catKey;
+      renderStyleGalleryCategories();
+    }
+    const grid = document.getElementById('styleGalleryGrid');
+    const countLbl = document.getElementById('styleGalleryCountLabel');
+    const searchEl = document.getElementById('styleGallerySearch');
+    if (!grid || !Array.isArray(window.FEED_STYLE_CATALOG)) return;
+
+    const q = (searchEl?.value || '').trim().toLowerCase();
+    const curId = Number(state.posts[state.selectedIndex]?.layoutType || 1);
+    const filtered = window.FEED_STYLE_CATALOG.filter((s) => {
+      if (activeStyleGalleryCategory !== 'all' && s.category !== activeStyleGalleryCategory) return false;
+      if (q && !`${s.code} ${s.name} ${s.shortName} ${s.categoryLabel} ${s.archetypeLabel}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    if (countLbl) countLbl.textContent = `Menampilkan ${filtered.length} dari 100 gaya desain`;
+    grid.innerHTML = '';
+    filtered.forEach((s) => {
+      const isCurrent = s.id === curId;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.onclick = () => window.selectStyleFromGallery(s.id);
+      btn.className = `group flex flex-col justify-between rounded-2xl border p-2.5 text-left transition hover:-translate-y-0.5 hover:shadow-md ${isCurrent ? 'border-charcoal bg-sand-100 ring-2 ring-charcoal/20' : 'border-sand-300 bg-white'}`;
+      btn.innerHTML = `
+        <div class="mb-2 flex h-14 w-full items-center justify-between overflow-hidden rounded-xl p-2" style="background:${s.swatchBg};border:${s.skin.borderCss};">
+          <div class="space-y-1">
+            <span class="inline-block rounded px-1.5 py-0.5 font-mono text-[8px] font-black uppercase" style="background:${s.swatchAccent};color:${getContrastColor(s.swatchAccent)};">${s.code}</span>
+            <div class="h-1.5 w-14 rounded-full opacity-80" style="background:${s.skin.textColor};"></div>
+            <div class="h-1 w-9 rounded-full opacity-45" style="background:${s.skin.textColor};"></div>
+          </div>
+          <div class="h-10 w-8 rounded-md opacity-75" style="background:${s.swatchAccent};border:1px solid rgba(255,255,255,0.25);"></div>
+        </div>
+        <div>
+          <div class="text-[11px] font-extrabold text-charcoal leading-tight">${escapeHtml(s.shortName)}</div>
+          <div class="mt-0.5 truncate text-[10px] font-semibold text-charcoal-subtle">${escapeHtml(s.categoryLabel)}</div>
+        </div>
+      `;
+      grid.appendChild(btn);
+    });
+  };
+
+  window.selectStyleFromGallery = function (styleId) {
+    window.updateSelectedSlideField('layoutType', Number(styleId));
+    populateInspector();
+    const modal = document.getElementById('styleGalleryModal');
+    if (modal && modal.open) modal.close();
+    const s = window.getFeedStyleById ? window.getFeedStyleById(styleId) : null;
+    showToast(`Slide 0${state.selectedIndex + 1} diubah ke ${s ? `${s.code} · ${s.name}` : `Style #${styleId}`}.`);
+  };
+
+  window.randomizeSingleSlideStyle = function () {
+    const randomId = Math.floor(Math.random() * 100) + 1;
+    window.updateSelectedSlideField('layoutType', randomId);
+    populateInspector();
+    const s = window.getFeedStyleById ? window.getFeedStyleById(randomId) : null;
+    showToast(`Gaya Slide 0${state.selectedIndex + 1} diacak: ${s ? `${s.code} · ${s.name}` : `#${randomId}`}.`);
+  };
+
+  window.randomizeAll9Styles = function (catKey) {
+    const ids = typeof window.pickDiverseStyleIds === 'function'
+      ? window.pickDiverseStyleIds(9, catKey || null)
+      : [1, 12, 23, 34, 45, 56, 67, 78, 89];
+    state.posts.forEach((p, idx) => {
+      p.layoutType = ids[idx % ids.length];
+    });
+    populateInspector();
+    renderAllArtboards();
+    renderPhoneProfileAndGrid(-1);
+    scheduleServerSave();
+    const modal = document.getElementById('styleGalleryModal');
+    if (modal && modal.open) modal.close();
+    showToast('9 gaya desain unik dari katalog 100 style diterapkan ke seluruh grid 3x3!');
+  };
+
   // Drag & Drop Reference Asset + Initial Render
   document.addEventListener('DOMContentLoaded', () => {
+    populateStyleSelect100();
     const dz = document.getElementById('refDropZone');
     if (dz) {
       dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('border-charcoal', 'bg-sand-100'); });

@@ -231,6 +231,18 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="openStyleGalleryModal()"
+                                class="btn btn-xs gap-1 rounded-xl border border-sand-300 bg-white font-bold text-charcoal hover:bg-sand-100"
+                                title="Jelajahi 100 gaya desain editorial (10 kategori x 10 layout)">
+                            <i data-lucide="palette" class="h-3.5 w-3.5 text-amber-600"></i>
+                            <span>100 Gaya</span>
+                        </button>
+                        <button type="button" onclick="randomizeAll9Styles()"
+                                class="btn btn-xs gap-1 rounded-xl border border-sand-300 bg-white font-bold text-charcoal hover:bg-sand-100"
+                                title="Acak 9 gaya berbeda sekaligus untuk semua slide 3x3">
+                            <i data-lucide="shuffle" class="h-3.5 w-3.5 text-sage"></i>
+                            <span>Acak 9 Gaya</span>
+                        </button>
                         <button id="btnToggleMotionPlay" type="button" onclick="toggleMotionPlayback()"
                                 class="btn btn-xs gap-1 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
                             <i data-lucide="pause" class="h-3.5 w-3.5"></i>
@@ -444,18 +456,16 @@
                         </div>
                     </div>
 
-                    <div>
-                        <label for="inspLayoutSelect" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Layout Template (1–9)</label>
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="inspLayoutSelect" class="eyebrow text-[10px] text-charcoal-subtle">Gaya Desain (100 Style)</label>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="randomizeSingleSlideStyle()" class="text-[11px] font-bold text-sage hover:underline">Acak</button>
+                                <button type="button" onclick="openStyleGalleryModal()" class="text-[11px] font-bold text-amber-700 hover:underline">Galeri 100</button>
+                            </div>
+                        </div>
                         <select id="inspLayoutSelect" onchange="updateSelectedSlideField('layoutType', Number(this.value))" class="select select-bordered select-sm w-full rounded-xl bg-white text-xs font-bold">
-                            <option value="1">01 · Split Hero Poster</option>
-                            <option value="2">02 · Social Proof / Testimonial Card</option>
-                            <option value="3">03 · Editorial Showcase Frame</option>
-                            <option value="4">04 · Full-Bleed Action Overlay</option>
-                            <option value="5">05 · Comparison / Before-After Duel</option>
-                            <option value="6">06 · Education Spotlight</option>
-                            <option value="7">07 · Offer / Price Highlight</option>
-                            <option value="8">08 · Lifestyle Magazine Cover</option>
-                            <option value="9">09 · Direct Conversion CTA</option>
+                            <option value="1">S001 · Editorial Vogue · Magazine Cover</option>
                         </select>
                     </div>
 
@@ -869,6 +879,38 @@
     <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
 </dialog>
 
+<!-- 100-Style Editorial Gallery Modal -->
+<dialog id="styleGalleryModal" class="modal">
+    <div class="modal-box max-w-5xl overflow-hidden rounded-3xl border border-sand-300 bg-sand-50 p-0 shadow-2xl">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-sand-200 bg-white/85 px-5 py-3.5">
+            <div>
+                <p class="eyebrow text-[10px] text-sage">Editorial Design System · 10 Kategori × 10 Arketipe</p>
+                <h3 class="text-sm font-extrabold text-charcoal">Galeri 100 Gaya Postingan — <span id="styleGalleryTargetLabel" class="text-sage">Slide 01</span></h3>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <input id="styleGallerySearch" type="text" oninput="filterStyleGallery(null)"
+                       placeholder="Cari gaya (mis. Vogue, Brutalist, Cinema)..."
+                       class="input input-bordered input-xs w-48 rounded-full bg-sand-50 px-3 text-xs" />
+                <button type="button" onclick="randomizeAll9Styles()" class="btn btn-xs btn-charcoal-luxury gap-1.5">
+                    <i data-lucide="shuffle" class="h-3 w-3 text-amber-300"></i>
+                    <span>Acak 9 Gaya Unik</span>
+                </button>
+                <form method="dialog">
+                    <button class="btn btn-ghost btn-xs btn-circle" aria-label="Tutup">✕</button>
+                </form>
+            </div>
+        </div>
+        <div id="styleGalleryCategoryBar" class="flex flex-wrap gap-1.5 border-b border-sand-200 bg-sand-100/70 px-5 py-2.5"></div>
+        <div id="styleGalleryGrid" class="grid max-h-[60vh] grid-cols-2 gap-2.5 overflow-y-auto p-4 sm:grid-cols-3 md:grid-cols-4"></div>
+        <div class="flex items-center justify-between border-t border-sand-200 bg-white/80 px-5 py-2.5 text-[11px] text-charcoal-subtle">
+            <span id="styleGalleryCountLabel">Menampilkan 100 gaya unik</span>
+            <form method="dialog"><button class="btn btn-xs btn-ghost font-bold">Selesai</button></form>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
 <!-- Prompt Blueprint Gallery Modal (Semua 9 Slide Prompt Visual AI) -->
 <dialog id="promptGalleryModal" class="modal">
     <div class="modal-box max-w-4xl overflow-hidden rounded-3xl border border-sand-300 bg-sand-50 p-0 shadow-2xl">
@@ -909,7 +951,8 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{% static 'portal/js/feed_studio.js' %}?v=20261202_v5"></script>
+<script src="{% static 'portal/js/feed_studio_styles.js' %}?v=20261202_v6"></script>
+<script src="{% static 'portal/js/feed_studio.js' %}?v=20261202_v6"></script>
 <script>
     document.querySelectorAll('#sidebarMenu a').forEach(function (link) {
         link.addEventListener('click', function () {
