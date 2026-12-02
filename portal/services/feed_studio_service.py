@@ -400,24 +400,33 @@ def generate_slide_image_server(
     # Fallback gratis otomatis via Pollinations AI (4:5 vertical editorial photo, 768x960)
     # saat kuota Gemini Image sedang limit (429 pada free tier).
     if os.getenv('FEED_STUDIO_DISABLE_POLLINATIONS', '').strip().lower() not in ('1', 'true', 'yes'):
+        short_prompt = full_prompt[:320]
+        seed = int(hashlib.sha256(f'{tenant.slug}:{short_prompt}'.encode('utf-8')).hexdigest()[:8], 16) % 1000000
+        encoded = urllib.parse.quote(short_prompt, safe='')
+        poll_url = f'https://image.pollinations.ai/prompt/{encoded}?width=768&height=960&nologo=true&seed={seed}'
         try:
-            short_prompt = full_prompt[:420]
-            seed = int(hashlib.sha256(f'{tenant.slug}:{short_prompt}'.encode('utf-8')).hexdigest()[:8], 16) % 1000000
-            encoded = urllib.parse.quote(short_prompt, safe='')
-            poll_url = f'https://image.pollinations.ai/prompt/{encoded}?width=768&height=960&nologo=true&seed={seed}'
             req = urllib.request.Request(
                 poll_url,
-                headers={'User-Agent': 'MustDhiya-FeedStudio/1.0'},
+                headers={
+                    'User-Agent': (
+                        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                        'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+                    ),
+                    'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+                },
                 method='GET',
             )
-            with urllib.request.urlopen(req, timeout=25.0) as resp:
+            with urllib.request.urlopen(req, timeout=20.0) as resp:
                 img_bytes = resp.read()
                 ctype = (resp.headers.get('Content-Type') or 'image/jpeg').split(';')[0].strip()
                 if img_bytes and len(img_bytes) > 2000 and ctype.startswith('image/'):
                     b64 = base64.b64encode(img_bytes).decode('ascii')
                     return {'image_url': f'data:{ctype};base64,{b64}', 'source': 'pollinations_ai'}
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError) as exc:
-            logger.warning('Pollinations AI image fallback failed (%s).', type(exc).__name__)
+            logger.warning('Pollinations AI server-side fetch failed (%s); returning direct CORS URL.', type(exc).__name__)
+        # Jika IP datacenter VPS dibatasi Cloudflare, kembalikan URL langsung (CORS-enabled)
+        # agar browser user yang memuat gambar AI-nya secara langsung.
+        return {'image_url': poll_url, 'source': 'pollinations_ai_direct'}
 
     return {'image_url': None, 'source': 'procedural_fallback'}
 
