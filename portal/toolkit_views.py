@@ -1,7 +1,11 @@
 import csv
 import json
+import os
+import tempfile
 import threading
+import time
 from collections import Counter
+from pathlib import Path
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import close_old_connections
@@ -46,6 +50,44 @@ from .services.competitor_research_generator import (
 
 _GEN_STATE: dict = {}
 _GEN_LOCK = threading.Lock()
+_JOB_STATE_DIR = Path(tempfile.gettempdir()) / 'mdt_toolkit_jobs'
+_JOB_STALE_SEC = 600
+
+
+def _job_state_path(prefix: str, tenant_id) -> Path:
+    _JOB_STATE_DIR.mkdir(parents=True, exist_ok=True)
+    safe_id = str(tenant_id).replace('/', '_').replace('\\', '_')
+    return _JOB_STATE_DIR / f'{prefix}_{safe_id}.json'
+
+
+def _write_shared_state(prefix: str, tenant_id, state: dict) -> None:
+    """Persist job state atomically so all Gunicorn workers see identical progress."""
+    try:
+        path = _job_state_path(prefix, tenant_id)
+        tmp = path.with_suffix(f'.{os.getpid()}.{threading.get_ident()}.tmp')
+        payload = dict(state)
+        payload['_updated_at'] = time.time()
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def _read_shared_state(prefix: str, tenant_id, fallback_factory) -> dict:
+    try:
+        path = _job_state_path(prefix, tenant_id)
+        if path.exists():
+            data = json.loads(path.read_text(encoding='utf-8'))
+            if isinstance(data, dict):
+                updated_at = float(data.get('_updated_at') or 0)
+                if data.get('status') == 'running' and updated_at and (time.time() - updated_at) > _JOB_STALE_SEC:
+                    data['status'] = 'error'
+                    data['error'] = 'Timeout'
+                data.pop('_updated_at', None)
+                return data
+    except (OSError, ValueError, TypeError):
+        pass
+    return fallback_factory()
 
 
 def _fresh_state() -> dict:
@@ -61,20 +103,21 @@ def _fresh_state() -> dict:
     }
 
 
-def _generation_state(tenant_id: int) -> dict:
+def _generation_state(tenant_id) -> dict:
     with _GEN_LOCK:
-        state = _GEN_STATE.get(tenant_id) or _fresh_state()
-        return json.loads(json.dumps(state))
+        shared = _read_shared_state('yearly', tenant_id, lambda: _GEN_STATE.get(tenant_id) or _fresh_state())
+        return json.loads(json.dumps(shared))
 
 
 def _start_generation(tenant, user) -> bool:
     """Start roadmap generation in a background thread. Returns False if already running."""
     with _GEN_LOCK:
-        current = _GEN_STATE.get(tenant.id)
+        current = _read_shared_state('yearly', tenant.id, lambda: _GEN_STATE.get(tenant.id) or _fresh_state())
         if current and current['status'] == 'running':
             return False
         _GEN_STATE[tenant.id] = state = _fresh_state()
         state['status'] = 'running'
+        _write_shared_state('yearly', tenant.id, state)
 
     def on_progress(key, phase_state, done_weeks):
         with _GEN_LOCK:
@@ -82,6 +125,7 @@ def _start_generation(tenant, user) -> bool:
                 if ph['key'] == key:
                     ph['state'] = phase_state
                     ph['done_weeks'] = done_weeks
+            _write_shared_state('yearly', tenant.id, state)
 
     def worker():
         try:
@@ -89,10 +133,12 @@ def _start_generation(tenant, user) -> bool:
             with _GEN_LOCK:
                 state['summary'] = summary
                 state['status'] = 'done'
+                _write_shared_state('yearly', tenant.id, state)
         except Exception as exc:  # noqa: BLE001
             with _GEN_LOCK:
                 state['status'] = 'error'
                 state['error'] = type(exc).__name__
+                _write_shared_state('yearly', tenant.id, state)
         finally:
             close_old_connections()
 
@@ -116,19 +162,20 @@ def _fresh_comp_state() -> dict:
     }
 
 
-def _competitor_state(tenant_id: int) -> dict:
+def _competitor_state(tenant_id) -> dict:
     with _COMP_LOCK:
-        state = _COMP_STATE.get(tenant_id) or _fresh_comp_state()
-        return json.loads(json.dumps(state))
+        shared = _read_shared_state('comp', tenant_id, lambda: _COMP_STATE.get(tenant_id) or _fresh_comp_state())
+        return json.loads(json.dumps(shared))
 
 
 def _start_competitor_generation(tenant, user) -> bool:
     with _COMP_LOCK:
-        current = _COMP_STATE.get(tenant.id)
+        current = _read_shared_state('comp', tenant.id, lambda: _COMP_STATE.get(tenant.id) or _fresh_comp_state())
         if current and current['status'] == 'running':
             return False
         _COMP_STATE[tenant.id] = state = _fresh_comp_state()
         state['status'] = 'running'
+        _write_shared_state('comp', tenant.id, state)
 
     def on_progress(key, step_state, pct):
         with _COMP_LOCK:
@@ -136,6 +183,7 @@ def _start_competitor_generation(tenant, user) -> bool:
                 if st['key'] == key:
                     st['state'] = step_state
                     st['pct'] = pct
+            _write_shared_state('comp', tenant.id, state)
 
     def worker():
         try:
@@ -147,10 +195,12 @@ def _start_competitor_generation(tenant, user) -> bool:
             with _COMP_LOCK:
                 state['summary'] = summary
                 state['status'] = 'done'
+                _write_shared_state('comp', tenant.id, state)
         except Exception as exc:  # noqa: BLE001
             with _COMP_LOCK:
                 state['status'] = 'error'
                 state['error'] = type(exc).__name__
+                _write_shared_state('comp', tenant.id, state)
         finally:
             close_old_connections()
 

@@ -1,0 +1,23 @@
+# ── Snippet Caddyfile untuk WAHA (WhatsApp HTTP API) — wa.mustdhiya.com ──
+# Tambahkan blok ini ke /opt/mdt-stack/Caddyfile lalu jalankan:
+#   docker exec mdt_caddy caddy reload --config /etc/caddy/Caddyfile
+#
+# Catatan jaringan:
+#   - Jika `mdt_caddy` terhubung ke network `mdt_net`, gunakan: reverse_proxy mdt_waha:3000
+#   - Jika `mdt_caddy` memakai gateway host (pola sama seperti mustdhiya.com -> 172.17.0.1:8003),
+#     gunakan: reverse_proxy 172.17.0.1:3005
+
+wa.mustdhiya.com {
+    reverse_proxy 172.17.0.1:3005 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+    encode gzip
+}

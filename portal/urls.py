@@ -48,6 +48,8 @@ urlpatterns = [
     # 6. Multi-Tenant CS WA Lead Funnel & n8n-Flowise Webhook Engine
     path('dashboard/cs-wa-funnel/', cs_wa_views.cs_wa_funnel_view, name='cs_wa_funnel'),
     path('dashboard/cs-wa-funnel/config/', cs_wa_views.update_cs_wa_channel_config_view, name='cs_wa_config_update'),
+    path('dashboard/cs-wa-funnel/n8n-workflow/download/', cs_wa_views.download_n8n_workflow_view, name='cs_wa_n8n_download'),
+    path('dashboard/cs-wa-funnel/n8n-workflow/deploy/', cs_wa_views.deploy_n8n_workflow_view, name='cs_wa_n8n_deploy'),
     path('dashboard/cs-wa-funnel/test-simulation/', cs_wa_views.test_simulation_webhook_view, name='cs_wa_test_simulation'),
     path('dashboard/cs-wa-funnel/report/print/', cs_wa_views.cs_wa_report_print_view, name='cs_wa_report_print'),
     path('dashboard/cs-wa-funnel/report/csv/', cs_wa_views.cs_wa_report_csv_view, name='cs_wa_report_csv'),

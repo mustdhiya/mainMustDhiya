@@ -198,9 +198,43 @@
                         </div>
 
                         {% if can_configure_wa %}
-                        <div class="mt-2 space-y-1.5">
+                        <div class="mt-2 space-y-2">
+                            {% if n8n_workflow_ready %}
+                            <a href="{% url 'portal:cs_wa_n8n_download' %}?tenant={{ active_tenant.slug }}"
+                               class="btn btn-sm btn-charcoal-luxury w-full gap-1.5"
+                               data-action="download-n8n-workflow">
+                                <i data-lucide="download" class="h-3.5 w-3.5 text-sand-300"></i>
+                                Download Workflow n8n (.json)
+                            </a>
+                            {% else %}
                             <button type="button"
-                                    class="btn btn-sm btn-charcoal-luxury w-full gap-1.5"
+                                    disabled
+                                    class="btn btn-sm w-full gap-1.5 border border-sand-300 bg-sand-100 text-charcoal-subtle cursor-not-allowed"
+                                    title="{{ n8n_warning_message }}">
+                                <i data-lucide="download" class="h-3.5 w-3.5"></i>
+                                Download Workflow n8n (.json)
+                            </button>
+                            <div class="flex items-start gap-2 rounded-xl border border-amber-400/50 bg-amber-50/80 p-2.5 text-[11px] text-amber-900" role="alert">
+                                <i data-lucide="alert-triangle" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"></i>
+                                <span>{{ n8n_warning_message }}</span>
+                            </div>
+                            {% endif %}
+
+                            {% if n8n_api_configured %}
+                            <form method="post"
+                                  action="{% url 'portal:cs_wa_n8n_deploy' %}?tenant={{ active_tenant.slug }}">
+                                {% csrf_token %}
+                                <button type="submit"
+                                        {% if not n8n_workflow_ready %}disabled{% endif %}
+                                        class="btn btn-sm w-full gap-1.5 border border-sage/40 bg-sage-light/70 text-sage font-bold hover:bg-sage hover:text-white disabled:opacity-50">
+                                    <i data-lucide="rocket" class="h-3.5 w-3.5"></i>
+                                    Deploy Otomatis ke n8n
+                                </button>
+                            </form>
+                            {% endif %}
+
+                            <button type="button"
+                                    class="btn btn-sm btn-ghost-luxury w-full gap-1.5 border border-sand-300"
                                     data-action="test-simulation-webhook"
                                     data-csrf="{{ csrf_token }}">
                                 <i data-lucide="play-circle" class="h-3.5 w-3.5 text-sage"></i>

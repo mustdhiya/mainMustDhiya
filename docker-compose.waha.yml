@@ -1,0 +1,51 @@
+# ── PT Mustdhiya Teknologi Indonesia — WAHA (WhatsApp HTTP API) Production Stack ──
+# Usage:
+#   1. Pastikan WAHA_API_KEY terisi di .env.production (atau .env)
+#   2. Jalankan: docker compose -f docker-compose.waha.yml --env-file .env.production up -d
+#   3. Tambahkan snippet deploy/Caddyfile.waha.snippet ke /opt/mdt-stack/Caddyfile & reload mdt_caddy
+#   4. Jalankan: docker exec mdt_web_mustdhiya python manage.py setup_wa_tenant stiksam
+#
+# Catatan:
+#   - Menggunakan image resmi devlikeapro/waha:latest dengan engine NOWEB/WEBJS.
+#   - Volume persisten (waha_sessions & waha_media) menjaga sesi Linked Device QR
+#     tetap login meskipun container di-restart / di-rebuild.
+#   - Terhubung ke network eksternal `mdt_net` (dan port host 127.0.0.1:3005 / 3005:3000)
+#     agar dapat di-reverse-proxy oleh `mdt_caddy` untuk https://wa.mustdhiya.com.
+
+services:
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: mdt_waha
+    restart: always
+    environment:
+      - WAHA_API_KEY=${WAHA_API_KEY:?WAHA_API_KEY wajib diisi di file .env}
+      - WHATSAPP_DEFAULT_ENGINE=${WAHA_ENGINE:-WEBJS}
+      - WAHA_PRINT_QR=False
+      - WHATSAPP_RESTART_ALL_SESSIONS=True
+      - WAHA_DASHBOARD_ENABLED=True
+      - WAHA_DASHBOARD_USERNAME=${WAHA_DASHBOARD_USERNAME:-admin}
+      - WAHA_DASHBOARD_PASSWORD=${WAHA_DASHBOARD_PASSWORD:-${WAHA_API_KEY}}
+      - WAHA_BASE_URL=https://wa.mustdhiya.com
+      - TZ=Asia/Makassar
+    ports:
+      - "3005:3000"
+    volumes:
+      - waha_sessions:/app/.sessions
+      - waha_media:/app/.media
+    networks:
+      - mdt_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/version || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  waha_sessions:
+    name: mdt_waha_sessions
+  waha_media:
+    name: mdt_waha_media
+
+networks:
+  mdt_net:
+    external: true

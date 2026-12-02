@@ -3,11 +3,13 @@ import hashlib
 import hmac
 import json
 from collections import Counter
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Avg, Q
 from django.http import HttpResponse, HttpResponseForbidden
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.decorators import method_decorator
@@ -31,6 +33,13 @@ from .permissions import (
     is_internal_mdt_user,
 )
 from .demo_guard import ensure_seed_data_guarded, block_if_production
+from .services.n8n_workflow_builder import (
+    N8nDeployError,
+    build_tenant_n8n_workflow,
+    deploy_workflow_to_n8n,
+    is_n8n_api_configured,
+    validate_wa_channel_config_for_n8n,
+)
 
 
 def _resolve_portal_tenant(request):
@@ -614,6 +623,12 @@ def cs_wa_funnel_view(request):
     can_configure_wa = active_tenant and (
         is_internal or (role == 'OWNER' and user_tenant_active(request, active_tenant))
     )
+    n8n_workflow_ready, n8n_missing_fields, n8n_warning_message = (
+        validate_wa_channel_config_for_n8n(active_tenant, wa_cfg)
+        if active_tenant
+        else (False, ['whatsapp_number', 'flowise_chatflow_id'], '')
+    )
+    n8n_api_configured = is_n8n_api_configured()
 
     context = {
         'active_tenant': active_tenant,
@@ -631,6 +646,10 @@ def cs_wa_funnel_view(request):
         'source_choices': WhatsAppLead.SOURCE_CHANNEL_CHOICES,
         'wa_cfg': wa_cfg,
         'wa_cfg_choices': WhatsAppChannelConfig.GATEWAY_CHOICES,
+        'n8n_workflow_ready': n8n_workflow_ready,
+        'n8n_missing_fields': n8n_missing_fields,
+        'n8n_warning_message': n8n_warning_message,
+        'n8n_api_configured': n8n_api_configured,
     }
     return render(request, 'portal/cs_wa_funnel.html', context)
 
@@ -670,8 +689,88 @@ def update_cs_wa_channel_config_view(request):
     wa_cfg.is_ai_active = request.POST.get('is_ai_active') in ('on', '1', 'true', 'True')
     wa_cfg.save()
 
-    from django.shortcuts import redirect
-    return redirect(request.META.get('HTTP_REFERER') or f'/dashboard/cs-wa-funnel/?tenant={active_tenant.slug}')
+    from django.shortcuts import redirect as _redirect
+    return _redirect(request.META.get('HTTP_REFERER') or f'/dashboard/cs-wa-funnel/?tenant={active_tenant.slug}')
+
+
+@login_required(login_url='/login/')
+def download_n8n_workflow_view(request):
+    """
+    GET /dashboard/cs-wa-funnel/n8n-workflow/download/ — menghasilkan dan mengunduh file
+    n8n Workflow JSON valid yang sudah otomatis terisi kredensial tenant, Flowise Chatflow ID,
+    sesi WAHA/Evolution, dan HMAC-SHA256 signing.
+    Menjaga isolasi RBAC ketat (HTTP 403 untuk lintas tenant).
+    """
+    active_tenant, _, is_internal, forbidden_res = _resolve_portal_tenant(request)
+    if forbidden_res:
+        return forbidden_res
+    if not active_tenant:
+        return HttpResponseForbidden('Tidak ada tenant aktif.')
+
+    role = get_user_role(request.user)
+    if not is_internal and not (role == 'OWNER' and user_tenant_active(request, active_tenant)):
+        return HttpResponseForbidden(
+            'Akses ditolak (HTTP 403): Hanya SPOC/TECH Admin atau Owner tenant terkait yang dapat mengunduh workflow n8n.'
+        )
+
+    wa_cfg = WhatsAppChannelConfig.objects.filter(tenant=active_tenant).first()
+    is_ready, _, warning_msg = validate_wa_channel_config_for_n8n(active_tenant, wa_cfg)
+    if not is_ready:
+        messages.warning(request, warning_msg)
+        return redirect(f'/dashboard/cs-wa-funnel/?tenant={active_tenant.slug}')
+
+    workflow = build_tenant_n8n_workflow(active_tenant, wa_cfg)
+    payload_str = json.dumps(workflow, indent=2, ensure_ascii=False)
+    response = HttpResponse(payload_str, content_type='application/json; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="n8n_wa_cs_{active_tenant.slug}.json"'
+    return response
+
+
+@login_required(login_url='/login/')
+@require_POST
+def deploy_n8n_workflow_view(request):
+    """
+    POST /dashboard/cs-wa-funnel/n8n-workflow/deploy/ — push langsung workflow JSON tenant
+    ke n8n REST API (`POST /api/v1/workflows`) bila `N8N_API_URL` dan `N8N_API_KEY` terisi.
+    Menjaga isolasi RBAC ketat (HTTP 403 untuk lintas tenant).
+    """
+    active_tenant, _, is_internal, forbidden_res = _resolve_portal_tenant(request)
+    if forbidden_res:
+        return forbidden_res
+    if not active_tenant:
+        return HttpResponseForbidden('Tidak ada tenant aktif.')
+
+    role = get_user_role(request.user)
+    if not is_internal and not (role == 'OWNER' and user_tenant_active(request, active_tenant)):
+        return HttpResponseForbidden(
+            'Akses ditolak (HTTP 403): Hanya SPOC/TECH Admin atau Owner tenant terkait yang dapat men-deploy workflow n8n.'
+        )
+
+    if not is_n8n_api_configured():
+        messages.error(
+            request,
+            'Fitur Deploy Otomatis ke n8n belum aktif: isi N8N_API_URL dan N8N_API_KEY di .env server.',
+        )
+        return redirect(f'/dashboard/cs-wa-funnel/?tenant={active_tenant.slug}')
+
+    wa_cfg = WhatsAppChannelConfig.objects.filter(tenant=active_tenant).first()
+    is_ready, _, warning_msg = validate_wa_channel_config_for_n8n(active_tenant, wa_cfg)
+    if not is_ready:
+        messages.warning(request, warning_msg)
+        return redirect(f'/dashboard/cs-wa-funnel/?tenant={active_tenant.slug}')
+
+    workflow = build_tenant_n8n_workflow(active_tenant, wa_cfg)
+    try:
+        result = deploy_workflow_to_n8n(workflow)
+        wf_id = result.get('id') or '-'
+        messages.success(
+            request,
+            f'Workflow n8n untuk {active_tenant.company_name} berhasil di-deploy ke n8n (ID: {wf_id}).',
+        )
+    except N8nDeployError as exc:
+        messages.error(request, f'Gagal deploy workflow ke n8n: {exc}')
+
+    return redirect(f'/dashboard/cs-wa-funnel/?tenant={active_tenant.slug}')
 
 
 @login_required(login_url='/login/')
