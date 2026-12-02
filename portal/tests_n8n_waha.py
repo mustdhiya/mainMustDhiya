@@ -109,10 +109,11 @@ class N8nWorkflowBuilderUnitTests(TestCase):
         n2 = nodes_by_type['2. Filter Anti-Loop & Grup']
         self.assertEqual(n2['type'], 'n8n-nodes-base.if')
         conds = n2['parameters']['conditions']['conditions']
-        self.assertEqual(len(conds), 2)
+        self.assertEqual(len(conds), 3)
         self.assertIn('fromMe', conds[0]['leftValue'])
         self.assertEqual(conds[0]['rightValue'], False)
         self.assertEqual(conds[1]['rightValue'], '@g.us')
+        self.assertEqual(conds[2]['operator']['operation'], 'notEmpty')
 
         # Node 3: Flowise RAG
         n3 = nodes_by_type['3. Flowise RAG AI Prediction']

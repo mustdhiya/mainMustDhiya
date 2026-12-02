@@ -11,6 +11,7 @@ Wajib dijalankan di environment dengan DJANGO_DEBUG=False (production).
 Di DEBUG=True ditolak agar data produksi tidak tercampur tenant demo.
 """
 import os
+from pathlib import Path
 
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand, CommandError
@@ -327,21 +328,27 @@ class Command(BaseCommand):
                     'Admin PMB agar dijawab lebih tepat.'
                 ),
             }
+            prompt_file = Path(__file__).resolve().parents[2] / 'prompts' / 'stiksam_system_prompt.md'
+            stiksam_prompt = (
+                prompt_file.read_text(encoding='utf-8').strip()
+                if prompt_file.exists()
+                else (
+                    'Anda adalah CS AI PMB STIKSAM 2026/2027. Informatif, solutif, empatik '
+                    'khususnya ke segmen gap-year. Patuhi guardrail Gratispol (hanya Kaltim, '
+                    'KTP & KK min 3 tahun, batas usia, hanya Kelas Reguler) dan DILARANG '
+                    'mengarang UKT/DPP/RPL — eskalasi ke Admin PMB.'
+                )
+            )
             whatsapp_cfg, _ = OmnichannelCSConfig.objects.update_or_create(
                 tenant=tenant,
                 channel='WHATSAPP',
                 defaults={
                     **cs_defaults,
                     'channel_identifier': 'Dual-WA: Admin MDT + Kampus +6285651245677',
-                    'ai_persona_prompt': (
-                        'Anda adalah CS AI PMB STIKSAM 2026/2027. Informatif, solutif, empatik '
-                        'khususnya ke segmen gap-year. Patuhi guardrail Gratispol (hanya Kaltim, '
-                        'KTP & KK min 3 tahun, batas usia, hanya Kelas Reguler) dan DILARANG '
-                        'mengarang UKT/DPP/RPL — eskalasi ke Admin PMB.'
-                    ),
+                    'ai_persona_prompt': stiksam_prompt,
                     'greeting_message': (
-                        'Halo! Selamat datang di PMB STIKSAM 2026/2027. Saya siap membantu '
-                        'informasi program studi, Gratispol, dan alur pendaftaran.'
+                        'Halo, Kak! Selamat datang di PMB STIKSAM. '
+                        'Kakak lulusan tahun berapa dan tertarik dengan program studi apa?'
                     ),
                 },
             )

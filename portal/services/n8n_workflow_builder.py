@@ -382,6 +382,15 @@ def build_tenant_n8n_workflow(
                                 'operation': 'notContains',
                             },
                         },
+                        {
+                            'id': 'cond-ignore-empty-body',
+                            'leftValue': '={{ String($json.body?.payload?.body ?? $json.body?.data?.message?.conversation ?? $json.body?.data?.message?.extendedTextMessage?.text ?? $json.body?.user_message ?? "").trim() }}',
+                            'rightValue': '',
+                            'operator': {
+                                'type': 'string',
+                                'operation': 'notEmpty',
+                            },
+                        },
                     ],
                     'combinator': 'and',
                 },
