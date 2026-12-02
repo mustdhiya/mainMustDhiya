@@ -902,7 +902,7 @@
     state.palette.primary = primary;
     state.palette.accent = accent;
     state.palette.surface = surface;
-    renderAllArtboards();
+    renderAllViews();
     renderPhoneProfileAndGrid(-1);
     scheduleServerSave();
     showToast('Palet warna brand diterapkan ke semua 9 slide.');
@@ -920,7 +920,7 @@
         if (src[k] !== undefined) p[k] = src[k];
       });
     });
-    renderAllArtboards();
+    renderAllViews();
     renderPhoneProfileAndGrid(-1);
     scheduleServerSave();
     showToast('Style visual, grading & tipografi diterapkan ke semua 9 slide.');
@@ -2365,7 +2365,7 @@
       p.layoutType = ids[idx % ids.length];
     });
     populateInspector();
-    renderAllArtboards();
+    renderAllViews();
     renderPhoneProfileAndGrid(-1);
     scheduleServerSave();
     const modal = document.getElementById('styleGalleryModal');
