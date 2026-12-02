@@ -5,9 +5,14 @@ Server-side services for AI Feed Studio Pro:
 - Gemini AI strategy (text + Vision) & image generation routed strictly through `ai_gateway`
 - Motion direction choreography via `motion_feed_skill`
 """
+import base64
+import hashlib
 import logging
 import os
 import re
+import urllib.error
+import urllib.parse
+import urllib.request
 from django.db import transaction
 
 from portal.models import ContentToolkitProfile, FeedStudioProject, Tenant, UsageQuota
@@ -42,7 +47,7 @@ PALETTE_PRESETS = [
     {'name': 'Warm Terracotta', 'primary': '#2C1A1D', 'accent': '#E07A5F', 'surface': '#FAF3EB'},
 ]
 
-DEFAULT_IMAGE_MODEL = 'gemini-2.0-flash-exp-image-generation'
+DEFAULT_IMAGE_MODEL = 'gemini-3.1-flash-lite-image'
 
 
 def _slug_handle(company_name: str, slug: str) -> str:
@@ -302,7 +307,11 @@ Return ONLY a valid JSON object with keys: "bio" (string) and "posts" (array of 
         if b64_data.strip():
             parts.append({'inline_data': {'mime_type': mime, 'data': b64_data.strip()}})
 
-    model_name = os.getenv('FEED_STUDIO_TEXT_MODEL', '').strip() or ai_gateway.DEFAULT_GEMINI_MODEL
+    model_name = (
+        os.getenv('FEED_STUDIO_TEXT_MODEL', '').strip()
+        or os.getenv('SOCIFY_GEMINI_MODEL', '').strip()
+        or ai_gateway.DEFAULT_GEMINI_MODEL
+    )
     raw_resp = ai_gateway.call_gemini_generate_content(
         parts,
         model=model_name,
@@ -387,6 +396,28 @@ def generate_slide_image_server(
                     return {'image_url': f'data:{mime};base64,{b64}', 'source': 'gemini'}
         except (KeyError, IndexError, TypeError):
             pass
+
+    # Fallback gratis otomatis via Pollinations AI (4:5 vertical editorial photo, 768x960)
+    # saat kuota Gemini Image sedang limit (429 pada free tier).
+    if os.getenv('FEED_STUDIO_DISABLE_POLLINATIONS', '').strip().lower() not in ('1', 'true', 'yes'):
+        try:
+            short_prompt = full_prompt[:420]
+            seed = int(hashlib.sha256(f'{tenant.slug}:{short_prompt}'.encode('utf-8')).hexdigest()[:8], 16) % 1000000
+            encoded = urllib.parse.quote(short_prompt, safe='')
+            poll_url = f'https://image.pollinations.ai/prompt/{encoded}?width=768&height=960&nologo=true&seed={seed}'
+            req = urllib.request.Request(
+                poll_url,
+                headers={'User-Agent': 'MustDhiya-FeedStudio/1.0'},
+                method='GET',
+            )
+            with urllib.request.urlopen(req, timeout=25.0) as resp:
+                img_bytes = resp.read()
+                ctype = (resp.headers.get('Content-Type') or 'image/jpeg').split(';')[0].strip()
+                if img_bytes and len(img_bytes) > 2000 and ctype.startswith('image/'):
+                    b64 = base64.b64encode(img_bytes).decode('ascii')
+                    return {'image_url': f'data:{ctype};base64,{b64}', 'source': 'pollinations_ai'}
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError) as exc:
+            logger.warning('Pollinations AI image fallback failed (%s).', type(exc).__name__)
 
     return {'image_url': None, 'source': 'procedural_fallback'}
 

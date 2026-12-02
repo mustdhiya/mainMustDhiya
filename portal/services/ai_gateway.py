@@ -15,8 +15,8 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = 'gemini-flash-latest'
-DEFAULT_TIMEOUT_SEC = 12.0
+DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest'
+DEFAULT_TIMEOUT_SEC = 18.0
 
 
 def _get_config(key: str, default: str = '') -> str:
