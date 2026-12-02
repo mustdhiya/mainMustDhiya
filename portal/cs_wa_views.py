@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 from .models import (
     OmnichannelCSConfig,
     Tenant,
+    WhatsAppChannelConfig,
     WhatsAppLead,
     WhatsAppMessageLog,
     normalize_wa_e164,
@@ -29,14 +30,14 @@ from .permissions import (
     get_user_role,
     is_internal_mdt_user,
 )
-from .seed_data import ensure_seed_data
+from .demo_guard import ensure_seed_data_guarded, block_if_production
 
 
 def _resolve_portal_tenant(request):
     """
     Resolve tenant aktif dengan isolasi RBAC multi-tenant ketat (HTTP 403 jika lintas tenant).
     """
-    ensure_seed_data()
+    ensure_seed_data_guarded()
     is_internal = is_internal_mdt_user(request.user)
     profile = getattr(request.user, 'profile', None)
     user_tenant = getattr(profile, 'tenant', None)
@@ -609,12 +610,18 @@ def cs_wa_funnel_view(request):
     role = get_user_role(request.user)
     can_verify_closing = role in ('SPOC_ADMIN', 'OWNER') or request.user.is_superuser
 
+    wa_cfg = WhatsAppChannelConfig.objects.filter(tenant=active_tenant).first() if active_tenant else None
+    can_configure_wa = active_tenant and (
+        is_internal or (role == 'OWNER' and user_tenant_active(request, active_tenant))
+    )
+
     context = {
         'active_tenant': active_tenant,
         'accessible_tenants': accessible_tenants,
         'is_internal': is_internal,
         'user_role': role,
         'can_verify_closing': can_verify_closing,
+        'can_configure_wa': can_configure_wa,
         'analytics': analytics,
         'leads': leads,
         'filter_tabs': filter_tabs,
@@ -622,6 +629,119 @@ def cs_wa_funnel_view(request):
         'source_filter': source_filter,
         'search_q': search_q,
         'source_choices': WhatsAppLead.SOURCE_CHANNEL_CHOICES,
+        'wa_cfg': wa_cfg,
+        'wa_cfg_choices': WhatsAppChannelConfig.GATEWAY_CHOICES,
+    }
+    return render(request, 'portal/cs_wa_funnel.html', context)
+
+
+def user_tenant_active(request, tenant: Tenant) -> bool:
+    """Owner hanya dapat konfigurasi WA tenant yang terikat pada profilnya."""
+    profile = getattr(request.user, 'profile', None)
+    user_tenant = getattr(profile, 'tenant', None)
+    return bool(user_tenant and user_tenant.id == tenant.id)
+
+
+@login_required(login_url='/login/')
+def update_cs_wa_channel_config_view(request):
+    """
+    POST /dashboard/cs-wa/config/ — simpan konfigurasi gateway WA & AI CS per tenant.
+    Hanya SPOC_ADMIN / TECH_LEAD (lintas tenant) atau OWNER tenant terkait (isolasi 403).
+    """
+    active_tenant, _, is_internal, forbidden_res = _resolve_portal_tenant(request)
+    if forbidden_res:
+        return forbidden_res
+    if not active_tenant:
+        return HttpResponseForbidden('Tidak ada tenant aktif untuk dikkonfigurasi.')
+
+    role = get_user_role(request.user)
+    if not is_internal and not (role == 'OWNER' and user_tenant_active(request, active_tenant)):
+        return HttpResponseForbidden(
+            'Akses ditolak (HTTP 403): Hanya SPOC/TECH Admin atau Owner tenant terkait yang dapat menyimpan konfigurasi.'
+        )
+
+    wa_cfg, _ = WhatsAppChannelConfig.objects.update_or_create(tenant=active_tenant)
+    wa_cfg.whatsapp_number = normalize_wa_e164(request.POST.get('whatsapp_number', ''))
+    wa_cfg.wa_gateway_provider = request.POST.get('wa_gateway_provider', 'WAHA')
+    wa_cfg.wa_session_name = request.POST.get('wa_session_name', '').strip()
+    wa_cfg.flowise_api_url = request.POST.get('flowise_api_url', '').strip()
+    wa_cfg.flowise_chatflow_id = request.POST.get('flowise_chatflow_id', '').strip()
+    wa_cfg.handoff_notify_number = normalize_wa_e164(request.POST.get('handoff_notify_number', ''))
+    wa_cfg.is_ai_active = request.POST.get('is_ai_active') in ('on', '1', 'true', 'True')
+    wa_cfg.save()
+
+    from django.shortcuts import redirect
+    return redirect(request.META.get('HTTP_REFERER') or f'/dashboard/cs-wa-funnel/?tenant={active_tenant.slug}')
+
+
+@login_required(login_url='/login/')
+def test_simulation_webhook_view(request):
+    """
+    POST /dashboard/cs-wa/test-simulation/ — menembakkan payload simulasi ke
+    /api/v1/cs-wa/webhooks/n8n-sync/ dengan HMAC-SHA256 yang benar agar kartu
+    funnel, FRT, dan jam malam ter-update real-time tanpa menunggu n8n.
+    """
+    active_tenant, _, is_internal, forbidden_res = _resolve_portal_tenant(request)
+    if forbidden_res:
+        return forbidden_res
+    if not active_tenant:
+        return HttpResponseForbidden('Tidak ada tenant aktif.')
+
+    role = get_user_role(request.user)
+    if not is_internal and not (role == 'OWNER' and user_tenant_active(request, active_tenant)):
+        return HttpResponseForbidden(
+            'Akses ditolak (HTTP 403): Hanya SPOC/TECH Admin atau Owner tenant terkait yang dapat menjalankannya.'
+        )
+
+    wa_cfg = WhatsAppChannelConfig.objects.filter(tenant=active_tenant).first()
+    secret = (active_tenant.webhook_secret or (wa_cfg.webhook_secret if wa_cfg else '') or '').strip()
+    if not secret:
+        # Jika belum ada secret, pakai api_key sebagai fallback (untuk dev)
+        secret = active_tenant.api_key or 'test-secret-fallback'
+
+    payload = {
+        'phone_number': '6281234567890',
+        'display_name': 'Simulasi Webhook',
+        'user_message': 'Halo, saya ingin tanya tentang layanan/produk Anda.',
+        'ai_reply': 'Terima kasih! Kami akan membantu Anda. Ada yang bisa kami bantu lagi?',
+        'funnel_status': 'MENJAWAB',
+        'confidence_score': 0.92,
+        'first_response_time_sec': 8,
+        'source_channel': 'ORGANIC',
+        'lead_metadata': {'simulasi': True, 'sumber': 'dashboard_test'},
+    }
+    raw_body = json.dumps(payload, separators=(',', ':')).encode('utf-8')
+    sig = hmac.new(secret.encode('utf-8'), raw_body, hashlib.sha256).hexdigest()
+
+    from django.test import Client as TestClient
+    tc = TestClient()
+    resp = tc.post(
+        '/api/v1/cs-wa/webhooks/n8n-sync/',
+        data=raw_body,
+        content_type='application/json',
+        HTTP_X_TENANT_SLUG=active_tenant.slug,
+        HTTP_X_MDT_SIGNATURE=sig,
+    )
+    status_code = resp.status_code
+    ok = status_code in (200, 201)
+    message = 'Simulasi berhasil: prospek baru atau ter-update masuk ke funnel.' if ok else f'Simulasi gagal (HTTP {status_code}).'
+    context = {
+        'active_tenant': active_tenant,
+        'accessible_tenants': [active_tenant],
+        'is_internal': is_internal,
+        'user_role': role,
+        'analytics': _build_funnel_analytics(active_tenant),
+        'leads': [],
+        'filter_tabs': [],
+        'status_filter': 'ALL',
+        'source_filter': 'ALL',
+        'search_q': '',
+        'source_choices': WhatsAppLead.SOURCE_CHANNEL_CHOICES,
+        'wa_cfg': wa_cfg,
+        'wa_cfg_choices': WhatsAppChannelConfig.GATEWAY_CHOICES,
+        'simulation_ok': ok,
+        'simulation_message': message,
+        'simulation_status_code': status_code,
     }
     return render(request, 'portal/cs_wa_funnel.html', context)
 

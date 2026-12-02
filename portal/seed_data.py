@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.utils import timezone
@@ -22,12 +23,50 @@ from .models import (
 )
 
 
+# Tenant & user yang dibuat HANYA oleh seeder demo (DEBUG/IS_DEMO_MODE=True).
+# Dipakai oleh purge_demo_data untuk membersihkan sisa seeder dari database produksi.
+DEMO_TENANT_SLUGS = [
+    'klinik-estetika-borneo',
+    'borneo-dental-multi-branch',
+    'inactive-clinic',
+]
+DEMO_USERNAMES = [
+    'dr_hendra', 'drg_maya', 'fitri_spoc', 'creative_lead', 'tech_lead',
+    'probe_inactive_owner', 'probe_unbound',
+]
+
+
+def is_demo_mode() -> bool:
+    """
+    True = mode development (UI + seeder demo aktif).
+    Mengacu pada settings.IS_DEMO_MODE (default = DEBUG, bisa di-override via env
+    IS_DEMO_MODE). Tidak bergantung langsung pada settings.DEBUG karena Django
+    test runner memaksa DEBUG=False.
+    """
+    return bool(getattr(settings, 'IS_DEMO_MODE', settings.DEBUG))
+
+
 def ensure_seed_data():
     """
     Memastikan database memiliki data awal lengkap PT Mustdhiya Teknologi Indonesia (MDT)
     jika belum ada SubscriptionPackage. Aman dipanggil berulang kali (idempotent).
+
+    Di PRODUCTION (DEBUG=False) data dummy TIDAK di-create otomatis karena semua view
+    yang memanggil fungsi ini sudah di-gate di `portal.demo_guard`. Data tenant produksi
+    (mis. STIKSAM) di-seed eksplisit lewat `python manage.py seed_stiksam`.
     """
-    if SubscriptionPackage.objects.exists() and Tenant.objects.exists():
+    if not is_demo_mode():
+        # Di production jangan pernah seed data dummy (tenant, user, tiket, chat, konten).
+        # Hanya seeder paket layanan resmi PT MDT (non-demo) yang boleh di-create.
+        from .seed_data_packages import seed_subscription_packages
+        seed_subscription_packages()
+        return
+
+    # Idempoten: lewati hanya kalau tenant demo UNGGULAN sudah ada (jangan andalkan
+    # SubscriptionPackage/Tenant generik, karena tenant produksi (mis. STIKSAM) bisa saja
+    # sudah di-seed dan membuat shortcut tidak akurat).
+    demo_tenant_exists = Tenant.objects.filter(slug__in=DEMO_TENANT_SLUGS).exists()
+    if demo_tenant_exists:
         ensure_omnichannel_seed_data()
         return
 
@@ -1496,3 +1535,4 @@ def ensure_toolkit_adspy_seed_data():
                 learning_notes='Engagement stabil; tingkatkan CTA ke booking WA.',
             )
             recompute_tracker_verdicts(estetika)
+

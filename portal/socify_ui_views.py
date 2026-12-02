@@ -15,7 +15,7 @@ from .models import (
     Tenant,
 )
 from .permissions import get_user_role, is_spoc_admin
-from .seed_data import ensure_seed_data
+from .demo_guard import ensure_seed_data_guarded, block_if_production
 from .services.socify_attribution import compute_tenant_attribution_summary
 from .services.socify_strategist import sanitize_payload_emojis, strip_emojis
 
@@ -34,7 +34,7 @@ def _resolve_socify_ui_tenant(request):
     - Hanya SPOC_ADMIN (atau superuser) dan OWNER tenant terkait yang diizinkan.
     - CREATIVE_LEAD, TECH_LEAD, dan akses lintas-tenant oleh OWNER ditolak (HTTP 403).
     """
-    ensure_seed_data()
+    ensure_seed_data_guarded()
     role = get_user_role(request.user)
     is_spoc = is_spoc_admin(request.user)
 

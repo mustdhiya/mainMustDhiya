@@ -48,6 +48,20 @@ SECRET_KEY = os.environ.get(
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = _env_bool('DJANGO_DEBUG', default=True)
 
+# Mode aplikasi: 'development' / 'production'.
+# DEBUG=True  -> environment development : seeder & UI akun demo AKTIF.
+# DEBUG=False -> environment production  : seeder demo DITOLAK (CommandError),
+#                                          seluruh tombol/banner demo disembunyikan,
+#                                          password akun produksi dari env (STIKSAM_OWNER_PASSWORD, dll).
+APP_ENV = os.environ.get('APP_ENV', 'production').strip().lower()
+IS_PRODUCTION = APP_ENV == 'production' or not DEBUG
+
+# Saklar demo eksplisit — DAPAT di-override oleh `IS_DEMO_MODE` (env).
+# Django test runner memaksa settings.DEBUG=False pada proses test, sehingga
+# kita tidak bisa andalkan `settings.DEBUG` saat test; flag ini bisa di-override
+# secara eksplisit via env IS_DEMO_MODE=True/False (atau via override_settings).
+IS_DEMO_MODE = _env_bool('IS_DEMO_MODE', default=DEBUG)
+
 # Default development server port (8001 to avoid conflicts with services on 8000)
 DEV_SERVER_PORT = int(os.environ.get('PORT', 8001))
 
@@ -106,6 +120,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'portal.context_processors.demo_mode',
             ],
         },
     },

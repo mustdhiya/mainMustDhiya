@@ -1,0 +1,317 @@
+{% extends "portal/base.html" %}
+{% load humanize static %}
+
+{% block title %}Super Admin Dashboard · PT MDT{% endblock %}
+
+{% block content %}
+<div class="drawer lg:drawer-open">
+    <input id="sa-drawer" type="checkbox" class="drawer-toggle" />
+
+    <!-- Sidebar (selaras dashboard.html / cs_wa_funnel.html) -->
+    <div class="drawer-side z-40">
+        <label for="sa-drawer" aria-label="Tutup menu" class="drawer-overlay"></label>
+        <aside class="flex min-h-full w-64 flex-col gap-5 border-r border-sand-300/60 bg-white/60 p-4 backdrop-blur-xl">
+            {% include "portal/partials/brand.html" with subtitle="Super Admin Console" %}
+
+            <div class="rounded-xl p-3 glass-recessed">
+                <div class="flex items-center gap-2">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-charcoal text-amber-200">
+                        <i data-lucide="shield-check" class="h-4 w-4"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <p class="truncate text-xs font-extrabold text-charcoal">{{ request.user.username }}</p>
+                        <p class="truncate text-[11px] text-charcoal-subtle">{{ user_role }} · lintas tenant</p>
+                    </div>
+                </div>
+            </div>
+
+            <ul class="menu w-full gap-0.5 p-0 text-sm">
+                <li class="menu-title px-3 pt-1 text-[10px] uppercase text-charcoal-subtle">Super Admin</li>
+                <li><a href="{% url 'portal:super_admin_dashboard' %}" class="active rounded-xl !bg-charcoal !text-sand-50"><i data-lucide="shield-check" class="h-4 w-4 text-amber-300"></i>Dashboard Lintas Tenant</a></li>
+                <li><a href="{% url 'portal:super_admin_tokens' %}" class="rounded-xl"><i data-lucide="key" class="h-4 w-4 text-sand-700"></i>API Token Manager</a></li>
+                <li class="menu-title px-3 pt-3 text-[10px] uppercase text-charcoal-subtle">Navigasi</li>
+                <li><a href="{% url 'portal:dashboard' %}" class="rounded-xl"><i data-lucide="layout-dashboard" class="h-4 w-4"></i>Dashboard Reguler</a></li>
+                <li><a href="{% url 'portal:cs_wa_funnel' %}" class="rounded-xl"><i data-lucide="filter" class="h-4 w-4"></i>CS WA Funnel</a></li>
+                <li><a href="{% url 'portal:socify_dashboard' %}" class="rounded-xl"><i data-lucide="sparkles" class="h-4 w-4 text-amber-700"></i>Socify SPOC</a></li>
+            </ul>
+
+            <div class="mt-auto border-t border-sand-200/80 pt-3">
+                <a href="{% url 'portal:landing' %}" class="btn btn-ghost btn-sm w-full justify-start gap-2 font-medium">
+                    <i data-lucide="globe" class="h-4 w-4"></i>Website
+                </a>
+                <a href="{% url 'portal:logout' %}" class="btn btn-ghost btn-sm mt-1 w-full justify-start gap-2 font-medium text-red-700">
+                    <i data-lucide="log-out" class="h-4 w-4"></i>Keluar
+                </a>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Main -->
+    <div class="drawer-content flex min-h-screen min-w-0 flex-col">
+        <div class="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+            <header class="navbar glass-navbar min-h-14 gap-2 rounded-2xl px-2 sm:px-4">
+                <div class="flex min-w-0 flex-1 items-center gap-2">
+                    <label for="sa-drawer" class="btn btn-ghost btn-sm btn-square lg:hidden" aria-label="menu">
+                        <i data-lucide="menu" class="h-5 w-5"></i>
+                    </label>
+                    <div class="min-w-0">
+                        <h1 class="truncate text-sm font-bold sm:text-base">Super Admin — Semua Prospek & Kuota Lintas Tenant</h1>
+                        <p class="truncate text-[11px] text-charcoal-subtle">
+                            Total <strong class="font-mono text-charcoal">{{ lead_counts.total }}</strong> prospek
+                            · {{ tenants|length }} tenant aktif
+                        </p>
+                    </div>
+                </div>
+                <div class="flex shrink-0 items-center gap-1.5">
+                    <a href="{% url 'portal:super_admin_tokens' %}" class="btn btn-sm btn-charcoal-luxury gap-1.5">
+                        <i data-lucide="key" class="h-3.5 w-3.5 text-amber-300"></i>
+                        <span class="hidden sm:inline">API Token Manager</span>
+                    </a>
+                    <div class="dropdown dropdown-end">
+                        <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-circle" aria-label="menu akun">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-sand-200 text-xs font-bold text-sand-900">
+                                {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
+                            </span>
+                        </div>
+                        <ul tabindex="0" class="menu dropdown-content z-50 mt-2 w-60 rounded-2xl p-2 text-sm glass-elevated">
+                            <li class="menu-title min-w-0 px-3 pb-1">
+                                <span class="block truncate text-xs font-semibold text-charcoal">{{ request.user.get_full_name|default:request.user.username }}</span>
+                                <span class="block truncate text-[11px] font-normal text-charcoal-subtle">{{ user_role }}</span>
+                            </li>
+                            <li class="mt-1 border-t border-sand-200 pt-1">
+                                <a href="{% url 'portal:logout' %}" class="text-red-700"><i data-lucide="log-out" class="h-4 w-4"></i>Keluar</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+        </div>
+
+        <main class="mx-auto w-full max-w-7xl flex-1 space-y-6 px-3 py-6 sm:px-6">
+
+            {% if granted %}
+            <div class="alert alert-success rounded-2xl border-sage/40 bg-sage-light">
+                <i data-lucide="check-circle-2" class="h-4 w-4 text-sage"></i>
+                Bonus limit {{ granted_amount|default:'0' }} berhasil diberikan.
+            </div>
+            {% endif %}
+
+            <!-- KPI cross-tenant -->
+            <section aria-label="Ringkasan Prospek & Kuota Lintas Tenant" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                <div class="card rounded-2xl glass-surface">
+                    <div class="card-body gap-2 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-charcoal-muted">Total Prospek</span>
+                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-sand-100 text-charcoal">
+                                <i data-lucide="users" class="h-4 w-4"></i>
+                            </span>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-charcoal">{{ lead_counts.total }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Lintas {{ tenants|length }} tenant</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl glass-surface">
+                    <div class="card-body gap-2 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-charcoal-muted">Menjawab</span>
+                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-sand-100 text-charcoal">
+                                <i data-lucide="message-square" class="h-4 w-4"></i>
+                            </span>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-charcoal">{{ lead_counts.menjawab }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Menanggapi pertama</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl border border-champagne/35 glass-surface">
+                    <div class="card-body gap-2 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-champagne-dark">Tertarik</span>
+                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-champagne-light text-champagne-dark">
+                                <i data-lucide="sparkles" class="h-4 w-4"></i>
+                            </span>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-charcoal">{{ lead_counts.tertarik }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Menunjukkan minat</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl border border-amber-300/60 glass-surface">
+                    <div class="card-body gap-2 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-amber-900">Sangat Tertarik</span>
+                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-900">
+                                <i data-lucide="flame" class="h-4 w-4"></i>
+                            </span>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-amber-900">{{ lead_counts.sangat_tertarik }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">High-intent</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl border border-sage/30 glass-elevated">
+                    <div class="card-body gap-2 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-sage">Closing</span>
+                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-sage-light text-sage">
+                                <i data-lucide="badge-check" class="h-4 w-4"></i>
+                            </span>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-sage">{{ lead_counts.closing }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Konversi akhir</p>
+                    </div>
+                </div>
+                <div class="card rounded-2xl border border-amber-300/80 bg-amber-50/85 glass-surface">
+                    <div class="card-body gap-2 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-amber-900">Perlu Di-Up</span>
+                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-900">
+                                <i data-lucide="life-buoy" class="h-4 w-4"></i>
+                            </span>
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-amber-900">{{ lead_counts.perlu_di_up }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Perlu tindakan</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tabel Tenant + Grant Bonus Limit -->
+            <section class="card overflow-hidden rounded-2xl glass-elevated">
+                <div class="champagne-ribbon h-1 w-full"></div>
+                <div class="card-body gap-3 p-4 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-base font-extrabold text-charcoal">Kuota &amp; Bonus Limit per Tenant</h2>
+                        <p class="text-[11px] text-charcoal-subtle">Hanya Super Admin yang dapat memberikan bonus limit.</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="table table-sm w-full">
+                            <thead>
+                                <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                    <th>Tenant</th>
+                                    <th>Paket</th>
+                                    <th>Poster</th>
+                                    <th>Video</th>
+                                    <th>Automation</th>
+                                    <th>Bonus Limit</th>
+                                    <th>AI CS</th>
+                                    <th class="text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-xs">
+                                {% for t in tenants %}
+                                <tr class="border-sand-200/70 hover:bg-white/70">
+                                    <td>
+                                        <p class="font-bold text-charcoal">{{ t.company_name }}</p>
+                                        <p class="font-mono text-[11px] text-charcoal-subtle">{{ t.slug }}</p>
+                                    </td>
+                                    <td><span class="badge badge-sm border border-sand-300 bg-white font-mono text-[11px]">{{ t.package.code|default:"-" }}</span></td>
+                                    <td class="font-mono text-charcoal">{{ t.quotas.first.poster_used|default:0 }}/{{ t.quotas.first.poster_total|default:0 }}</td>
+                                    <td class="font-mono text-charcoal">{{ t.quotas.first.video_used|default:0 }}/{{ t.quotas.first.video_total|default:0 }}</td>
+                                    <td class="font-mono text-charcoal">{{ t.quotas.first.automation_used|default:0 }}/{{ t.quotas.first.automation_total|default:0 }}</td>
+                                    <td>
+                                        {% if t.bonus_limit > 0 %}
+                                        <span class="badge badge-sm border-0 bg-sage-light font-mono text-sage">+{{ t.bonus_limit }}</span>
+                                        {% else %}
+                                        <span class="text-charcoal-subtle">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if t.omnichannel_configs.first %}
+                                        <span class="badge badge-sm border-0 bg-sage-light font-bold text-sage">ON</span>
+                                        {% else %}
+                                        <span class="badge badge-sm border-0 bg-sand-200 font-bold text-charcoal-subtle">OFF</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-right">
+                                        <form method="post" action="{% url 'portal:super_admin_grant_bonus' t.id %}" class="inline-flex items-center gap-1.5">
+                                            {% csrf_token %}
+                                            <input type="number" name="bonus_limit" min="0" max="999"
+                                                   value="{{ t.bonus_limit }}"
+                                                   class="input field-luxury input-sm w-20 rounded-lg font-mono text-xs" />
+                                            <input type="text" name="note" placeholder="Alasan..."
+                                                   value="{{ t.bonus_limit_note|default:'' }}"
+                                                   class="input field-luxury input-sm w-32 rounded-lg text-xs" />
+                                            <button type="submit" class="btn btn-sm btn-charcoal-luxury gap-1">
+                                                <i data-lucide="gift" class="h-3.5 w-3.5 text-sage"></i>
+                                                Grant
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 100 prospek terbaru lintas tenant -->
+            <section class="card overflow-hidden rounded-2xl glass-elevated">
+                <div class="card-body gap-3 p-4 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-base font-extrabold text-charcoal">100 Prospek Terbaru (Semua Tenant)</h2>
+                        <a href="{% url 'portal:cs_wa_funnel' %}" class="btn btn-sm btn-ghost gap-1.5 text-xs">
+                            <i data-lucide="filter" class="h-3.5 w-3.5"></i> CS WA Funnel per-tenant
+                        </a>
+                    </div>
+                    {% if recent_leads %}
+                    <div class="overflow-x-auto">
+                        <table class="table table-sm w-full">
+                            <thead>
+                                <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                    <th>Tenant</th>
+                                    <th>Nama / WA</th>
+                                    <th>Sumber</th>
+                                    <th>Funnel</th>
+                                    <th>Conf</th>
+                                    <th>Handoff</th>
+                                    <th>Updated</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-xs">
+                                {% for lead in recent_leads %}
+                                <tr class="border-sand-200/70 hover:bg-white/70">
+                                    <td class="max-w-[140px]">
+                                        <p class="truncate font-bold text-charcoal">{{ lead.tenant.company_name }}</p>
+                                        <p class="truncate font-mono text-[10px] text-charcoal-subtle">{{ lead.tenant.slug }}</p>
+                                    </td>
+                                    <td>
+                                        <p class="font-bold text-charcoal">{{ lead.display_name|default:"-" }}</p>
+                                        <p class="font-mono text-[11px] text-charcoal-subtle">{{ lead.phone_number }}</p>
+                                    </td>
+                                    <td><span class="badge badge-sm border border-sand-300 bg-white font-mono text-[11px]">{{ lead.source_channel_display }}</span></td>
+                                    <td>
+                                        <span class="badge badge-sm border-0 font-bold
+                                            {% if lead.funnel_status == 'CLOSING' %}bg-sage-light text-sage
+                                            {% elif lead.funnel_status == 'SANGAT_TERTARIK' %}bg-amber-100 text-amber-900
+                                            {% elif lead.funnel_status == 'TERTARIK' %}bg-champagne-light text-sand-900
+                                            {% else %}bg-sand-200 text-sand-900{% endif %}">
+                                            {{ lead.get_funnel_status_display }}
+                                        </span>
+                                    </td>
+                                    <td class="font-mono text-charcoal">{{ lead.confidence_score|floatformat:2 }}</td>
+                                    <td>
+                                        <span class="badge badge-sm border-0
+                                            {% if lead.handoff_status == 'PERLU_DI_UP' %}bg-amber-100 text-amber-900
+                                            {% elif lead.handoff_status == 'RESOLVED' %}bg-sage-light text-sage
+                                            {% else %}bg-white text-charcoal-subtle{% endif %}">
+                                            {{ lead.get_handoff_status_display }}
+                                        </span>
+                                    </td>
+                                    <td class="font-mono text-[11px] text-charcoal-subtle">{{ lead.updated_at|date:"d M Y H:i" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="py-8 text-center text-sm text-charcoal-subtle">Belum ada prospek lintas tenant.</p>
+                    {% endif %}
+                </div>
+            </section>
+
+        </main>
+
+        <footer class="px-3 pb-6 text-center text-[11px] text-charcoal-subtle sm:px-6">
+            PT Mustdhiya Teknologi Indonesia · NIB 1609260063203
+        </footer>
+    </div>
+</div>
+{% endblock %}

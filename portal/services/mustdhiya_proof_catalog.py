@@ -440,6 +440,9 @@ def get_proof_and_revenue_context(active_tenants=None) -> dict:
     # Breakdown kontribusi per klien utama untuk bar chart visual
     bmg_total = 14625000 + 14625000
     arbansyah_total = 19015978
+    # Nilai kontrak proyek Arbansyah (Rp 60 Jt) vs kas terverifikasi masuk (Rp 19.015.978).
+    # Keduanya ditampilkan terpisah agar tidak menyesatkan: kontrak ≠ kas terverifikasi.
+    arbansyah_contract_value = 60000000
     psylab_total = 2000000 + 2500000 + 1000000
     rahmawati_total = 1500000
     addon_total = 280000
@@ -458,6 +461,8 @@ def get_proof_and_revenue_context(active_tenants=None) -> dict:
             'amount_display': _format_idr(arbansyah_total),
             'share_pct': round((arbansyah_total / verified_project_cash_in) * 100, 1) if verified_project_cash_in else 0,
             'badge': 'Custom System',
+            'contract_value': arbansyah_contract_value,
+            'contract_value_display': _format_idr(arbansyah_contract_value),
         },
         {
             'label': 'Laboratorium Psikologi UMKT (3 Termin Jasa Web)',
@@ -476,6 +481,9 @@ def get_proof_and_revenue_context(active_tenants=None) -> dict:
     ]
 
     summary = {
+        'arbansyah_contract_value': arbansyah_contract_value,
+        'arbansyah_contract_value_display': _format_idr(arbansyah_contract_value),
+        'arbansyah_verified_amount_display': _format_idr(arbansyah_total),
         'verified_project_cash_in': verified_project_cash_in,
         'verified_project_cash_in_display': _format_idr(verified_project_cash_in),
         'verified_infra_outlay': verified_infra_outlay,

@@ -1,5 +1,5 @@
 from django.urls import include, path
-from . import views, omnichannel_views, cs_wa_views, toolkit_views, feed_studio_views
+from . import views, omnichannel_views, cs_wa_views, toolkit_views, feed_studio_views, super_admin_views
 
 app_name = 'portal'
 
@@ -47,6 +47,8 @@ urlpatterns = [
 
     # 6. Multi-Tenant CS WA Lead Funnel & n8n-Flowise Webhook Engine
     path('dashboard/cs-wa-funnel/', cs_wa_views.cs_wa_funnel_view, name='cs_wa_funnel'),
+    path('dashboard/cs-wa-funnel/config/', cs_wa_views.update_cs_wa_channel_config_view, name='cs_wa_config_update'),
+    path('dashboard/cs-wa-funnel/test-simulation/', cs_wa_views.test_simulation_webhook_view, name='cs_wa_test_simulation'),
     path('dashboard/cs-wa-funnel/report/print/', cs_wa_views.cs_wa_report_print_view, name='cs_wa_report_print'),
     path('dashboard/cs-wa-funnel/report/csv/', cs_wa_views.cs_wa_report_csv_view, name='cs_wa_report_csv'),
     path('api/v1/cs-wa/webhooks/n8n-sync/', cs_wa_views.N8nFlowiseWebhookSyncAPIView.as_view(), name='api_cs_wa_n8n_sync'),
@@ -86,4 +88,10 @@ urlpatterns = [
     path('api/v1/feed-studio/generate-batch/', feed_studio_views.FeedStudioGenerateBatchAPIView.as_view(), name='api_feed_studio_generate_batch'),
     path('api/v1/feed-studio/generate-image/', feed_studio_views.FeedStudioGenerateSlideImageAPIView.as_view(), name='api_feed_studio_generate_image'),
     path('api/v1/feed-studio/generate-motion/', feed_studio_views.FeedStudioGenerateMotionAPIView.as_view(), name='api_feed_studio_generate_motion'),
+
+    # 10. Super Admin Dashboard (cross-tenant prospek + bonus limit + API token manager)
+    path('dashboard/super-admin/', super_admin_views.super_admin_dashboard_view, name='super_admin_dashboard'),
+    path('dashboard/super-admin/bonus/<uuid:tenant_id>/', super_admin_views.grant_bonus_limit_view, name='super_admin_grant_bonus'),
+    path('dashboard/super-admin/tokens/', super_admin_views.list_api_tokens_view, name='super_admin_tokens'),
+    path('dashboard/super-admin/tokens/create/', super_admin_views.create_api_token_view, name='super_admin_token_create'),
 ]

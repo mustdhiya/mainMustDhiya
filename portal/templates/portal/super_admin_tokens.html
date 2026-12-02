@@ -1,0 +1,205 @@
+{% extends "portal/base.html" %}
+
+{% block title %}API Token Manager · Super Admin{% endblock %}
+
+{% block content %}
+<div class="drawer lg:drawer-open">
+    <input id="tok-drawer" type="checkbox" class="drawer-toggle" />
+
+    <!-- Sidebar (selaras dashboard.html) -->
+    <div class="drawer-side z-40">
+        <label for="tok-drawer" aria-label="Tutup menu" class="drawer-overlay"></label>
+        <aside class="flex min-h-full w-64 flex-col gap-5 border-r border-sand-300/60 bg-white/60 p-4 backdrop-blur-xl">
+            {% include "portal/partials/brand.html" with subtitle="Super Admin Console" %}
+
+            <div class="rounded-xl p-3 glass-recessed">
+                <div class="flex items-center gap-2">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-charcoal text-amber-200">
+                        <i data-lucide="key" class="h-4 w-4"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <p class="truncate text-xs font-extrabold text-charcoal">{{ request.user.username }}</p>
+                        <p class="truncate text-[11px] text-charcoal-subtle">SUPER_ADMIN · lintas tenant</p>
+                    </div>
+                </div>
+            </div>
+
+            <ul class="menu w-full gap-0.5 p-0 text-sm">
+                <li class="menu-title px-3 pt-1 text-[10px] uppercase text-charcoal-subtle">Super Admin</li>
+                <li><a href="{% url 'portal:super_admin_dashboard' %}" class="rounded-xl"><i data-lucide="shield-check" class="h-4 w-4"></i>Dashboard Lintas Tenant</a></li>
+                <li><a href="{% url 'portal:super_admin_tokens' %}" class="active rounded-xl !bg-charcoal !text-sand-50"><i data-lucide="key" class="h-4 w-4 text-amber-300"></i>API Token Manager</a></li>
+                <li class="menu-title px-3 pt-3 text-[10px] uppercase text-charcoal-subtle">Navigasi</li>
+                <li><a href="{% url 'portal:dashboard' %}" class="rounded-xl"><i data-lucide="layout-dashboard" class="h-4 w-4"></i>Dashboard Reguler</a></li>
+                <li><a href="{% url 'portal:cs_wa_funnel' %}" class="rounded-xl"><i data-lucide="filter" class="h-4 w-4"></i>CS WA Funnel</a></li>
+                <li><a href="{% url 'portal:socify_dashboard' %}" class="rounded-xl"><i data-lucide="sparkles" class="h-4 w-4 text-amber-700"></i>Socify SPOC</a></li>
+            </ul>
+
+            <div class="mt-auto border-t border-sand-200/80 pt-3">
+                <a href="{% url 'portal:landing' %}" class="btn btn-ghost btn-sm w-full justify-start gap-2 font-medium">
+                    <i data-lucide="globe" class="h-4 w-4"></i>Website
+                </a>
+                <a href="{% url 'portal:logout' %}" class="btn btn-ghost btn-sm mt-1 w-full justify-start gap-2 font-medium text-red-700">
+                    <i data-lucide="log-out" class="h-4 w-4"></i>Keluar
+                </a>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Main -->
+    <div class="drawer-content flex min-h-screen min-w-0 flex-col">
+        <div class="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+            <header class="navbar glass-navbar min-h-14 gap-2 rounded-2xl px-2 sm:px-4">
+                <div class="flex min-w-0 flex-1 items-center gap-2">
+                    <label for="tok-drawer" class="btn btn-ghost btn-sm btn-square lg:hidden" aria-label="Buka menu">
+                        <i data-lucide="menu" class="h-5 w-5"></i>
+                    </label>
+                    <div class="min-w-0">
+                        <h1 class="truncate text-sm font-bold sm:text-base">API Token Manager — Semua Role</h1>
+                        <p class="truncate text-[11px] text-charcoal-subtle">SUPER_ADMIN mengelola token OWNER, SPOC, CREATIVE, TECH &amp; SUPER_ADMIN</p>
+                    </div>
+                </div>
+                <div class="flex shrink-0 items-center gap-1.5">
+                    <a href="{% url 'portal:super_admin_dashboard' %}" class="btn btn-sm btn-charcoal-luxury gap-1.5">
+                        <i data-lucide="shield-check" class="h-3.5 w-3.5 text-amber-300"></i>
+                        <span class="hidden sm:inline">Dashboard</span>
+                    </a>
+                    <div class="dropdown dropdown-end">
+                        <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-circle" aria-label="menu akun">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-sand-200 text-xs font-bold text-sand-900">
+                                {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
+                            </span>
+                        </div>
+                        <ul tabindex="0" class="menu dropdown-content z-50 mt-2 w-60 rounded-2xl p-2 text-sm glass-elevated">
+                            <li class="menu-title min-w-0 px-3 pb-1">
+                                <span class="block truncate text-xs font-semibold text-charcoal">{{ request.user.get_full_name|default:request.user.username }}</span>
+                                <span class="block truncate text-[11px] font-normal text-charcoal-subtle">SUPER_ADMIN</span>
+                            </li>
+                            <li class="mt-1 border-t border-sand-200 pt-1">
+                                <a href="{% url 'portal:logout' %}" class="text-red-700"><i data-lucide="log-out" class="h-4 w-4"></i>Keluar</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+        </div>
+
+        <main class="mx-auto w-full max-w-6xl flex-1 space-y-6 px-3 py-6 sm:px-6">
+
+            {% if created and new_token %}
+            <div class="alert alert-success rounded-2xl border-sage/40 bg-sage-light">
+                <div class="flex-1">
+                    <p class="font-bold">Token dibuat!</p>
+                    <p class="text-xs">Simpan token ini sekarang — hanya sekali tampil.</p>
+                </div>
+                <code class="max-w-xs truncate rounded bg-white/80 px-3 py-2 font-mono text-xs">{{ new_token }}</code>
+            </div>
+            {% endif %}
+
+            <!-- Buat Token -->
+            <section class="card rounded-2xl glass-elevated">
+                <div class="champagne-ribbon h-1 w-full"></div>
+                <div class="card-body gap-4 p-4 sm:p-6">
+                    <h2 class="text-sm font-extrabold text-charcoal">Buat Token Baru</h2>
+                    <form method="post" action="{% url 'portal:super_admin_token_create' %}"
+                          class="grid gap-3 lg:grid-cols-2">
+                        {% csrf_token %}
+                        <div>
+                            <label for="id_username" class="mb-1 block text-[11px] font-bold text-charcoal-muted">User</label>
+                            <select id="id_username" name="username" class="select field-luxury select-sm w-full text-xs" required>
+                                {% for up in users %}
+                                <option value="{{ up.user.username }}"
+                                        data-role="{{ up.role }}"
+                                        data-tenant="{{ up.tenant.slug|default:'' }}">
+                                    {{ up.user.username }} · {{ up.get_role_display }}{% if up.tenant %} · {{ up.tenant.slug }}{% endif %}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label for="id_label" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Label</label>
+                            <input type="text" id="id_label" name="label"
+                                   placeholder="mis. n8n webhook klinik-estetika-borneo"
+                                   class="input field-luxury input-sm w-full text-xs" />
+                        </div>
+                        <div>
+                            <label for="id_scope" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Scope</label>
+                            <select id="id_scope" name="scope" class="select field-luxury select-sm w-full text-xs">
+                                <option value="READ_ONLY">Read Only</option>
+                                <option value="READ_WRITE" selected>Read / Write</option>
+                                <option value="WEBHOOK_ONLY">Webhook Only (n8n / Flowise)</option>
+                                <option value="FULL_ACCESS">Full Access (admin)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="id_tenant_slug" class="mb-1 block text-[11px] font-bold text-charcoal-muted">
+                                Tenant (kosongkan = lintas tenant)
+                            </label>
+                            <select id="id_tenant_slug" name="tenant_slug" class="select field-luxury select-sm w-full text-xs">
+                                <option value="">(Lintas tenant)</option>
+                                {% for t in all_tenants %}
+                                <option value="{{ t.slug }}">{{ t.company_name }} ({{ t.slug }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="lg:col-span-2">
+                            <button type="submit" class="btn btn-charcoal-luxury gap-1.5 px-5 text-sm">
+                                <i data-lucide="plus-circle" class="h-4 w-4 text-sage"></i>
+                                Buat Token
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Daftar Token -->
+            <section class="card overflow-hidden rounded-2xl glass-elevated">
+                <div class="card-body gap-3 p-4 sm:p-6">
+                    <h2 class="text-sm font-extrabold text-charcoal">Daftar Token ({{ tokens|length }})</h2>
+                    {% if tokens %}
+                    <div class="overflow-x-auto">
+                        <table class="table table-sm w-full">
+                            <thead>
+                                <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                    <th>Label</th>
+                                    <th>User</th>
+                                    <th>Role</th>
+                                    <th>Tenant</th>
+                                    <th>Scope</th>
+                                    <th>Status</th>
+                                    <th>Last Used</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-xs">
+                                {% for tok in tokens %}
+                                <tr class="border-sand-200/70 hover:bg-white/70">
+                                    <td class="font-bold text-charcoal">{{ tok.label }}</td>
+                                    <td class="font-mono">{{ tok.user.username }}</td>
+                                    <td><span class="badge badge-sm border border-sand-300 bg-white font-mono text-[11px]">{{ tok.user.profile.role|default:"-" }}</span></td>
+                                    <td class="font-mono text-[11px]">{{ tok.tenant.slug|default:"(lintas)" }}</td>
+                                    <td class="font-mono text-[11px]">{{ tok.scope }}</td>
+                                    <td>
+                                        {% if tok.is_active and not tok.is_expired %}
+                                        <span class="badge badge-sm border-0 bg-sage-light font-bold text-sage">ACTIVE</span>
+                                        {% else %}
+                                        <span class="badge badge-sm border-0 bg-sand-200 font-bold text-charcoal-subtle">INACTIVE</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="font-mono text-[11px] text-charcoal-subtle">{{ tok.last_used_at|date:"d M Y H:i"|default:"-" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="py-8 text-center text-sm text-charcoal-subtle">Belum ada token. Buat di atas.</p>
+                    {% endif %}
+                </div>
+            </section>
+        </main>
+
+        <footer class="px-3 pb-6 text-center text-[11px] text-charcoal-subtle sm:px-6">
+            PT Mustdhiya Teknologi Indonesia · NIB 1609260063203
+        </footer>
+    </div>
+</div>
+{% endblock %}

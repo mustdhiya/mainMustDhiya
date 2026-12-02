@@ -155,6 +155,12 @@
                                 <span>{{ item.badge }}</span>
                                 <span class="font-mono">{{ item.share_pct }}% dari kas masuk proyek</span>
                             </div>
+                            {% if item.contract_value %}
+                            <div class="mt-1.5 rounded-lg border border-amber-300/40 bg-amber-50/70 px-2.5 py-1.5 text-[10px] leading-snug text-amber-900">
+                                <strong class="font-semibold">Nilai kontrak: {{ item.contract_value_display }}</strong> ·
+                                Terverifikasi masuk: <strong class="font-mono">{{ revenue_summary.arbansyah_verified_amount_display }}</strong>
+                            </div>
+                            {% endif %}
                         </div>
                         {% endfor %}
                     </div>

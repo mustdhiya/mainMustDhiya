@@ -196,8 +196,150 @@
                             <p class="truncate"><span class="text-charcoal-subtle">X-Tenant-API-Key:</span> {{ active_tenant.api_key }}</p>
                             <p class="truncate"><span class="text-charcoal-subtle">X-MDT-Signature:</span> HMAC-SHA256(body)</p>
                         </div>
+
+                        {% if can_configure_wa %}
+                        <div class="mt-2 space-y-1.5">
+                            <button type="button"
+                                    class="btn btn-sm btn-charcoal-luxury w-full gap-1.5"
+                                    data-action="test-simulation-webhook"
+                                    data-csrf="{{ csrf_token }}">
+                                <i data-lucide="play-circle" class="h-3.5 w-3.5 text-sage"></i>
+                                Test Simulasi Lead (Webhook Real-time)
+                            </button>
+                            <p class="text-[10px] text-charcoal-subtle">
+                                Menembakkan payload dummy + HMAC ke <span class="font-mono">/api/v1/cs-wa/webhooks/n8n-sync/</span>
+                                untuk memperbarui kartu &amp; grafik tanpa menunggu n8n.
+                            </p>
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
+
+                <!-- ================================================================== -->
+                <!-- PANEL PENGATURAN WA & AI (collapsible, hanya untuk SPOC/OWNER) -->
+                <!-- ================================================================== -->
+                {% if can_configure_wa %}
+                <div class="card rounded-2xl border border-sage/30 glass-elevated lg:col-span-12">
+                    <details open>
+                        <summary class="cursor-pointer select-none p-4 sm:p-5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="space-y-1.5">
+                                    <p class="eyebrow text-[10px] text-sage">Kolaborasi n8n + Flowise</p>
+                                    <h3 class="text-sm font-extrabold text-charcoal">Pengaturan Koneksi WA &amp; AI CS — {{ active_tenant.company_name }}</h3>
+                                </div>
+                                <i data-lucide="chevron-down" class="h-4 w-4 text-sage"></i>
+                            </div>
+                        </summary>
+                        <div class="border-t border-sand-200 p-4 sm:p-5">
+                            <form method="post" action="{% url 'portal:cs_wa_config_update' %}?tenant={{ active_tenant.slug }}"
+                                  class="grid gap-3 lg:grid-cols-2">
+                                {% csrf_token %}
+
+                                <div class="space-y-3">
+                                    <div>
+                                        <label for="id_wa_number" class="mb-1 block text-[11px] font-bold text-charcoal-muted">
+                                            Nomor WA CS (Gateway / SPOC)
+                                        </label>
+                                        <input type="text" id="id_wa_number" name="whatsapp_number"
+                                               value="{{ wa_cfg.whatsapp_number|default:'' }}"
+                                               placeholder="081549511628"
+                                               class="input field-luxury input-sm w-full font-mono text-xs" />
+                                        <p class="mt-1 text-[10px] text-charcoal-subtle">
+                                            Otomatis dinormalisasi ke format E.164 (mis. <span class="font-mono">081549511628</span>
+                                            &rarr; <span class="font-mono">6281549511628</span>).
+                                        </p>
+                                    </div>
+
+                                    <div class="grid gap-2 sm:grid-cols-2">
+                                        <div>
+                                            <label for="id_gateway" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Gateway WA</label>
+                                            <select id="id_gateway" name="wa_gateway_provider"
+                                                    class="select field-luxury select-sm w-full text-xs">
+                                                {% for code, label in wa_cfg_choices %}
+                                                <option value="{{ code }}"
+                                                        {% if wa_cfg and wa_cfg.wa_gateway_provider == code %}selected{% endif %}>{{ label }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label for="id_session" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Nama Sesi (WAHA / Evolution)</label>
+                                            <input type="text" id="id_session" name="wa_session_name"
+                                                   value="{{ wa_cfg.wa_session_name|default:'' }}"
+                                                   placeholder="stiksam_pmb"
+                                                   class="input field-luxury input-sm w-full font-mono text-xs" />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label for="id_handoff" class="mb-1 block text-[11px] font-bold text-charcoal-muted">
+                                            Nomor Notifikasi Handoff <span class="font-normal">(opsional)</span>
+                                        </label>
+                                        <input type="text" id="id_handoff" name="handoff_notify_number"
+                                               value="{{ wa_cfg.handoff_notify_number|default:'' }}"
+                                               placeholder="08123456789"
+                                               class="input field-luxury input-sm w-full font-mono text-xs" />
+                                        <p class="mt-1 text-[10px] text-charcoal-subtle">
+                                            Akan menerima notifikasi saat status lead menjadi <span class="font-bold text-amber-900">PERLU_DI_UP</span>.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-3">
+                                    <div>
+                                        <label for="id_flowise_url" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Flowise API URL</label>
+                                        <input type="url" id="id_flowise_url" name="flowise_api_url"
+                                               value="{{ wa_cfg.flowise_api_url|default:'https://flowise.mustdhiya.com' }}"
+                                               placeholder="https://flowise.mustdhiya.com"
+                                               class="input field-luxury input-sm w-full font-mono text-xs" />
+                                    </div>
+
+                                    <div>
+                                        <label for="id_chatflow" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Flowise Chatflow ID</label>
+                                        <input type="text" id="id_chatflow" name="flowise_chatflow_id"
+                                               value="{{ wa_cfg.flowise_chatflow_id|default:'' }}"
+                                               placeholder="pmb-stiksam-2026 (UUID / slug)"
+                                               class="input field-luxury input-sm w-full font-mono text-xs" />
+                                    </div>
+
+                                    <label class="flex items-center gap-2 rounded-xl border border-sage/30 bg-sage-light/40 p-3">
+                                        <input type="checkbox" name="is_ai_active"
+                                               class="toggle toggle-sm toggle-sage"
+                                               {% if wa_cfg %}{% if wa_cfg.is_ai_active %}checked{% endif %}{% else %}checked{% endif %} />
+                                        <span class="text-xs font-bold text-sage">Aktifkan AI CS untuk tenant ini</span>
+                                    </label>
+
+                                    {% if wa_cfg and wa_cfg.wa_link %}
+                                    <div class="rounded-xl border border-sand-300 bg-white/70 p-3">
+                                        <p class="mb-1 text-[11px] font-bold text-charcoal-muted">Link WA Siap Pakai (Copy ke landing page klien)</p>
+                                        <div class="flex items-center gap-2">
+                                            <code class="min-w-0 flex-1 truncate rounded-lg bg-sand-100 px-2 py-1.5 font-mono text-[11px] text-charcoal">
+                                                {{ wa_cfg.wa_link }}
+                                            </code>
+                                            <button type="button" class="btn btn-sm btn-charcoal-luxury shrink-0"
+                                                    data-action="copy-wa-link"
+                                                    data-wa-link="{{ wa_cfg.wa_link }}">
+                                                <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                </div>
+
+                                <div class="lg:col-span-2 flex flex-wrap items-center gap-2">
+                                    <button type="submit" class="btn btn-charcoal-luxury gap-1.5 px-5 text-sm">
+                                        <i data-lucide="save" class="h-4 w-4 text-sage"></i>
+                                        Simpan Konfigurasi
+                                    </button>
+                                    <p class="text-[11px] text-charcoal-subtle">
+                                        Hanya <span class="font-bold">SPOC_ADMIN / TECH_LEAD</span> (lintas tenant) atau
+                                        <span class="font-bold">OWNER</span> tenant terkait yang dapat menyimpan.
+                                    </p>
+                                </div>
+                            </form>
+                        </div>
+                    </details>
+                </div>
+                {% endif %}
             </section>
 
             <!-- ========================================================== -->
@@ -549,6 +691,43 @@
         link.addEventListener('click', function () {
             const drawer = document.getElementById('dashboard-drawer');
             if (drawer) drawer.checked = false;
+        });
+    });
+
+    // 1. Copy WA Link (widget "Link WA Siap Pakai")
+    document.querySelectorAll('[data-action="copy-wa-link"]').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const text = btn.dataset.waLink || '';
+            if (!text) return;
+            try {
+                await navigator.clipboard.writeText(text);
+                const orig = btn.innerHTML;
+                btn.innerHTML = '<i data-lucide="check" class="h-3.5 w-3.5"></i> Tersalin';
+                if (window.lucide) window.lucide.createIcons();
+                setTimeout(function () {
+                    btn.innerHTML = orig;
+                    if (window.lucide) window.lucide.createIcons();
+                }, 1800);
+            } catch (e) {
+                window.prompt('Salin link WA berikut:', text);
+            }
+        });
+    });
+
+    // 2. Test Simulasi Webhook (button di dalam blok Endpoint n8n + Flowise)
+    document.querySelectorAll('[data-action="test-simulation-webhook"]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!confirm('Menembakkan payload simulasi ke /api/v1/cs-wa/webhooks/n8n-sync/ ?')) return;
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = "{% url 'portal:cs_wa_test_simulation' %}?tenant={{ active_tenant.slug }}";
+            const csrf = document.createElement('input');
+            csrf.type = 'hidden';
+            csrf.name = 'csrfmiddlewaretoken';
+            csrf.value = getCookie('csrftoken');
+            form.appendChild(csrf);
+            document.body.appendChild(form);
+            form.submit();
         });
     });
 </script>

@@ -156,6 +156,31 @@ class Tenant(models.Model):
         help_text="Secret HMAC-SHA256 untuk validasi header X-MDT-Signature dari n8n",
     )
     contract_start_date = models.DateField(default=timezone.now)
+    # Bonus limit yang diberikan oleh SUPER_ADMIN (di luar paket retainer)
+    bonus_limit = models.PositiveIntegerField(
+        default=0,
+        help_text="Jumlah kuota tambahan yang diberikan oleh Super Admin (di luar paket resmi).",
+    )
+    bonus_limit_note = models.CharField(
+        max_length=300,
+        blank=True,
+        default='',
+        help_text="Catatan / alasan pemberian bonus limit.",
+    )
+    bonus_limit_granted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Waktu terakhir bonus limit diberikan/di-update.",
+    )
+    bonus_limit_granted_by = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='bonus_grants',
+        help_text="User yang memberikan bonus limit ini.",
+    )
+
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -180,6 +205,19 @@ class Tenant(models.Model):
     def has_business_dna(self) -> bool:
         return bool(self.is_onboarding_completed and self.business_description.strip())
 
+    @property
+    def effective_monthly_revenue(self) -> int:
+        """Omzet bulanan terkini: pakai billing record terbaru bila ada, selain itu harga paket."""
+        latest = self.billing_records.order_by('-updated_at').first()
+        if latest and latest.monthly_revenue > 0:
+            return int(latest.monthly_revenue)
+        return int(self.package.monthly_price or 0)
+
+    @property
+    def setup_fee_collected(self) -> int:
+        """Total setup fee yang sudah tercatat dibayar pada billing record (Rp)."""
+        return sum(int(r.setup_fee_paid or 0) for r in self.billing_records.all())
+
 
 class UserProfile(models.Model):
     """
@@ -194,6 +232,7 @@ class UserProfile(models.Model):
         ('SPOC_ADMIN', 'Admin / SPOC MDT'),
         ('CREATIVE_LEAD', 'Creative Lead MDT'),
         ('TECH_LEAD', 'Tech & AI Lead MDT'),
+        ('SUPER_ADMIN', 'Super Admin / MDT Head'),
     ]
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
@@ -215,7 +254,16 @@ class UserProfile(models.Model):
 
     @property
     def is_internal_mdt(self) -> bool:
-        return self.role in ('SPOC_ADMIN', 'CREATIVE_LEAD', 'TECH_LEAD') or self.user.is_staff
+        return self.role in ('SPOC_ADMIN', 'CREATIVE_LEAD', 'TECH_LEAD', 'SUPER_ADMIN') or self.user.is_staff
+
+    @property
+    def is_super_admin(self) -> bool:
+        return self.role == 'SUPER_ADMIN'
+
+    @property
+    def is_mdt_employee(self) -> bool:
+        """Karyawan/agen internal PT MDT yang bisa ditempatkan ke divisi (bukan Owner/Client)."""
+        return self.role in ('SPOC_ADMIN', 'CREATIVE_LEAD', 'TECH_LEAD', 'SUPER_ADMIN')
 
 
 class UsageQuota(models.Model):
@@ -306,6 +354,116 @@ class UsageQuota(models.Model):
         if self.automation_total == 0:
             return 0
         return min(int(round((self.automation_remaining / self.automation_total) * 100)), 100)
+
+
+class RevenueConfig(models.Model):
+    """
+    Konfigurasi pembagian pendapatan global (satu baris, dikelola Super Admin).
+    Dipakai untuk menghitung laba bersih & distribusi dana lintas tenant di
+    dashboard Super Admin (bagian Analitik Keuangan).
+    - platform_share_pct  : porsi PT MDT (platform, lisensi, infrastruktur & overhead).
+    - owner_share_pct     : porsi Owner/Client (paling sedikit 50% agar tetap adil).
+    - owner_share_pct = 100 - platform_share_pct secara otomatis.
+    - co_cost_pct         : persentase biaya COGS (biaya produksi) terhadap omzet.
+    """
+    platform_share_pct = models.PositiveIntegerField(
+        default=50,
+        help_text="Porsi platform PT MDT dalam pendapatan (%). Sisanya jatuh ke Owner/Client.",
+    )
+    co_cost_pct = models.PositiveIntegerField(
+        default=25,
+        help_text="Biaya produksi / COGS terhadap omzet (%) untuk menghitung laba bersih.",
+    )
+    notes = models.CharField(max_length=300, blank=True, default='')
+    updated_by = models.ForeignKey(
+        'auth.User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='revenue_config_updates',
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Revenue Config'
+        verbose_name_plural = 'Revenue Configs'
+
+    @property
+    def owner_share_pct(self) -> int:
+        """Porsi owner = sisa setelah porsi platform (tetap >= 50 untuk menjaga keadilan)."""
+        platform = int(self.platform_share_pct)
+        owner = 100 - platform
+        return max(owner, 50)
+
+    def __str__(self):
+        return f"Platform {self.platform_share_pct}% / Owner {self.owner_share_pct}% / COGS {self.co_cost_pct}%"
+
+
+class DivisionAssignment(models.Model):
+    """
+    Penempatan pekerja (karyawan/agen MDT) ke divisi operasional MDT.
+    Satu pekerja dapat ditempatkan di banyak divisi (polymorphic via user + role + divisi).
+    Digunakan di dashboard Super Admin bagian 'Tim & Divisi'.
+    """
+    DIVISION_CHOICES = [
+        ('CS_AI', 'Divisi CS WhatsApp & AI Automation'),
+        ('MEDIA_CONTENT', 'Divisi Media & Konten'),
+        ('WEB_SEO', 'Divisi Web Application & SEO'),
+        ('WORKFLOW_AUTO', 'Divisi Workflow Automation'),
+        ('OPERATIONS', 'Divisi Operations / SPOC'),
+    ]
+
+    user = models.ForeignKey(
+        'auth.User', on_delete=models.CASCADE, related_name='divisions',
+        help_text="Pekerja / karyawan / agen MDT yang ditempatkan.",
+    )
+    division = models.CharField(max_length=30, choices=DIVISION_CHOICES, default='OPERATIONS')
+    role_label = models.CharField(
+        max_length=120, blank=True, default='',
+        help_text="Label jabatan bebas (mis. 'Designer Konten', 'Dev Automation').",
+    )
+    active = models.BooleanField(default=True)
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    note = models.CharField(max_length=300, blank=True, default='')
+
+    class Meta:
+        ordering = ['-active', 'division', 'user__username']
+        unique_together = ('user', 'division')
+        verbose_name = 'Division Assignment'
+        verbose_name_plural = 'Division Assignments'
+
+    def __str__(self):
+        return f"{self.user.username} -> {self.get_division_display()}"
+
+
+class TenantBillingRecord(models.Model):
+    """
+    Catatan tagihan/pendapatan per tenant (manual, input oleh Super Admin).
+    Memungkinkan pencatatan omzet bulanan & setup fee yang sebenarnya,
+    sehingga analisa laba & distribusi bisa memakai angka riil, bukan estimasi paket.
+    """
+    tenant = models.ForeignKey(
+        Tenant, on_delete=models.CASCADE, related_name='billing_records',
+    )
+    billing_period = models.CharField(max_length=30, default='', help_text="mis. 'Desember 2026'")
+    monthly_revenue = models.PositiveBigIntegerField(
+        default=0, help_text="Omzet bulanan tenant ini (Rp). 0 = pakai harga paket.",
+    )
+    setup_fee_paid = models.PositiveBigIntegerField(
+        default=0, help_text="Setup fee yang sudah dibayar (Rp).",
+    )
+    notes = models.CharField(max_length=300, blank=True, default='')
+    created_by = models.ForeignKey(
+        'auth.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='billing_records',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-billing_period', 'id']
+        unique_together = ('tenant', 'billing_period')
+        verbose_name = 'Tenant Billing Record'
+        verbose_name_plural = 'Tenant Billing Records'
+
+    def __str__(self):
+        return f"{self.tenant_id} @ {self.billing_period}"
 
 
 class InstructionTicket(models.Model):
@@ -551,6 +709,95 @@ class KnowledgeBaseEmbedding(models.Model):
         return f"[{self.tenant.company_name}] {self.question_pattern}"
 
 
+
+class WhatsAppChannelConfig(models.Model):
+    """
+    Konfigurasi Koneksi Gateway WA & AI CS per-tenant (WAHA / Evolution API / Meta Cloud API).
+    Satu instance per Tenant (OneToOne) yang menyimpan:
+    - Nomor WA CS (dinormalisasi E.164 saat save)
+    - Nama sesi gateway (untuk WAHA/Evolution)
+    - URL API + ID Chatflow Flowise
+    - Nomor notifikasi handoff saat status PERLU_DI_UP
+    - Saklar ON/OFF AI CS
+    """
+    GATEWAY_CHOICES = [
+        ('WAHA', 'WAHA (WhaApp HTTP API)'),
+        ('EVOLUTION_API', 'Evolution API'),
+        ('META_CLOUD_API', 'Meta Cloud API'),
+    ]
+
+    tenant = models.OneToOneField(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name='wa_channel_config',
+    )
+    whatsapp_number = models.CharField(
+        max_length=32,
+        default='',
+        blank=True,
+        help_text="Nomor WA CS. Format otomatis E.164 (0815... -> 62815... / 815... -> 62815...).",
+    )
+    wa_gateway_provider = models.CharField(
+        max_length=30,
+        choices=GATEWAY_CHOICES,
+        default='WAHA',
+        verbose_name='Gateway',
+    )
+    wa_session_name = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        help_text="Nama sesi gateway WAHA / Evolution API. Auto-generate dari slug tenant bila kosong.",
+    )
+    flowise_api_url = models.URLField(
+        max_length=255,
+        default='https://flowise.mustdhiya.com',
+        blank=True,
+    )
+    flowise_chatflow_id = models.CharField(
+        max_length=128,
+        blank=True,
+        default='',
+        help_text="ID chatflow Flowise (bisa UUID atau slug).",
+    )
+    is_ai_active = models.BooleanField(
+        default=True,
+        help_text="Saklar ON/OFF AI CS untuk tenant ini. Jika OFF, webhook n8n tidak memproses.",
+    )
+    handoff_notify_number = models.CharField(
+        max_length=32,
+        blank=True,
+        default='',
+        help_text="Nomor WA PIC / Admin untuk notifikasi handoff saat status PERLU_DI_UP.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'WhatsApp Channel Config'
+        verbose_name_plural = 'WhatsApp Channel Configs'
+        ordering = ['tenant']
+
+    def save(self, *args, **kwargs):
+        self.whatsapp_number = normalize_wa_e164(self.whatsapp_number)
+        self.handoff_notify_number = normalize_wa_e164(self.handoff_notify_number)
+        if not self.wa_session_name:
+            self.wa_session_name = self.tenant.slug.replace('-', '_') if self.tenant_id else ''
+        super().save(*args, **kwargs)
+
+    @property
+    def wa_link(self) -> str:
+        """Link siap pakai: https://wa.me/<number>?text=... (untuk ditempel di landing page klien)."""
+        from urllib.parse import quote
+        text = quote(f"Halo, saya ingin tanya PMB {self.tenant.company_name if self.tenant_id else 'klien'}.")
+        return f"https://wa.me/{self.whatsapp_number}?text={text}" if self.whatsapp_number else ''
+
+    def __str__(self):
+        label = f"{self.tenant.company_name if self.tenant_id else 'Unknown'}"
+        state = 'AI ON' if self.is_ai_active else 'AI OFF'
+        return f"{label} - {self.get_wa_gateway_provider_display()} ({state})"
+
+
 class AuditLeadRequest(models.Model):
     """
     Menyimpan permintaan dari CTA Utama Landing Page:
@@ -602,6 +849,7 @@ OMNICHANNEL_CHANNEL_CHOICES = [
     ('SHOPEE', 'Shopee'),
     ('TOKOPEDIA', 'Tokopedia'),
     ('TIKTOK', 'TikTok'),
+    ('WEB_WIDGET', 'Web Widget'),
 ]
 
 AUTO_REPLY_MODE_CHOICES = [
@@ -624,7 +872,7 @@ class OmnichannelCSConfig(models.Model):
     """
     CHANNEL_CHOICES = OMNICHANNEL_CHANNEL_CHOICES
     AUTO_REPLY_MODE_CHOICES = AUTO_REPLY_MODE_CHOICES
-    CHANNEL_ORDER = ['WHATSAPP', 'TELEGRAM', 'INSTAGRAM', 'SHOPEE', 'TOKOPEDIA', 'TIKTOK']
+    CHANNEL_ORDER = ['WHATSAPP', 'TELEGRAM', 'INSTAGRAM', 'SHOPEE', 'TOKOPEDIA', 'TIKTOK', 'WEB_WIDGET']
 
     tenant = models.ForeignKey(
         Tenant,
@@ -667,6 +915,10 @@ class OmnichannelCSConfig(models.Model):
         default='Fitri Nur Andriyani (SPOC MDT)',
     )
     sla_target_minutes = models.FloatField(default=1.5)
+    confidence_threshold = models.FloatField(
+        default=0.85,
+        help_text="Angka keyakinan minimum AI sebelum membalas. Di bawah nilai ini otomatis PERLU_DI_UP.",
+    )
     webhook_secret = models.CharField(
         max_length=120,
         blank=True,
@@ -1615,3 +1867,85 @@ class FeedStudioProject(models.Model):
 
     def __str__(self):
         return f"Feed Studio - {self.tenant.company_name}"
+
+
+class ApiToken(models.Model):
+    """
+    API Token untuk semua role (OWNER, SPOC_ADMIN, CREATIVE_LEAD, TECH_LEAD, SUPER_ADMIN).
+    Digunakan untuk autentikasi API & integrasi n8n / Flowise / webhook eksternal.
+    SUPER_ADMIN dapat membuat token untuk semua role; OWNER hanya untuk tenant-nya.
+    """
+    SCOPE_CHOICES = [
+        ('READ_ONLY', 'Read Only'),
+        ('READ_WRITE', 'Read / Write'),
+        ('WEBHOOK_ONLY', 'Webhook Only (n8n / Flowise)'),
+        ('FULL_ACCESS', 'Full Access (admin)'),
+    ]
+
+    user = models.ForeignKey(
+        'auth.User',
+        on_delete=models.CASCADE,
+        related_name='api_tokens',
+    )
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='api_tokens',
+        help_text="Kosongkan untuk token SUPER_ADMIN yang lintas tenant.",
+    )
+    token = models.CharField(
+        max_length=128,
+        unique=True,
+        default=uuid.uuid4,
+        editable=False,
+        db_index=True,
+    )
+    label = models.CharField(
+        max_length=120,
+        default='API Token',
+        help_text="Label deskriptif (mis. 'n8n webhook STIKSAM', 'Flowise RAG clinic').",
+    )
+    scope = models.CharField(
+        max_length=30,
+        choices=SCOPE_CHOICES,
+        default='READ_WRITE',
+    )
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='tokens_created',
+    )
+    expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Kosong = tidak ada masa kadaluarsa. Isi untuk token sementara.",
+    )
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'API Token'
+        verbose_name_plural = 'API Tokens'
+
+    @property
+    def is_expired(self) -> bool:
+        if self.expires_at is None:
+            return False
+        return self.expires_at < timezone.now()
+
+    def regenerate(self) -> str:
+        self.token = str(uuid.uuid4())
+        self.save(update_fields=['token', 'updated_at'])
+        return self.token
+
+    def __str__(self):
+        label = self.label or self.token[:12]
+        state = 'ACTIVE' if self.is_active and not self.is_expired else 'INACTIVE'
+        return f"Token {label} ({state})"

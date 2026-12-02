@@ -31,7 +31,8 @@ from .permissions import (
     get_user_role,
     is_internal_mdt_user,
 )
-from .seed_data import ensure_seed_data
+from .demo_guard import ensure_seed_data_guarded, block_if_production
+from .seed_data import is_demo_mode
 from .omnichannel_views import build_omnichannel_dashboard_context
 from .services.mustdhiya_proof_catalog import get_proof_and_revenue_context
 from .serializers import (
@@ -72,7 +73,7 @@ def landing_page_view(request):
     Halaman Utama (Landing Page) PT MUSTDHIYA TEKNOLOGI INDONESIA (MDT)
     Digital Department as a Service (DDaaS) & AI Business Automation.
     """
-    ensure_seed_data()
+    ensure_seed_data_guarded()
     packages = SubscriptionPackage.objects.all().order_by('sort_order')
 
     comparison_rows = [
@@ -173,7 +174,7 @@ def proof_portfolio_view(request):
     Halaman Publik Transparansi Pendapatan, Portofolio Proyek, Bukti Transfer Bank,
     dan Sertifikat Prestasi PT Mustdhiya Teknologi Indonesia (MDT).
     """
-    ensure_seed_data()
+    ensure_seed_data_guarded()
     active_tenants = Tenant.objects.filter(is_active=True).select_related('package')
     context = get_proof_and_revenue_context(active_tenants=active_tenants)
     context['active_tenants_list'] = [
@@ -237,7 +238,7 @@ def portal_login_view(request):
     Halaman Login Terdedikasi (/login) untuk Owner/Klien & Tim Internal SPOC PT MDT.
     Mendukung login via Username atau Email + Quick Demo Switcher.
     """
-    ensure_seed_data()
+    ensure_seed_data_guarded()
 
     if request.user.is_authenticated:
         return redirect('portal:dashboard')
@@ -259,9 +260,9 @@ def portal_login_view(request):
             messages.success(request, f"Selamat datang kembali, {user.get_full_name() or user.username} ({role_label}).")
             return redirect('portal:dashboard')
         else:
-            messages.error(request, 'Kredensial tidak valid. Silakan gunakan akun terdaftar atau tombol Quick Demo Login di bawah.')
+            messages.error(request, 'Kredensial tidak valid. Silakan gunakan akun terdaftar.')
 
-    demo_accounts = [
+    demo_accounts = [] if not is_demo_mode() else [
         {
             'username': 'dr_hendra',
             'name': 'dr. Hendra Wijaya, Sp.DVE',
@@ -295,11 +296,13 @@ def portal_login_view(request):
     return render(request, 'portal/login.html', {'demo_accounts': demo_accounts})
 
 
+@block_if_production
 def quick_demo_login_view(request, username: str):
     """
     Memudahkan pengujian langsung berbagai Role & Multi-Tenant Isolation dengan 1 klik.
+    Hanya tersedia saat DEBUG=True (development); production -> HTTP 403.
     """
-    ensure_seed_data()
+    ensure_seed_data_guarded()
     user = get_object_or_404(User, username=username)
     login(request, user, backend='django.contrib.auth.backends.ModelBackend')
     role_display = user.profile.get_role_display() if hasattr(user, 'profile') else 'User'
@@ -351,7 +354,7 @@ def dashboard_view(request):
     - Modul 2: Laporan Mingguan & Bulanan (Weekly Performance, Monthly Executive TCO Summary, Invoice)
     - Modul 3: Single Intake Point ("Command Center / New Brief Ticket")
     """
-    ensure_seed_data()
+    ensure_seed_data_guarded()
     active_tenant, accessible_tenants, is_internal = _resolve_active_tenant(request)
     quota = active_tenant.current_quota
 
@@ -758,14 +761,16 @@ def update_batch_calendar_view(request):
 
 
 @login_required(login_url='/login/')
+@block_if_production
 @require_POST
 def reset_demo_tickets_view(request):
     """
     Mengembalikan status tiket & kuota demo ke kondisi awal (4 aktif / 1 selesai)
     agar Owner dapat menguji kembali simulasi penyelesaian tugas & efek suara.
+    Diblokir di PRODUCTION karena menghapus seluruh tenant (termasuk data produksi).
     """
     Tenant.objects.all().delete()
-    ensure_seed_data()
+    ensure_seed_data_guarded()
     messages.success(request, 'Simulasi tiket & kuota berhasil di-reset ke kondisi awal (4 tugas aktif).')
     return redirect('portal:dashboard')
 
@@ -775,7 +780,7 @@ def download_report_document_view(request, report_id: int):
     """
     Menampilkan & Mengunduh (Print-to-PDF Ready) Laporan Resmi / Executive Summary / Invoice & Factsheet PT MDT.
     """
-    ensure_seed_data()
+    ensure_seed_data_guarded()
     report = get_object_or_404(ReportDocument, pk=report_id)
     active_tenant, _, is_internal = _resolve_active_tenant(request)
 
@@ -805,7 +810,7 @@ class PackageListAPIView(generics.ListAPIView):
     serializer_class = SubscriptionPackageSerializer
 
     def get_queryset(self):
-        ensure_seed_data()
+        ensure_seed_data_guarded()
         return SubscriptionPackage.objects.all().order_by('sort_order')
 
 
@@ -815,7 +820,7 @@ class TenantListAPIView(generics.ListAPIView):
     serializer_class = TenantSerializer
 
     def get_queryset(self):
-        ensure_seed_data()
+        ensure_seed_data_guarded()
         if is_internal_mdt_user(self.request.user):
             return Tenant.objects.select_related('package').all()
         profile = getattr(self.request.user, 'profile', None)
@@ -830,7 +835,7 @@ class UsageQuotaAPIView(generics.ListAPIView):
     serializer_class = UsageQuotaSerializer
 
     def get_queryset(self):
-        ensure_seed_data()
+        ensure_seed_data_guarded()
         if is_internal_mdt_user(self.request.user):
             tenant_slug = self.request.query_params.get('tenant')
             qs = UsageQuota.objects.select_related('tenant').all()
@@ -852,7 +857,7 @@ class InstructionTicketListCreateAPIView(generics.ListCreateAPIView):
     serializer_class = InstructionTicketSerializer
 
     def get_queryset(self):
-        ensure_seed_data()
+        ensure_seed_data_guarded()
         if is_internal_mdt_user(self.request.user):
             tenant_slug = self.request.query_params.get('tenant')
             qs = InstructionTicket.objects.select_related('tenant').prefetch_related('revisions').all()
@@ -937,7 +942,7 @@ class ReportDocumentListAPIView(generics.ListAPIView):
     serializer_class = ReportDocumentSerializer
 
     def get_queryset(self):
-        ensure_seed_data()
+        ensure_seed_data_guarded()
         if is_internal_mdt_user(self.request.user):
             return ReportDocument.objects.select_related('tenant').all()
         profile = getattr(self.request.user, 'profile', None)

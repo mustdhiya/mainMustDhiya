@@ -84,7 +84,9 @@
                     {% if user.is_authenticated %}
                     <li><a href="{% url 'portal:dashboard' %}" class="font-bold text-charcoal"><i data-lucide="layout-dashboard" class="h-4 w-4 text-sage"></i>Buka Dashboard</a></li>
                     {% else %}
+                    {% if IS_DEMO_MODE %}
                     <li><a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="font-bold text-sage"><i data-lucide="play-circle" class="h-4 w-4 text-sage"></i>Live Demo Portal</a></li>
+                    {% endif %}
                     <li><a href="{% url 'portal:login' %}" class="font-semibold text-charcoal"><i data-lucide="log-in" class="h-4 w-4 text-sand-700"></i>Portal Klien</a></li>
                     {% endif %}
                 </ul>
@@ -112,10 +114,12 @@
                 <i data-lucide="layout-dashboard" class="h-3.5 w-3.5"></i><span>Buka Dashboard</span>
             </a>
             {% else %}
+            {% if IS_DEMO_MODE %}
             <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="btn btn-sm hidden gap-1.5 whitespace-nowrap rounded-full border border-sand-300 bg-white/90 px-3 text-xs font-bold text-charcoal hover:bg-white md:inline-flex" title="Langsung masuk ke akun demo Owner Klinik tanpa ketik password">
                 <span class="h-2 w-2 rounded-full bg-sage animate-pulse"></span>
                 <span>Live Demo</span>
             </a>
+            {% endif %}
             <a href="{% url 'portal:login' %}" class="btn btn-sm btn-ghost hidden gap-1 whitespace-nowrap px-2.5 text-xs font-semibold text-charcoal sm:inline-flex">
                 <i data-lucide="log-in" class="h-3.5 w-3.5"></i><span>Portal Klien</span>
             </a>
@@ -180,11 +184,13 @@
                         <i data-lucide="scan-search" class="h-4 w-4 shrink-0 text-sand-800"></i>
                         <span>Klaim Free Audit CS WA</span>
                     </button>
+                    {% if IS_DEMO_MODE %}
                     <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="inline-flex min-h-11 h-auto items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold leading-snug text-sage underline decoration-sage/40 underline-offset-4 transition-colors hover:bg-sage-light/60 hover:text-charcoal">
                         <i data-lucide="play-circle" class="h-4 w-4 shrink-0 text-sage"></i>
                         <span>Masuk Simulasi Virtual Office</span>
                         <i data-lucide="chevron-right" class="h-3.5 w-3.5 shrink-0"></i>
                     </a>
+                    {% endif %}
                 </div>
 
                 <!-- 4 Executive Proof Metrics -->
@@ -228,10 +234,12 @@
                                 <span class="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-ping"></span>
                                 <span class="font-mono text-xs font-bold tracking-wider uppercase text-amber-200">MDT Live System Preview</span>
                             </div>
+                            {% if IS_DEMO_MODE %}
                             <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="badge badge-sm gap-1 border border-amber-300/40 bg-amber-400/15 py-2.5 px-2.5 font-mono text-[11px] font-bold text-amber-200 hover:bg-amber-400/25">
                                 <span>Buka Portal Asli</span>
                                 <i data-lucide="external-link" class="h-3 w-3"></i>
                             </a>
+                            {% endif %}
                         </div>
 
                         <!-- 3 Interactive Preview Tabs (Accessible Tablist) -->
@@ -261,9 +269,11 @@
                                         <p class="text-xs font-extrabold text-white sm:text-sm">Pantau Tugas &amp; Kuota Secara Visual</p>
                                         <p class="text-[11px] text-sand-200">Klik selesai di ruangan divisi &rarr; kuota otomatis terpotong</p>
                                     </div>
+                                    {% if IS_DEMO_MODE %}
                                     <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="btn btn-xs shrink-0 rounded-lg border-0 bg-emerald-400 px-3 font-mono font-bold text-slate-950 hover:bg-emerald-300">
                                         Coba Live
                                     </a>
+                                    {% endif %}
                                 </div>
                             </div>
 
@@ -477,9 +487,11 @@
                         </p>
                     </div>
                     <div class="flex shrink-0 flex-col gap-2.5 sm:flex-row lg:flex-col">
+                        {% if IS_DEMO_MODE %}
                         <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="btn btn-charcoal-luxury btn-sm min-h-11 h-auto gap-2 rounded-xl px-5 py-2.5 text-xs leading-snug">
                             <i data-lucide="monitor" class="h-4 w-4 shrink-0 text-amber-300"></i>Lihat 5 Ruangan di Virtual Office
                         </a>
+                        {% endif %}
                         <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-sm min-h-11 h-auto gap-1.5 rounded-xl border border-sand-300 bg-white px-4 py-2.5 text-xs font-bold leading-snug text-charcoal hover:bg-sand-100">
                             <i data-lucide="message-square-check" class="h-4 w-4 shrink-0 text-sage"></i>Konsultasi dengan SPOC
                         </button>
@@ -1307,9 +1319,11 @@
                     <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-warm-glow min-h-12 h-auto gap-2 rounded-2xl px-6 py-2.5 font-bold leading-snug text-charcoal">
                         <i data-lucide="scan-search" class="h-4 w-4 shrink-0"></i>Klaim Free Audit CS WA
                     </button>
+                    {% if IS_DEMO_MODE %}
                     <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="btn min-h-12 h-auto gap-2 rounded-2xl border border-white/25 bg-white/10 px-6 py-2.5 leading-snug text-white hover:bg-white/20">
                         <i data-lucide="monitor" class="h-4 w-4 shrink-0 text-emerald-400"></i>Buka Live Demo Portal
                     </a>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -1327,9 +1341,11 @@
         </div>
         <div class="flex flex-wrap items-center gap-4 font-semibold text-charcoal-muted">
             <a href="{% url 'portal:proof_portfolio' %}" class="transition-colors hover:text-charcoal">Portofolio &amp; Bukti TF</a>
+            {% if IS_DEMO_MODE %}
             <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="transition-colors hover:text-charcoal">Demo Owner Klinik</a>
             <a href="{% url 'portal:demo_login' 'drg_maya' %}" class="transition-colors hover:text-charcoal">Demo Multi-Cabang</a>
             <a href="{% url 'portal:demo_login' 'fitri_spoc' %}" class="transition-colors hover:text-charcoal">Demo Admin SPOC</a>
+            {% endif %}
             <a href="{% url 'portal:login' %}" class="transition-colors hover:text-charcoal">Login Portal</a>
             <a href="/api/v1/packages/" class="font-mono transition-colors hover:text-charcoal">REST API</a>
         </div>

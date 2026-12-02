@@ -481,7 +481,27 @@ def _analyze_image_offline(media_item: ValidatedMediaItem) -> dict:
     }
 
 
+def _mvhd_duration_from_atom(raw_bytes: bytes, mvhd_start: int):
+    if mvhd_start < 0 or mvhd_start + 12 > len(raw_bytes):
+        return None
+    version = raw_bytes[mvhd_start + 8]
+    if version == 0 and mvhd_start + 28 <= len(raw_bytes):
+        timescale, duration = struct.unpack('>II', raw_bytes[mvhd_start + 20:mvhd_start + 28])
+    elif version == 1 and mvhd_start + 40 <= len(raw_bytes):
+        timescale = struct.unpack('>I', raw_bytes[mvhd_start + 28:mvhd_start + 32])[0]
+        duration = struct.unpack('>Q', raw_bytes[mvhd_start + 32:mvhd_start + 40])[0]
+    else:
+        return None
+    if timescale <= 0:
+        return None
+    return round(duration / timescale, 2)
+
+
 def _extract_mp4_mvhd_duration(raw_bytes: bytes):
+    # Real-world MP4/MOV containers sometimes declare box sizes that do not match
+    # their actual payloads, so a strict box walk can silently miss the moov atom.
+    # Parse the variant declared size first, then fall back to scanning for the
+    # mvhd atom directly.
     limit = min(len(raw_bytes), MAX_CONTAINER_SCAN_BYTES)
     offset = 0
     boxes_seen = 0
@@ -498,21 +518,22 @@ def _extract_mp4_mvhd_duration(raw_bytes: bytes):
                 sub_type = raw_bytes[inner + 4:inner + 8]
                 if sub_size < 8:
                     break
-                if sub_type == b'mvhd' and inner + 28 <= inner_end:
-                    version = raw_bytes[inner + 8]
-                    if version == 0 and inner + 28 <= inner_end:
-                        timescale, duration = struct.unpack('>II', raw_bytes[inner + 20:inner + 28])
-                        if timescale > 0:
-                            return round(duration / timescale, 2)
-                    elif version == 1 and inner + 40 <= inner_end:
-                        timescale = struct.unpack('>I', raw_bytes[inner + 28:inner + 32])[0]
-                        duration = struct.unpack('>Q', raw_bytes[inner + 32:inner + 40])[0]
-                        if timescale > 0:
-                            return round(duration / timescale, 2)
+                if sub_type == b'mvhd':
+                    duration = _mvhd_duration_from_atom(raw_bytes, inner)
+                    if duration is not None:
+                        return duration
                 inner += sub_size
                 boxes_seen += 1
         offset += size
         boxes_seen += 1
+
+    search_end = min(limit - 8, MAX_CONTAINER_SCAN_BYTES - 8)
+    mvhd_index = raw_bytes.find(b'mvhd', 0, search_end)
+    while mvhd_index != -1:
+        duration = _mvhd_duration_from_atom(raw_bytes, mvhd_index - 4)
+        if duration is not None:
+            return duration
+        mvhd_index = raw_bytes.find(b'mvhd', mvhd_index + 4, search_end)
     return None
 
 
@@ -572,8 +593,13 @@ def _extract_json_object_from_text(text: str):
     return parsed
 
 
-def _parse_llm_http_response(body_bytes: bytes) -> dict:
-    payload = json.loads(body_bytes.decode('utf-8'))
+def _parse_llm_http_response(body_bytes) -> dict:
+    if isinstance(body_bytes, (bytes, bytearray)):
+        payload = json.loads(bytes(body_bytes).decode('utf-8'))
+    elif isinstance(body_bytes, dict):
+        payload = body_bytes
+    else:
+        raise ValueError('Respons LLM tidak valid: tipe data tidak dikenali.')
     if not isinstance(payload, dict):
         raise ValueError('Respons HTTP LLM tidak valid.')
 

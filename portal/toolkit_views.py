@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 
 from .models import AdSpyItem, ContentToolkitProfile, Tenant, ToolkitContentPlan
 from .permissions import IsAuthenticatedTenantOrMDTStaff, get_user_role, is_internal_mdt_user
-from .seed_data import ensure_seed_data
+from .demo_guard import ensure_seed_data_guarded, block_if_production
 from .services.socify_strategist import strip_emojis
 from .services.toolkit_analyzer import (
     auto_analyze_ad_spy_item,
@@ -173,7 +173,7 @@ def _resolve_toolkit_tenant(request, require_admin: bool = False):
     - Tim Admin internal (SPOC_ADMIN, CREATIVE_LEAD, TECH_LEAD) dapat memilih tenant
       serta menjalankan analisis otomatis maupun manual.
     """
-    ensure_seed_data()
+    ensure_seed_data_guarded()
     is_admin = is_internal_mdt_user(request.user)
     if require_admin and not is_admin:
         return None, [], False, HttpResponseForbidden(

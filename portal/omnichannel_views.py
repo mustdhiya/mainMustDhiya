@@ -25,11 +25,11 @@ from .models import (
     Tenant,
 )
 from .permissions import IsAuthenticatedTenantOrMDTStaff, is_internal_mdt_user
-from .seed_data import ensure_seed_data
+from .demo_guard import ensure_seed_data_guarded, block_if_production
 from .serializers import OmnichannelCSConfigSerializer, OmnichannelChatSessionSerializer
 
 
-CHANNEL_ORDER = ['WHATSAPP', 'TELEGRAM', 'INSTAGRAM', 'SHOPEE', 'TOKOPEDIA', 'TIKTOK']
+CHANNEL_ORDER = ['WHATSAPP', 'TELEGRAM', 'INSTAGRAM', 'SHOPEE', 'TOKOPEDIA', 'TIKTOK', 'WEB_WIDGET']
 
 CHANNEL_ALIASES = {
     'WHATSAPP': 'WHATSAPP',
@@ -47,6 +47,9 @@ CHANNEL_ALIASES = {
     'TIKTOK': 'TIKTOK',
     'TIKTOK_SHOP': 'TIKTOK',
     'TIKTOK_DM': 'TIKTOK',
+    'WEB_WIDGET': 'WEB_WIDGET',
+    'WEBWIDGET': 'WEB_WIDGET',
+    'WIDGET': 'WEB_WIDGET',
 }
 
 STATUS_ALIASES = {
@@ -753,7 +756,7 @@ class OmnichannelCSConfigListAPIView(generics.ListAPIView):
     serializer_class = OmnichannelCSConfigSerializer
 
     def get_queryset(self):
-        ensure_seed_data()
+        ensure_seed_data_guarded()
         qs = OmnichannelCSConfig.objects.select_related('tenant').all()
         if is_internal_mdt_user(self.request.user):
             tenant_slug = self.request.query_params.get('tenant')
@@ -784,7 +787,7 @@ class OmnichannelChatSessionListAPIView(generics.ListAPIView):
     serializer_class = OmnichannelChatSessionSerializer
 
     def get_queryset(self):
-        ensure_seed_data()
+        ensure_seed_data_guarded()
         qs = OmnichannelChatSession.objects.select_related('tenant', 'config').all()
         if is_internal_mdt_user(self.request.user):
             tenant_slug = self.request.query_params.get('tenant')

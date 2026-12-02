@@ -15,7 +15,10 @@ def get_user_role(user) -> str:
 
 def is_internal_mdt_user(user) -> bool:
     role = get_user_role(user)
-    return role in ('SPOC_ADMIN', 'CREATIVE_LEAD', 'TECH_LEAD') or (user and user.is_staff)
+    return (
+        role in ('SPOC_ADMIN', 'CREATIVE_LEAD', 'TECH_LEAD', 'SUPER_ADMIN')
+        or bool(user and user.is_staff)
+    )
 
 
 class IsAuthenticatedTenantOrMDTStaff(permissions.BasePermission):
@@ -66,12 +69,30 @@ class CanTransitionTicketStatus(permissions.BasePermission):
 
 def is_spoc_admin(user) -> bool:
     """
-    Hanya SPOC_ADMIN (atau superuser / staff tanpa profile CREATIVE_LEAD/TECH_LEAD).
+    Hanya SPOC_ADMIN atau SUPER_ADMIN (atau superuser).
     CREATIVE_LEAD dan TECH_LEAD memiliki profile.role masing-masing sehingga returns False.
     """
     if not user or not user.is_authenticated:
         return False
-    return bool(user.is_superuser or get_user_role(user) == 'SPOC_ADMIN')
+    if user.is_superuser:
+        return True
+    profile = getattr(user, 'profile', None)
+    if profile is None:
+        return False
+    return profile.role in ('SPOC_ADMIN', 'SUPER_ADMIN')
+
+
+def is_super_admin(user) -> bool:
+    """
+    SUPER_ADMIN memiliki akses penuh lintas tenant + manajemen bonus limit + token.
+    Hanya: profile.role == 'SUPER_ADMIN' ATAU user.is_superuser (bukan is_staff biasa).
+    """
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    profile = getattr(user, 'profile', None)
+    return bool(profile is not None and profile.role == 'SUPER_ADMIN')
 
 
 class IsSocifySPOCOrOwner(permissions.BasePermission):

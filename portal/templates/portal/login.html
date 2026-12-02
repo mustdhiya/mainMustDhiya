@@ -13,7 +13,7 @@
         </header>
     </div>
 
-    <main class="mx-auto grid w-full max-w-5xl flex-1 content-center gap-4 px-3 py-8 sm:px-6 lg:grid-cols-2">
+    <main class="mx-auto grid w-full max-w-5xl flex-1 content-center gap-4 px-3 py-8 sm:px-6 {% if IS_DEMO_MODE %}lg:grid-cols-2{% endif %}">
         <!-- Login form -->
         <div class="card overflow-hidden rounded-3xl glass-elevated">
             <div class="champagne-ribbon h-1"></div>
@@ -29,17 +29,17 @@
                         <span class="label-text mb-1 text-xs font-semibold">Email atau username</span>
                         <label class="input input-bordered flex items-center gap-2 rounded-xl bg-white/80">
                             <i data-lucide="mail" class="h-4 w-4 shrink-0 text-charcoal-subtle"></i>
-                            <input type="text" name="username" required autocomplete="username" value="dr.hendra@klinikestetika.id" class="min-w-0 grow text-sm" />
+                            <input type="text" name="username" required autocomplete="username" class="min-w-0 grow text-sm" />
                         </label>
                     </label>
                     <label class="form-control w-full">
                         <span class="label-text mb-1 flex justify-between text-xs font-semibold">
                             <span>Kata sandi</span>
-                            <span class="font-mono font-normal text-charcoal-subtle">demo: mdt2026</span>
+                            {% if IS_DEMO_MODE %}<span class="font-mono font-normal text-charcoal-subtle">demo: mdt2026</span>{% endif %}
                         </span>
                         <label class="input input-bordered flex items-center gap-2 rounded-xl bg-white/80">
                             <i data-lucide="key-round" class="h-4 w-4 shrink-0 text-charcoal-subtle"></i>
-                            <input type="password" name="password" required autocomplete="current-password" value="mdt2026" class="min-w-0 grow text-sm" />
+                            <input type="password" name="password" required autocomplete="current-password" {% if IS_DEMO_MODE %}value="mdt2026"{% endif %} class="min-w-0 grow text-sm" />
                         </label>
                     </label>
                     <button type="submit" class="btn btn-charcoal-luxury mt-2 w-full gap-2">Masuk<i data-lucide="arrow-right" class="h-4 w-4"></i></button>
@@ -47,7 +47,8 @@
             </div>
         </div>
 
-        <!-- Demo accounts -->
+        {% if IS_DEMO_MODE %}
+        <!-- Demo accounts (hanya development / DEBUG=True) -->
         <div class="card rounded-3xl glass-surface">
             <div class="card-body gap-3 p-6 sm:p-8">
                 <div class="flex items-center justify-between gap-2">
@@ -75,6 +76,7 @@
                 </ul>
             </div>
         </div>
+        {% endif %}
     </main>
 
     <footer class="pb-6 text-center text-[11px] text-charcoal-subtle">PT Mustdhiya Teknologi Indonesia · NIB 1609260063203</footer>

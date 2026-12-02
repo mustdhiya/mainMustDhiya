@@ -17,7 +17,7 @@ from .permissions import (
     is_spoc_admin,
     resolve_socify_api_tenant,
 )
-from .seed_data import ensure_seed_data
+from .demo_guard import ensure_seed_data_guarded, block_if_production
 from .services.feed_studio_service import (
     PALETTE_PRESETS,
     PILLARS,
@@ -39,7 +39,7 @@ def _resolve_feed_studio_tenant(request):
     - SPOC_ADMIN (atau superuser) dan OWNER tenant terkait yang diizinkan.
     - Role lain (CREATIVE_LEAD, TECH_LEAD) serta akses lintas-tenant oleh OWNER ditolak HTTP 403.
     """
-    ensure_seed_data()
+    ensure_seed_data_guarded()
     role = get_user_role(request.user)
     is_spoc = is_spoc_admin(request.user)
 
