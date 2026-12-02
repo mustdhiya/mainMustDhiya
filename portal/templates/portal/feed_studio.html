@@ -170,6 +170,13 @@
                         <span id="quotaHeaderText">Kuota: {{ quota.poster_remaining }}/{{ quota.poster_total }}</span>
                     </button>
 
+                    <button type="button" onclick="openPromptGalleryModal()"
+                            class="btn btn-xs sm:btn-sm gap-1 rounded-full border border-sand-300 bg-white/90 px-2.5 sm:px-3 text-xs font-bold text-charcoal hover:bg-white"
+                            title="Lihat, edit & salin semua 9 prompt visual AI">
+                        <i data-lucide="file-text" class="h-3.5 w-3.5 text-amber-600"></i>
+                        <span>Prompt (9)</span>
+                    </button>
+
                     <button type="button" onclick="openSetupModal(1)"
                             class="btn btn-xs sm:btn-sm gap-1 rounded-full border border-sand-300 bg-white/90 px-2.5 sm:px-3 text-xs font-bold text-charcoal hover:bg-white">
                         <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5 text-sand-800"></i>
@@ -193,10 +200,12 @@
                                 <span class="block truncate text-xs font-semibold text-charcoal">{{ request.user.get_full_name|default:request.user.username }}</span>
                                 <span class="block truncate text-[11px] font-normal text-charcoal-subtle">{{ user_role }}</span>
                             </li>
+                            {% if IS_DEMO_MODE %}
                             <li class="menu-title px-3 pt-2 text-[10px] uppercase text-charcoal-subtle">Ganti akun demo</li>
                             <li><a href="{% url 'portal:demo_login' 'dr_hendra' %}"><i data-lucide="stethoscope" class="h-4 w-4"></i>Owner Klinik</a></li>
                             <li><a href="{% url 'portal:demo_login' 'drg_maya' %}"><i data-lucide="building-2" class="h-4 w-4"></i>Owner Multi-Branch</a></li>
                             <li><a href="{% url 'portal:demo_login' 'fitri_spoc' %}"><i data-lucide="shield-check" class="h-4 w-4"></i>Admin SPOC</a></li>
+                            {% endif %}
                             <li class="mt-1 border-t border-sand-200 pt-1">
                                 <a href="{% url 'portal:logout' %}" class="text-red-700"><i data-lucide="log-out" class="h-4 w-4"></i>Keluar</a>
                             </li>
@@ -396,13 +405,43 @@
                         <button id="btnInspRegenAI" type="button" onclick="regenerateSingleSlideImage(feedStudioState.selectedIndex)"
                                 class="btn btn-xs h-9 gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
                             <i data-lucide="sparkles" class="h-3.5 w-3.5 text-amber-600"></i>
-                            <span>Regenerate AI (1)</span>
+                            <span>Generate AI (1)</span>
                         </button>
                         <label class="btn btn-xs h-9 cursor-pointer gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
                             <i data-lucide="upload" class="h-3.5 w-3.5 text-sage"></i>
                             <span>Upload Foto</span>
                             <input type="file" accept="image/*" onchange="uploadCustomSlidePhoto(event)" class="hidden" />
                         </label>
+                    </div>
+
+                    <!-- AI Visual Prompt Studio Block -->
+                    <div class="space-y-2 rounded-2xl border border-sand-300/80 p-3 glass-recessed">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="inspImagePrompt" class="eyebrow text-[10px] text-charcoal">Prompt Visual AI</label>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="copySlideImagePrompt(feedStudioState.selectedIndex)"
+                                        class="text-[11px] font-bold text-sage hover:underline">Copy</button>
+                                <button type="button" onclick="clearSlideImage(feedStudioState.selectedIndex)"
+                                        class="text-[11px] font-bold text-charcoal-subtle hover:text-red-600"
+                                        title="Kosongkan gambar untuk melihat prompt blueprint di kanvas">Reset Img</button>
+                            </div>
+                        </div>
+                        <textarea id="inspImagePrompt" rows="3"
+                                  oninput="updateSelectedSlideField('imagePrompt', this.value)"
+                                  class="textarea textarea-bordered w-full rounded-xl bg-white font-mono text-[11px] leading-snug"
+                                  placeholder="Tulis atau edit deskripsi foto editorial 4:5 (tanpa teks)..."></textarea>
+                        <div class="flex flex-wrap gap-1">
+                            <button type="button" onclick="appendPromptStyle('natural sunlit editorial photography, warm alabaster tones, crisp depth of field')"
+                                    class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Daylight</button>
+                            <button type="button" onclick="appendPromptStyle('luxury studio lighting, soft rim light, refined commercial aesthetic')"
+                                    class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Luxury</button>
+                            <button type="button" onclick="appendPromptStyle('cinematic 35mm film grain, dramatic shadows, shallow depth of field')"
+                                    class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Cinematic</button>
+                            <button type="button" onclick="appendPromptStyle('clean minimal architectural composition, uncluttered negative space')"
+                                    class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Minimal</button>
+                            <button type="button" onclick="appendPromptStyle('modern clinical healthcare campus photography, bright professional atmosphere')"
+                                    class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Kampus/Medis</button>
+                        </div>
                     </div>
 
                     <div>
@@ -420,18 +459,98 @@
                         </select>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-3 rounded-2xl p-3 glass-recessed">
-                        <div>
-                            <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
-                                <span>Overlay</span><span id="inspOverlayVal" class="font-mono text-charcoal-subtle">55%</span>
+                    <!-- Visual Grading, Framing & Typography Skills -->
+                    <div class="space-y-3 rounded-2xl p-3 glass-recessed">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                    <span>Overlay</span><span id="inspOverlayVal" class="font-mono text-charcoal-subtle">55%</span>
+                                </div>
+                                <input id="inspOverlayRange" type="range" min="15" max="88" value="55" oninput="updateSelectedSlideField('overlayOpacity', Number(this.value))" class="range range-xs range-primary" />
                             </div>
-                            <input id="inspOverlayRange" type="range" min="15" max="88" value="55" oninput="updateSelectedSlideField('overlayOpacity', Number(this.value))" class="range range-xs range-primary" />
+                            <div>
+                                <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                    <span>Font Scale</span><span id="inspScaleVal" class="font-mono text-charcoal-subtle">100%</span>
+                                </div>
+                                <input id="inspScaleRange" type="range" min="80" max="125" value="100" oninput="updateSelectedSlideField('fontScale', Number(this.value))" class="range range-xs range-accent" />
+                            </div>
+                            <div>
+                                <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                    <span>Brightness</span><span id="inspBrightnessVal" class="font-mono text-charcoal-subtle">100%</span>
+                                </div>
+                                <input id="inspBrightnessRange" type="range" min="75" max="130" value="100" oninput="updateSelectedSlideField('imageBrightness', Number(this.value))" class="range range-xs" />
+                            </div>
+                            <div>
+                                <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                    <span>Contrast</span><span id="inspContrastVal" class="font-mono text-charcoal-subtle">100%</span>
+                                </div>
+                                <input id="inspContrastRange" type="range" min="80" max="135" value="100" oninput="updateSelectedSlideField('imageContrast', Number(this.value))" class="range range-xs" />
+                            </div>
+                            <div>
+                                <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                    <span>BG Blur</span><span id="inspBlurVal" class="font-mono text-charcoal-subtle">0px</span>
+                                </div>
+                                <input id="inspBlurRange" type="range" min="0" max="6" step="1" value="0" oninput="updateSelectedSlideField('imageBlur', Number(this.value))" class="range range-xs" />
+                            </div>
+                            <div>
+                                <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                    <span>Img Zoom</span><span id="inspZoomVal" class="font-mono text-charcoal-subtle">100%</span>
+                                </div>
+                                <input id="inspZoomRange" type="range" min="100" max="135" value="100" oninput="updateSelectedSlideField('imageZoom', Number(this.value))" class="range range-xs" />
+                            </div>
                         </div>
-                        <div>
-                            <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
-                                <span>Font Scale</span><span id="inspScaleVal" class="font-mono text-charcoal-subtle">100%</span>
+
+                        <div class="grid grid-cols-2 gap-2 pt-1">
+                            <div>
+                                <label for="inspImageFilter" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Color Grading</label>
+                                <select id="inspImageFilter" onchange="updateSelectedSlideField('imageFilter', this.value)" class="select select-bordered select-xs w-full rounded-lg bg-white text-[11px] font-bold">
+                                    <option value="none">Natural</option>
+                                    <option value="warm">Warm Editorial</option>
+                                    <option value="cool">Cool Clinical</option>
+                                    <option value="contrast">High Contrast</option>
+                                    <option value="matte">Soft Matte</option>
+                                    <option value="bw">B&amp;W Luxury</option>
+                                </select>
                             </div>
-                            <input id="inspScaleRange" type="range" min="80" max="125" value="100" oninput="updateSelectedSlideField('fontScale', Number(this.value))" class="range range-xs range-accent" />
+                            <div>
+                                <label for="inspImagePos" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Focal Frame</label>
+                                <select id="inspImagePos" onchange="updateSelectedSlideField('imagePosition', this.value)" class="select select-bordered select-xs w-full rounded-lg bg-white text-[11px] font-bold">
+                                    <option value="50% 50%">Center</option>
+                                    <option value="50% 20%">Top Focus</option>
+                                    <option value="50% 80%">Bottom Focus</option>
+                                    <option value="20% 50%">Left Focus</option>
+                                    <option value="80% 50%">Right Focus</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 border-t border-sand-200/80 pt-2">
+                            <span class="eyebrow text-[10px] text-charcoal-subtle">Perataan Teks</span>
+                            <div class="join">
+                                <button type="button" onclick="updateSelectedSlideField('textAlign', 'left')" class="btn btn-xs join-item border-sand-300 bg-white px-2 text-charcoal" title="Rata Kiri"><i data-lucide="align-left" class="h-3 w-3"></i></button>
+                                <button type="button" onclick="updateSelectedSlideField('textAlign', 'center')" class="btn btn-xs join-item border-sand-300 bg-white px-2 text-charcoal" title="Rata Tengah"><i data-lucide="align-center" class="h-3 w-3"></i></button>
+                                <button type="button" onclick="updateSelectedSlideField('textAlign', 'right')" class="btn btn-xs join-item border-sand-300 bg-white px-2 text-charcoal" title="Rata Kanan"><i data-lucide="align-right" class="h-3 w-3"></i></button>
+                            </div>
+                        </div>
+
+                        <!-- Quick Theme Presets -->
+                        <div class="space-y-1.5 border-t border-sand-200/80 pt-2">
+                            <span class="eyebrow block text-[10px] text-charcoal-subtle">Quick Brand Palette</span>
+                            <div class="flex flex-wrap gap-1">
+                                <button type="button" onclick="applyStudioThemePreset('#0B1F3A','#FACC15','#FAF8F5')" class="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"><span class="h-2.5 w-2.5 rounded-full" style="background:#0B1F3A"></span>Royal Navy</button>
+                                <button type="button" onclick="applyStudioThemePreset('#1C1917','#C59B76','#FAF8F5')" class="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"><span class="h-2.5 w-2.5 rounded-full" style="background:#C59B76"></span>Alabaster</button>
+                                <button type="button" onclick="applyStudioThemePreset('#132A24','#6EE7B7','#F6FAF8')" class="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"><span class="h-2.5 w-2.5 rounded-full" style="background:#132A24"></span>Sage Clinical</button>
+                                <button type="button" onclick="applyStudioThemePreset('#3B1D14','#F59E0B','#FFFBF5')" class="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"><span class="h-2.5 w-2.5 rounded-full" style="background:#3B1D14"></span>Terracotta</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-1.5 border-t border-sand-200/80 pt-2">
+                            <button type="button" onclick="applyVisualStyleToAllSlides()" class="btn btn-xs rounded-xl border border-sand-300 bg-white text-[10px] font-bold text-charcoal hover:bg-sand-100">
+                                Terapkan ke 9 Slide
+                            </button>
+                            <button type="button" onclick="resetSlideVisualStyle()" class="btn btn-xs rounded-xl border border-sand-300 bg-white text-[10px] font-bold text-charcoal-subtle hover:bg-sand-100">
+                                Reset Style Slide
+                            </button>
                         </div>
                     </div>
 
@@ -750,6 +869,34 @@
     <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
 </dialog>
 
+<!-- Prompt Blueprint Gallery Modal (Semua 9 Slide Prompt Visual AI) -->
+<dialog id="promptGalleryModal" class="modal">
+    <div class="modal-box max-w-4xl overflow-hidden rounded-3xl border border-sand-300 bg-sand-50 p-0 shadow-2xl">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-sand-200 bg-white/80 px-5 py-3.5">
+            <div>
+                <p class="eyebrow text-[10px] text-sage">AI Visual Prompt Blueprint</p>
+                <h3 class="text-sm font-extrabold text-charcoal">Semua 9 Prompt Gambar AI (Edit, Copy &amp; Generate)</h3>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="copyAllImagePrompts()" class="btn btn-xs btn-charcoal-luxury gap-1.5">
+                    <i data-lucide="copy" class="h-3 w-3 text-amber-300"></i>
+                    <span>Copy Semua 9 Prompt</span>
+                </button>
+                <form method="dialog">
+                    <button class="btn btn-ghost btn-xs btn-circle" aria-label="Tutup">✕</button>
+                </form>
+            </div>
+        </div>
+        <div id="promptGalleryGrid" class="grid max-h-[68vh] grid-cols-1 gap-3 overflow-y-auto p-5 md:grid-cols-2"></div>
+        <div class="flex items-center justify-between border-t border-sand-200 bg-white/80 px-5 py-3 text-[11px] text-charcoal-subtle">
+            <span>Perubahan prompt tersimpan otomatis ke proyek &amp; langsung dipakai saat klik Generate AI.</span>
+            <form method="dialog"><button class="btn btn-xs btn-ghost font-bold">Selesai</button></form>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
 <!-- Toast -->
 <div id="studioToast" class="pointer-events-none fixed bottom-5 right-5 z-50 translate-y-24 opacity-0 transition-all duration-300">
     <div class="flex items-center gap-2.5 rounded-2xl border border-sand-300 bg-charcoal px-4 py-2.5 text-xs font-semibold text-sand-50 shadow-xl">
@@ -762,7 +909,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{% static 'portal/js/feed_studio.js' %}?v=20261128_v4"></script>
+<script src="{% static 'portal/js/feed_studio.js' %}?v=20261202_v5"></script>
 <script>
     document.querySelectorAll('#sidebarMenu a').forEach(function (link) {
         link.addEventListener('click', function () {

@@ -278,9 +278,86 @@
   }
 
   // -------------------------------------------------------------------------
+  // PROMPT BLUEPRINT DETECTION & VISUAL GRADING HELPERS
+  // -------------------------------------------------------------------------
+  function hasRealGeneratedImage(post) {
+    if (!post || !post.imageUrl) return false;
+    if (post.imageSource === 'procedural') return false;
+    const url = String(post.imageUrl).trim();
+    if (!url || url.startsWith('data:image/svg+xml')) return false;
+    return true;
+  }
+
+  function getSlideFilterCss(post) {
+    const preset = (post && post.imageFilter) || 'none';
+    const brightness = Number(post?.imageBrightness ?? 100);
+    const contrast = Number(post?.imageContrast ?? 100);
+    const blur = Number(post?.imageBlur ?? 0);
+    const parts = [];
+    if (preset === 'warm') parts.push('sepia(0.24) saturate(1.18)');
+    else if (preset === 'cool') parts.push('hue-rotate(12deg) saturate(1.06)');
+    else if (preset === 'contrast') parts.push('contrast(1.18) saturate(1.12)');
+    else if (preset === 'matte') parts.push('contrast(0.9) saturate(0.88)');
+    else if (preset === 'bw') parts.push('grayscale(1) contrast(1.12)');
+    if (brightness !== 100) parts.push(`brightness(${(brightness / 100).toFixed(2)})`);
+    if (contrast !== 100) parts.push(`contrast(${(contrast / 100).toFixed(2)})`);
+    if (blur > 0) parts.push(`blur(${blur}px)`);
+    return parts.length ? parts.join(' ') : 'none';
+  }
+
+  function buildPromptBlueprintOverlay(post, compact) {
+    if (compact || hasRealGeneratedImage(post)) return '';
+    const idx = Math.max(0, (Number(post.index) || 1) - 1);
+    const promptText = String(post.imagePrompt || `Editorial 4:5 photography for ${state.brand.name || 'brand'}`).trim();
+    return `
+      <div class="absolute inset-x-2 bottom-7 z-20 rounded-xl border border-amber-300/45 bg-charcoal/85 p-2 text-left text-sand-50 shadow-lg backdrop-blur-md">
+        <div class="mb-1 flex items-center justify-between gap-1">
+          <span class="rounded bg-amber-400/20 px-1.5 py-0.5 font-mono text-[7px] font-extrabold uppercase tracking-wider text-amber-200">Prompt Visual AI</span>
+          <span class="font-mono text-[7px] font-bold uppercase text-sand-300/80">Belum Di-Generate</span>
+        </div>
+        <p class="line-clamp-3 font-mono text-[7.5px] leading-snug text-sand-100/95" title="${escapeHtml(promptText)}">${escapeHtml(promptText)}</p>
+        <div class="mt-1.5 flex items-center gap-1">
+          <button type="button"
+                  onclick="event.stopPropagation(); window.regenerateSingleSlideImage(${idx})"
+                  class="flex-1 rounded-md bg-amber-400 px-1.5 py-1 text-[7.5px] font-extrabold uppercase tracking-wide text-charcoal hover:bg-amber-300 transition">
+            Generate AI
+          </button>
+          <button type="button"
+                  onclick="event.stopPropagation(); window.copySlideImagePrompt(${idx})"
+                  class="rounded-md border border-white/25 bg-white/10 px-1.5 py-1 text-[7.5px] font-bold uppercase text-sand-50 hover:bg-white/20 transition">
+            Copy
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function decoratePosterOutput(rawHtml, post, compact) {
+    const filterCss = getSlideFilterCss(post);
+    const imgPos = (post && post.imagePosition) || '50% 50%';
+    const zoom = Number(post?.imageZoom ?? 100);
+    const imgStyles = [`object-position:${imgPos}`];
+    if (filterCss !== 'none') imgStyles.push(`filter:${filterCss}`);
+    if (zoom !== 100 && !state.motion.playing) imgStyles.push(`transform:scale(${(zoom / 100).toFixed(2)})`);
+    const imgStyleAttr = `style="${imgStyles.join(';')}"`;
+
+    let html = rawHtml.replace(/m-layer-bg"/g, `m-layer-bg" ${imgStyleAttr}`);
+    if (post && (post.textAlign === 'center' || post.textAlign === 'right')) {
+      html = html.replace(/m-layer-head"/g, `m-layer-head" style="text-align:${post.textAlign};"`);
+    }
+    const promptOverlay = buildPromptBlueprintOverlay(post, compact);
+    if (!promptOverlay) return html;
+    return `<div class="relative w-full h-full">${html}${promptOverlay}</div>`;
+  }
+
+  // -------------------------------------------------------------------------
   // 9 DISTINCT EDITORIAL POSTER LAYOUTS (with Motion Feed Layer Hooks)
   // -------------------------------------------------------------------------
   function renderPosterHTML(post, compact) {
+    return decoratePosterOutput(renderPosterInnerHTML(post, compact), post, compact);
+  }
+
+  function renderPosterInnerHTML(post, compact) {
     const { primary, accent, surface } = state.palette;
     const accentText = getContrastColor(accent);
     const fontCls = getFontClass();
@@ -668,10 +745,21 @@
     const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
     setTxt('inspSlideCode', `${PILLARS[state.selectedIndex]?.code || ''} · ${(post.pillar || '').toUpperCase()}`);
     setVal('inspLayoutSelect', String(post.layoutType || post.index || 1));
+    setVal('inspImagePrompt', post.imagePrompt || '');
     setVal('inspOverlayRange', post.overlayOpacity ?? 55);
     setTxt('inspOverlayVal', `${post.overlayOpacity ?? 55}%`);
     setVal('inspScaleRange', post.fontScale ?? 100);
     setTxt('inspScaleVal', `${post.fontScale ?? 100}%`);
+    setVal('inspBrightnessRange', post.imageBrightness ?? 100);
+    setTxt('inspBrightnessVal', `${post.imageBrightness ?? 100}%`);
+    setVal('inspContrastRange', post.imageContrast ?? 100);
+    setTxt('inspContrastVal', `${post.imageContrast ?? 100}%`);
+    setVal('inspBlurRange', post.imageBlur ?? 0);
+    setTxt('inspBlurVal', `${post.imageBlur ?? 0}px`);
+    setVal('inspZoomRange', post.imageZoom ?? 100);
+    setTxt('inspZoomVal', `${post.imageZoom ?? 100}%`);
+    setVal('inspImageFilter', post.imageFilter || 'none');
+    setVal('inspImagePos', post.imagePosition || '50% 50%');
     setVal('inspBadge', post.badge || '');
     setVal('inspHeadline', post.headline || '');
     setVal('inspSubheadline', post.subheadline || '');
@@ -738,12 +826,160 @@
     const post = state.posts[state.selectedIndex];
     if (!post) return;
     post[field] = value;
-    if (field === 'overlayOpacity') document.getElementById('inspOverlayVal').textContent = `${value}%`;
-    if (field === 'fontScale') document.getElementById('inspScaleVal').textContent = `${value}%`;
+    const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+    if (field === 'overlayOpacity') setTxt('inspOverlayVal', `${value}%`);
+    if (field === 'fontScale') setTxt('inspScaleVal', `${value}%`);
+    if (field === 'imageBrightness') setTxt('inspBrightnessVal', `${value}%`);
+    if (field === 'imageContrast') setTxt('inspContrastVal', `${value}%`);
+    if (field === 'imageBlur') setTxt('inspBlurVal', `${value}px`);
+    if (field === 'imageZoom') setTxt('inspZoomVal', `${value}%`);
     renderSingleArtboardDOM(state.selectedIndex);
     renderPhoneProfileAndGrid(-1);
     scheduleServerSave();
   };
+
+  window.copySlideImagePrompt = function (idx) {
+    const post = state.posts[idx];
+    if (!post) return;
+    const text = String(post.imagePrompt || '').trim();
+    if (!text) {
+      showToast('Prompt slide ini masih kosong.', true);
+      return;
+    }
+    navigator.clipboard.writeText(text).then(
+      () => showToast(`Prompt Visual Slide 0${idx + 1} disalin ke clipboard.`),
+      () => showToast('Gagal menyalin prompt ke clipboard.', true)
+    );
+  };
+
+  window.copyAllImagePrompts = function () {
+    const lines = state.posts.map((p, i) => `Slide 0${i + 1} (${p.pillar || PILLARS[i]?.label || ''}):\n${p.imagePrompt || '-'}`);
+    navigator.clipboard.writeText(lines.join('\n\n')).then(
+      () => showToast('Semua 9 Prompt Visual AI disalin ke clipboard.'),
+      () => showToast('Gagal menyalin semua prompt.', true)
+    );
+  };
+
+  window.clearSlideImage = function (idx) {
+    const post = state.posts[idx];
+    if (!post) return;
+    post.imageUrl = null;
+    post.imageSource = 'procedural';
+    renderSingleArtboardDOM(idx);
+    renderPhoneProfileAndGrid(-1);
+    scheduleServerSave();
+    showToast(`Gambar Slide 0${idx + 1} direset — Prompt Visual AI ditampilkan di kanvas.`);
+  };
+
+  window.appendPromptStyle = function (styleText) {
+    const post = state.posts[state.selectedIndex];
+    if (!post) return;
+    const cur = String(post.imagePrompt || '').trim();
+    if (cur.toLowerCase().includes(styleText.toLowerCase().slice(0, 18))) {
+      showToast('Gaya prompt tersebut sudah ada di Slide ini.');
+      return;
+    }
+    post.imagePrompt = cur ? `${cur}, ${styleText}` : styleText;
+    const el = document.getElementById('inspImagePrompt');
+    if (el) el.value = post.imagePrompt;
+    renderSingleArtboardDOM(state.selectedIndex);
+    scheduleServerSave();
+    showToast('Gaya visual ditambahkan ke Prompt AI.');
+  };
+
+  window.applyStudioThemePreset = function (primary, accent, surface) {
+    state.palette.primary = primary;
+    state.palette.accent = accent;
+    state.palette.surface = surface;
+    renderAllArtboards();
+    renderPhoneProfileAndGrid(-1);
+    scheduleServerSave();
+    showToast('Palet warna brand diterapkan ke semua 9 slide.');
+  };
+
+  window.applyVisualStyleToAllSlides = function () {
+    const src = state.posts[state.selectedIndex];
+    if (!src) return;
+    const styleKeys = [
+      'overlayOpacity', 'fontScale', 'imageFilter', 'imageBrightness',
+      'imageContrast', 'imageBlur', 'imageZoom', 'imagePosition', 'textAlign',
+    ];
+    state.posts.forEach((p) => {
+      styleKeys.forEach((k) => {
+        if (src[k] !== undefined) p[k] = src[k];
+      });
+    });
+    renderAllArtboards();
+    renderPhoneProfileAndGrid(-1);
+    scheduleServerSave();
+    showToast('Style visual, grading & tipografi diterapkan ke semua 9 slide.');
+  };
+
+  window.resetSlideVisualStyle = function () {
+    const post = state.posts[state.selectedIndex];
+    if (!post) return;
+    post.overlayOpacity = 55;
+    post.fontScale = 100;
+    post.imageFilter = 'none';
+    post.imageBrightness = 100;
+    post.imageContrast = 100;
+    post.imageBlur = 0;
+    post.imageZoom = 100;
+    post.imagePosition = '50% 50%';
+    post.textAlign = 'left';
+    populateInspector();
+    renderSingleArtboardDOM(state.selectedIndex);
+    renderPhoneProfileAndGrid(-1);
+    scheduleServerSave();
+    showToast(`Style visual Slide 0${state.selectedIndex + 1} dikembalikan ke standar.`);
+  };
+
+  window.openPromptGalleryModal = function () {
+    renderPromptGalleryGrid();
+    const modal = document.getElementById('promptGalleryModal');
+    if (modal && typeof modal.showModal === 'function') modal.showModal();
+  };
+
+  function renderPromptGalleryGrid() {
+    const container = document.getElementById('promptGalleryGrid');
+    if (!container) return;
+    container.innerHTML = '';
+    state.posts.forEach((post, idx) => {
+      const hasImg = hasRealGeneratedImage(post);
+      const card = document.createElement('div');
+      card.className = 'rounded-2xl border border-sand-300 bg-white p-3.5 shadow-xs space-y-2';
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="font-mono text-[10px] font-bold uppercase text-sage">Slide 0${idx + 1} · ${escapeHtml(post.pillar || PILLARS[idx]?.label || '')}</span>
+            <p class="truncate text-xs font-extrabold text-charcoal">${escapeHtml(post.headline || '')}</p>
+          </div>
+          <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${hasImg ? 'bg-sage-light text-sage' : 'bg-amber-100 text-amber-800'}">
+            ${hasImg ? 'Gambar AI Aktif' : 'Belum Di-Generate'}
+          </span>
+        </div>
+        <textarea rows="3"
+                  data-prompt-idx="${idx}"
+                  class="textarea textarea-bordered w-full rounded-xl bg-sand-50 font-mono text-[11px] leading-snug"
+                  placeholder="Prompt gambar 4:5...">${escapeHtml(post.imagePrompt || '')}</textarea>
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" onclick="window.copySlideImagePrompt(${idx})" class="btn btn-xs rounded-lg border border-sand-300 bg-white text-charcoal hover:bg-sand-100">Copy Prompt</button>
+          <button type="button" onclick="document.getElementById('promptGalleryModal').close(); window.selectSlide(${idx}, true); window.regenerateSingleSlideImage(${idx});" class="btn btn-xs btn-charcoal-luxury">Generate AI (1)</button>
+        </div>
+      `;
+      const ta = card.querySelector('textarea');
+      ta.addEventListener('input', (e) => {
+        state.posts[idx].imagePrompt = e.target.value;
+        if (state.selectedIndex === idx) {
+          const insp = document.getElementById('inspImagePrompt');
+          if (insp) insp.value = e.target.value;
+        }
+        renderSingleArtboardDOM(idx);
+        scheduleServerSave();
+      });
+      container.appendChild(card);
+    });
+  }
 
   window.switchRightTab = function (tab) {
     const tabs = ['phone', 'editor', 'motion'];
@@ -942,6 +1178,7 @@
       }
 
       let imgUrl = null;
+      let imgSource = 'procedural';
       if (state.generationMode === 'full_ai') {
         const [imgRes] = await Promise.all([
           postJson('/api/v1/feed-studio/generate-image/', {
@@ -955,13 +1192,15 @@
         ]);
         if (imgRes.ok && imgRes.data?.image_url) {
           imgUrl = imgRes.data.image_url;
+          imgSource = imgRes.data.source || 'ai';
         }
       } else {
         await waitMs(180);
       }
 
       if (myRun !== generationRunId) return;
-      post.imageUrl = imgUrl || generateStudioProceduralVisual(i, state.palette);
+      post.imageUrl = imgUrl || null;
+      post.imageSource = imgSource;
       state.completedFlags[i] = true;
       renderSingleArtboardDOM(i);
 
@@ -983,19 +1222,20 @@
 
   window.regenerateSingleSlideImage = async function (idx) {
     if (Number(state.quota.poster_remaining || 0) < 1) {
-      showToast('Kuota poster habis (0 tersisa). Tidak bisa regenerate gambar.', true);
+      showToast('Kuota poster habis (0 tersisa). Tidak bisa generate gambar.', true);
       return;
     }
     const post = state.posts[idx];
     if (!post) return;
     const scanEl = document.getElementById(`artboard-scan-${idx}`);
     if (scanEl) scanEl.classList.remove('hidden');
-    showToast(`Regenerating AI Visual Slide 0${idx + 1} (memakai 1 kuota poster)...`);
+    showToast(`Generating AI Visual Slide 0${idx + 1} (memakai 1 kuota poster)...`);
 
-    const seedPrompt = `${post.imagePrompt || post.headline}, fresh editorial composition seed ${Math.floor(Math.random() * 999)}`;
+    const basePrompt = String(post.imagePrompt || post.headline || '').trim();
+    const requestPrompt = `${basePrompt} [variation ${Math.floor(Math.random() * 9999)}]`;
     const res = await postJson('/api/v1/feed-studio/generate-image/', {
       slideIndex: idx,
-      imagePrompt: seedPrompt,
+      imagePrompt: requestPrompt,
       palette: state.palette,
       batch_reserved: false,
     });
@@ -1003,12 +1243,17 @@
     if (scanEl) scanEl.classList.add('hidden');
     if (!res.ok) {
       if (res.data?.quota) updateQuotaUI(res.data.quota);
-      showToast(res.data?.error || 'Gagal regenerate gambar.', true);
+      showToast(res.data?.error || 'Gagal generate gambar.', true);
       return;
     }
     if (res.data.quota) updateQuotaUI(res.data.quota);
-    post.imagePrompt = seedPrompt;
-    post.imageUrl = res.data.image_url || generateStudioProceduralVisual(idx + Math.floor(Math.random() * 5), state.palette);
+    if (res.data.image_url) {
+      post.imageUrl = res.data.image_url;
+      post.imageSource = res.data.source || 'ai';
+    } else {
+      post.imageUrl = null;
+      post.imageSource = 'procedural';
+    }
     renderSingleArtboardDOM(idx);
     renderPhoneProfileAndGrid(-1);
     scheduleServerSave();
@@ -1021,6 +1266,7 @@
     const reader = new FileReader();
     reader.onload = (e) => {
       state.posts[state.selectedIndex].imageUrl = e.target.result;
+      state.posts[state.selectedIndex].imageSource = 'upload';
       renderSingleArtboardDOM(state.selectedIndex);
       renderPhoneProfileAndGrid(-1);
       scheduleServerSave();
