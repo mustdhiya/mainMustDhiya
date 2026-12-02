@@ -277,3 +277,147 @@ class SetupWaTenantCommandTests(TestCase):
     def test_setup_wa_tenant_unknown_slug_raises_command_error(self):
         with self.assertRaises(CommandError):
             call_command('setup_wa_tenant', 'slug-tidak-ada', dry_run=True)
+
+
+class WahaDirectEngineAndBotControlTests(TestCase):
+    def setUp(self):
+        self.tenant, self.owner = _create_tenant_bundle(
+            slug='stiksam-direct',
+            company_name='STIKSAM Direct Test',
+            owner_username='owner_direct_test',
+        )
+        self.other_tenant, self.other_owner = _create_tenant_bundle(
+            slug='klinik-other-direct',
+            company_name='Klinik Other Direct',
+            owner_username='owner_other_direct',
+        )
+        self.wa_cfg = WhatsAppChannelConfig.objects.create(
+            tenant=self.tenant,
+            whatsapp_number='081254888102',
+            wa_gateway_provider='WAHA',
+            wa_session_name='stiksam',
+            flowise_api_url='https://flowise.mustdhiya.com',
+            flowise_chatflow_id='eca4525d-01bf-4f4b-8c64-0dff41662085',
+            is_ai_active=True,
+        )
+
+    @patch('portal.services.waha_direct_engine.send_waha_text')
+    @patch('portal.services.waha_direct_engine.call_flowise_prediction')
+    def test_direct_webhook_replies_and_auto_pauses_when_user_confirms_admin(self, mock_flowise, mock_send):
+        from portal.models import WhatsAppLead, WhatsAppMessageLog
+
+        # Turn 1: User asks UKT -> Flowise offers to connect to Admin PMB
+        mock_flowise.return_value = {
+            'text': 'Untuk rincian biaya UKT, apakah Kakak ingin saya arahkan untuk terhubung dengan Admin PMB sekarang?'
+        }
+        mock_send.return_value = {'id': 'msg-1'}
+
+        resp1 = self.client.post(
+            f'/api/v1/cs-wa/waha-direct/{self.tenant.slug}/',
+            data=json.dumps({
+                'event': 'message',
+                'payload': {
+                    'from': '279748450234374@lid',
+                    'fromMe': False,
+                    'body': 'Berapa biaya UKT D3 Farmasi?',
+                    '_data': {'notifyName': 'Minaa'},
+                },
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(resp1.status_code, 200)
+        d1 = resp1.json()
+        self.assertEqual(d1['action'], 'replied_direct')
+        self.assertTrue(d1['offered_handoff'])
+
+        lead = WhatsAppLead.objects.get(tenant=self.tenant, phone_number='279748450234374')
+        self.assertEqual(lead.display_name, 'Minaa')
+        self.assertEqual(lead.handoff_status, 'PERLU_DI_UP')
+        self.assertFalse(lead.is_ai_paused)
+
+        # Turn 2: User confirms "ok" -> auto-flagged admin_chat_confirmed & bot paused!
+        mock_flowise.reset_mock()
+        mock_send.reset_mock()
+        resp2 = self.client.post(
+            f'/api/v1/cs-wa/waha-direct/{self.tenant.slug}/',
+            data=json.dumps({
+                'event': 'message',
+                'payload': {
+                    'from': '279748450234374@lid',
+                    'fromMe': False,
+                    'body': 'ok',
+                },
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(resp2.status_code, 200)
+        d2 = resp2.json()
+        self.assertEqual(d2['action'], 'admin_confirmed_bot_paused')
+        self.assertTrue(d2['admin_chat_confirmed'])
+        self.assertTrue(d2['is_ai_paused'])
+        self.assertFalse(mock_flowise.called)  # Flowise tidak dipanggil lagi
+
+        lead.refresh_from_db()
+        self.assertTrue(lead.admin_chat_confirmed)
+        self.assertTrue(lead.is_ai_paused)
+
+        # Turn 3: Follow-up message while paused -> logged, bot stays completely silent
+        mock_send.reset_mock()
+        resp3 = self.client.post(
+            f'/api/v1/cs-wa/waha-direct/{self.tenant.slug}/',
+            data=json.dumps({
+                'event': 'message',
+                'payload': {
+                    'from': '279748450234374@lid',
+                    'fromMe': False,
+                    'body': 'Halo admin saya tunggu ya',
+                },
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(resp3.json()['action'], 'paused_per_session')
+        self.assertFalse(mock_send.called)
+        self.assertTrue(WhatsAppMessageLog.objects.filter(lead=lead, message_text='Halo admin saya tunggu ya').exists())
+
+    def test_global_stop_start_and_per_session_toggle_with_rbac_403(self):
+        from portal.models import WhatsAppLead
+
+        lead = WhatsAppLead.objects.create(
+            tenant=self.tenant,
+            phone_number='628111222333',
+            display_name='Budi',
+            admin_chat_confirmed=True,
+            is_ai_paused=False,
+        )
+
+        # Filter tabs work
+        self.client.force_login(self.owner)
+        resp_tab = self.client.get(f'/dashboard/cs-wa-funnel/?tenant={self.tenant.slug}&status=ADMIN_CONFIRMED')
+        self.assertEqual(resp_tab.status_code, 200)
+        self.assertIn(b'Minta Admin Asli', resp_tab.content)
+        self.assertIn(b'Hentikan Semua Bot', resp_tab.content)
+
+        # Per-session toggle by own owner
+        r_toggle = self.client.post(f'/api/v1/cs-wa/leads/{lead.id}/toggle-ai/', data='{}', content_type='application/json')
+        self.assertEqual(r_toggle.status_code, 200)
+        lead.refresh_from_db()
+        self.assertTrue(lead.is_ai_paused)
+
+        # Global stop_all & start_all
+        r_stop = self.client.post(f'/dashboard/cs-wa-funnel/bot-control/global/?tenant={self.tenant.slug}', {'action': 'stop_all'})
+        self.assertEqual(r_stop.status_code, 302)
+        self.wa_cfg.refresh_from_db()
+        self.assertFalse(self.wa_cfg.is_ai_active)
+
+        r_start = self.client.post(f'/dashboard/cs-wa-funnel/bot-control/global/?tenant={self.tenant.slug}', {'action': 'start_all'})
+        self.assertEqual(r_start.status_code, 302)
+        self.wa_cfg.refresh_from_db()
+        lead.refresh_from_db()
+        self.assertTrue(self.wa_cfg.is_ai_active)
+        self.assertFalse(lead.is_ai_paused)
+
+        # Cross-tenant owner gets 403
+        self.client.force_login(self.other_owner)
+        r_403 = self.client.post(f'/api/v1/cs-wa/leads/{lead.id}/toggle-ai/', data='{}', content_type='application/json')
+        self.assertEqual(r_403.status_code, 403)
+

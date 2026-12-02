@@ -1139,6 +1139,16 @@ class WhatsAppLead(models.Model):
         choices=HANDOFF_STATUS_CHOICES,
         default='AI_HANDLED',
     )
+    is_ai_paused = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="Jika True, bot AI dijeda untuk sesi prospek ini agar Admin asli bisa membalas tanpa terganggu bot.",
+    )
+    admin_chat_confirmed = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="True jika bot menawarkan pengalihan ke Admin asli dan prospek mengonfirmasi ingin chat dengan Admin.",
+    )
     confidence_score = models.FloatField(
         default=1.0,
         help_text="Skor confidence AI Flowise/n8n (0.0 - 1.0); < 0.85 otomatis memicu PERLU_DI_UP",

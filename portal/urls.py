@@ -45,15 +45,19 @@ urlpatterns = [
     path('api/v1/omnichannel/sessions/', omnichannel_views.OmnichannelChatSessionListAPIView.as_view(), name='api_omnichannel_sessions'),
     path('api/v1/omnichannel/sessions/<int:pk>/', omnichannel_views.OmnichannelChatSessionDetailAPIView.as_view(), name='api_omnichannel_session_detail'),
 
-    # 6. Multi-Tenant CS WA Lead Funnel & n8n-Flowise Webhook Engine
+    # 6. Multi-Tenant CS WA Lead Funnel & Direct WAHA / n8n-Flowise Webhook Engine
     path('dashboard/cs-wa-funnel/', cs_wa_views.cs_wa_funnel_view, name='cs_wa_funnel'),
     path('dashboard/cs-wa-funnel/config/', cs_wa_views.update_cs_wa_channel_config_view, name='cs_wa_config_update'),
+    path('dashboard/cs-wa-funnel/waha-direct-bind/', cs_wa_views.bind_waha_direct_view, name='cs_wa_direct_bind'),
+    path('dashboard/cs-wa-funnel/bot-control/global/', cs_wa_views.toggle_global_bot_view, name='cs_wa_bot_global'),
     path('dashboard/cs-wa-funnel/n8n-workflow/download/', cs_wa_views.download_n8n_workflow_view, name='cs_wa_n8n_download'),
     path('dashboard/cs-wa-funnel/n8n-workflow/deploy/', cs_wa_views.deploy_n8n_workflow_view, name='cs_wa_n8n_deploy'),
     path('dashboard/cs-wa-funnel/test-simulation/', cs_wa_views.test_simulation_webhook_view, name='cs_wa_test_simulation'),
     path('dashboard/cs-wa-funnel/report/print/', cs_wa_views.cs_wa_report_print_view, name='cs_wa_report_print'),
     path('dashboard/cs-wa-funnel/report/csv/', cs_wa_views.cs_wa_report_csv_view, name='cs_wa_report_csv'),
+    path('api/v1/cs-wa/waha-direct/<slug:tenant_slug>/', cs_wa_views.WahaDirectWebhookAPIView.as_view(), name='api_cs_wa_waha_direct'),
     path('api/v1/cs-wa/webhooks/n8n-sync/', cs_wa_views.N8nFlowiseWebhookSyncAPIView.as_view(), name='api_cs_wa_n8n_sync'),
+    path('api/v1/cs-wa/leads/<int:lead_id>/toggle-ai/', cs_wa_views.ToggleWhatsAppLeadAIAPIView.as_view(), name='api_cs_wa_toggle_ai'),
     path('api/v1/cs-wa/leads/<int:lead_id>/verify-closing/', cs_wa_views.VerifyWhatsAppClosingAPIView.as_view(), name='api_cs_wa_verify_closing'),
     path('api/v1/cs-wa/leads/<int:lead_id>/resolve-handoff/', cs_wa_views.ResolveWhatsAppHandoffAPIView.as_view(), name='api_cs_wa_resolve_handoff'),
     path('api/v1/cs-wa/leads/<int:lead_id>/messages/', cs_wa_views.WhatsAppLeadMessagesAPIView.as_view(), name='api_cs_wa_lead_messages'),

@@ -185,36 +185,73 @@
 
                 <div class="card rounded-2xl glass-surface lg:col-span-5">
                     <div class="card-body justify-between gap-3 p-4 sm:p-5">
-                        <div class="space-y-1.5">
-                            <p class="eyebrow text-[10px] text-sand-800">Endpoint Integrasi n8n + Flowise</p>
-                            <h2 class="text-sm font-extrabold text-charcoal">Kredensial Webhook Tenant</h2>
-                            <p class="text-xs text-charcoal-muted">Gunakan header berikut pada node HTTP Request di <strong>n8n.mustdhiya.com</strong>:</p>
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="space-y-1">
+                                <p class="eyebrow text-[10px] text-sand-800">Kontrol Bot Langsung (Tanpa n8n)</p>
+                                <h2 class="text-sm font-extrabold text-charcoal">Kendali Bot AI &amp; Webhook</h2>
+                            </div>
+                            {% if wa_cfg and not wa_cfg.is_ai_active %}
+                            <span class="badge badge-sm border-0 bg-red-100 font-mono text-[10px] font-bold text-red-800">BOT DIJEDA</span>
+                            {% else %}
+                            <span class="badge badge-sm border-0 bg-emerald-100 font-mono text-[10px] font-bold text-emerald-800">BOT AKTIF</span>
+                            {% endif %}
                         </div>
-                        <div class="space-y-1.5 rounded-xl p-3 font-mono text-[11px] text-charcoal glass-recessed">
-                            <p class="truncate"><span class="text-charcoal-subtle">POST</span> /api/v1/cs-wa/webhooks/n8n-sync/</p>
+
+                        <div class="space-y-1 rounded-xl p-2.5 font-mono text-[11px] text-charcoal glass-recessed">
+                            <p class="truncate"><span class="text-charcoal-subtle">Direct WAHA:</span> /api/v1/cs-wa/waha-direct/{{ active_tenant.slug }}/</p>
                             <p class="truncate"><span class="text-charcoal-subtle">X-Tenant-Slug:</span> {{ active_tenant.slug }}</p>
                             <p class="truncate"><span class="text-charcoal-subtle">X-Tenant-API-Key:</span> {{ active_tenant.api_key }}</p>
-                            <p class="truncate"><span class="text-charcoal-subtle">X-MDT-Signature:</span> HMAC-SHA256(body)</p>
                         </div>
 
                         {% if can_configure_wa %}
-                        <div class="mt-2 space-y-2">
+                        <div class="space-y-2">
+                            <!-- 1-Klik Hubungkan WAHA Langsung Tanpa n8n -->
+                            <form method="post" action="{% url 'portal:cs_wa_direct_bind' %}?tenant={{ active_tenant.slug }}">
+                                {% csrf_token %}
+                                <button type="submit"
+                                        {% if not n8n_workflow_ready %}disabled{% endif %}
+                                        class="btn btn-sm btn-charcoal-luxury w-full gap-1.5 disabled:opacity-50">
+                                    <i data-lucide="zap" class="h-3.5 w-3.5 text-amber-300"></i>
+                                    Hubungkan WAHA Langsung (Tanpa n8n)
+                                </button>
+                            </form>
+
+                            <!-- Master Kill Switch Semua Sesi -->
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <form method="post" action="{% url 'portal:cs_wa_bot_global' %}?tenant={{ active_tenant.slug }}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="stop_all" />
+                                    <button type="submit" class="btn btn-xs h-8 w-full gap-1 rounded-xl border border-red-300 bg-red-50 font-bold text-red-800 hover:bg-red-600 hover:text-white">
+                                        <i data-lucide="pause-circle" class="h-3.5 w-3.5"></i>
+                                        Hentikan Semua Bot
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'portal:cs_wa_bot_global' %}?tenant={{ active_tenant.slug }}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="start_all" />
+                                    <button type="submit" class="btn btn-xs h-8 w-full gap-1 rounded-xl border border-emerald-300 bg-emerald-50 font-bold text-emerald-800 hover:bg-emerald-600 hover:text-white">
+                                        <i data-lucide="play-circle" class="h-3.5 w-3.5"></i>
+                                        Aktifkan Semua Bot
+                                    </button>
+                                </form>
+                            </div>
+
                             {% if n8n_workflow_ready %}
                             <a href="{% url 'portal:cs_wa_n8n_download' %}?tenant={{ active_tenant.slug }}"
-                               class="btn btn-sm btn-charcoal-luxury w-full gap-1.5"
+                               class="btn btn-xs h-8 w-full gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100"
                                data-action="download-n8n-workflow">
-                                <i data-lucide="download" class="h-3.5 w-3.5 text-sand-300"></i>
-                                Download Workflow n8n (.json)
+                                <i data-lucide="download" class="h-3.5 w-3.5 text-sand-800"></i>
+                                Opsional: Download Workflow n8n (.json)
                             </a>
                             {% else %}
                             <button type="button"
                                     disabled
-                                    class="btn btn-sm w-full gap-1.5 border border-sand-300 bg-sand-100 text-charcoal-subtle cursor-not-allowed"
+                                    class="btn btn-xs h-8 w-full gap-1.5 rounded-xl border border-sand-300 bg-sand-100 text-charcoal-subtle cursor-not-allowed"
                                     title="{{ n8n_warning_message }}">
                                 <i data-lucide="download" class="h-3.5 w-3.5"></i>
                                 Download Workflow n8n (.json)
                             </button>
-                            <div class="flex items-start gap-2 rounded-xl border border-amber-400/50 bg-amber-50/80 p-2.5 text-[11px] text-amber-900" role="alert">
+                            <div class="flex items-start gap-2 rounded-xl border border-amber-400/50 bg-amber-50/80 p-2 text-[11px] text-amber-900" role="alert">
                                 <i data-lucide="alert-triangle" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"></i>
                                 <span>{{ n8n_warning_message }}</span>
                             </div>
@@ -226,7 +263,7 @@
                                 {% csrf_token %}
                                 <button type="submit"
                                         {% if not n8n_workflow_ready %}disabled{% endif %}
-                                        class="btn btn-sm w-full gap-1.5 border border-sage/40 bg-sage-light/70 text-sage font-bold hover:bg-sage hover:text-white disabled:opacity-50">
+                                        class="btn btn-xs h-8 w-full gap-1.5 rounded-xl border border-sage/40 bg-sage-light/70 text-sage font-bold hover:bg-sage hover:text-white disabled:opacity-50">
                                     <i data-lucide="rocket" class="h-3.5 w-3.5"></i>
                                     Deploy Otomatis ke n8n
                                 </button>
@@ -234,16 +271,12 @@
                             {% endif %}
 
                             <button type="button"
-                                    class="btn btn-sm btn-ghost-luxury w-full gap-1.5 border border-sand-300"
+                                    class="btn btn-xs h-8 w-full gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100"
                                     data-action="test-simulation-webhook"
                                     data-csrf="{{ csrf_token }}">
-                                <i data-lucide="play-circle" class="h-3.5 w-3.5 text-sage"></i>
-                                Test Simulasi Lead (Webhook Real-time)
+                                <i data-lucide="activity" class="h-3.5 w-3.5 text-sage"></i>
+                                Test Simulasi Lead (Real-time)
                             </button>
-                            <p class="text-[10px] text-charcoal-subtle">
-                                Menembakkan payload dummy + HMAC ke <span class="font-mono">/api/v1/cs-wa/webhooks/n8n-sync/</span>
-                                untuk memperbarui kartu &amp; grafik tanpa menunggu n8n.
-                            </p>
                         </div>
                         {% endif %}
                     </div>
@@ -465,19 +498,38 @@
                                         {{ lead.frt_display }}
                                     </td>
                                     <td>
-                                        <span id="handoff-badge-{{ lead.id }}" class="badge badge-sm border-0 font-mono text-[11px] font-bold
-                                            {% if lead.handoff_status == 'PERLU_DI_UP' %}bg-amber-200 text-amber-950
-                                            {% elif lead.handoff_status == 'RESOLVED' %}bg-emerald-100 text-emerald-900
-                                            {% else %}bg-sand-100 text-charcoal-muted{% endif %}">
-                                            {{ lead.get_handoff_status_display }}
-                                        </span>
+                                        <div class="flex flex-wrap items-center gap-1">
+                                            <span id="handoff-badge-{{ lead.id }}" class="badge badge-sm border-0 font-mono text-[11px] font-bold
+                                                {% if lead.handoff_status == 'PERLU_DI_UP' %}bg-amber-200 text-amber-950
+                                                {% elif lead.handoff_status == 'RESOLVED' %}bg-emerald-100 text-emerald-900
+                                                {% else %}bg-sand-100 text-charcoal-muted{% endif %}">
+                                                {{ lead.get_handoff_status_display }}
+                                            </span>
+                                            {% if lead.admin_chat_confirmed %}
+                                            <span class="badge badge-sm border-0 bg-rose-100 font-mono text-[10px] font-bold text-rose-800">
+                                                Minta Admin Asli
+                                            </span>
+                                            {% endif %}
+                                            {% if lead.is_ai_paused %}
+                                            <span id="ai-paused-badge-{{ lead.id }}" class="badge badge-sm border-0 bg-red-100 font-mono text-[10px] font-bold text-red-800">
+                                                Bot Dijeda
+                                            </span>
+                                            {% endif %}
+                                        </div>
                                     </td>
                                     <td class="text-right">
-                                        <div class="flex justify-end gap-1.5">
+                                        <div class="flex flex-wrap justify-end gap-1.5">
                                             <button type="button" onclick="openLeadChatModal({{ lead.id }})"
                                                     class="btn btn-xs gap-1 rounded-lg border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
                                                 <i data-lucide="messages-square" class="h-3 w-3"></i>
                                                 <span>Lihat Chat</span>
+                                            </button>
+                                            <button type="button"
+                                                    id="toggle-ai-btn-{{ lead.id }}"
+                                                    onclick="toggleLeadAI({{ lead.id }})"
+                                                    class="btn btn-xs gap-1 rounded-lg {% if lead.is_ai_paused %}border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-600 hover:text-white{% else %}border border-red-300 bg-red-50 text-red-800 hover:bg-red-600 hover:text-white{% endif %}">
+                                                <i data-lucide="{% if lead.is_ai_paused %}play{% else %}pause{% endif %}" class="h-3 w-3"></i>
+                                                <span>{% if lead.is_ai_paused %}Aktifkan Bot{% else %}Hentikan Bot{% endif %}</span>
                                             </button>
                                             {% if can_verify_closing and lead.funnel_status != 'CLOSING' %}
                                             <button type="button" id="verify-btn-{{ lead.id }}" onclick="verifyLeadClosing({{ lead.id }})"
@@ -715,6 +767,20 @@
                 'X-CSRFToken': getCookie('csrftoken'),
                 'Content-Type': 'application/json',
             },
+        });
+        if (res.ok) {
+            window.location.reload();
+        }
+    }
+
+    async function toggleLeadAI(leadId) {
+        const res = await fetch(`/api/v1/cs-wa/leads/${leadId}/toggle-ai/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({}),
         });
         if (res.ok) {
             window.location.reload();

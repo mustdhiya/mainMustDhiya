@@ -40,6 +40,11 @@ from .services.n8n_workflow_builder import (
     is_n8n_api_configured,
     validate_wa_channel_config_for_n8n,
 )
+from .services.waha_direct_engine import (
+    WahaDirectError,
+    bind_waha_direct_webhook,
+    process_direct_waha_event,
+)
 
 
 def _resolve_portal_tenant(request):
@@ -108,6 +113,8 @@ def _build_funnel_analytics(tenant: Tenant) -> dict:
         'SANGAT_TERTARIK': sum(1 for l in all_leads if l.funnel_status == 'SANGAT_TERTARIK'),
         'CLOSING': sum(1 for l in all_leads if l.funnel_status == 'CLOSING'),
         'PERLU_DI_UP': sum(1 for l in all_leads if l.handoff_status == 'PERLU_DI_UP'),
+        'ADMIN_CONFIRMED': sum(1 for l in all_leads if l.admin_chat_confirmed),
+        'BOT_PAUSED': sum(1 for l in all_leads if l.is_ai_paused),
         'RESOLVED': sum(1 for l in all_leads if l.handoff_status == 'RESOLVED'),
     }
 
@@ -585,6 +592,10 @@ def cs_wa_funnel_view(request):
     leads_qs = WhatsAppLead.objects.filter(tenant=active_tenant).prefetch_related('message_logs')
     if status_filter == 'PERLU_DI_UP':
         leads_qs = leads_qs.filter(handoff_status='PERLU_DI_UP')
+    elif status_filter == 'ADMIN_CONFIRMED':
+        leads_qs = leads_qs.filter(admin_chat_confirmed=True)
+    elif status_filter == 'BOT_PAUSED':
+        leads_qs = leads_qs.filter(is_ai_paused=True)
     elif status_filter in ('MENJAWAB', 'TERTARIK', 'SANGAT_TERTARIK', 'CLOSING'):
         leads_qs = leads_qs.filter(funnel_status=status_filter)
     else:
@@ -609,11 +620,13 @@ def cs_wa_funnel_view(request):
 
     filter_tabs = [
         ('ALL', 'Semua', analytics['total_leads']),
+        ('ADMIN_CONFIRMED', 'Minta Chat Admin', analytics['counts']['ADMIN_CONFIRMED']),
+        ('BOT_PAUSED', 'Bot Dijeda', analytics['counts']['BOT_PAUSED']),
+        ('PERLU_DI_UP', 'Perlu Di-Up', analytics['counts']['PERLU_DI_UP']),
         ('MENJAWAB', 'Menjawab', analytics['counts']['MENJAWAB']),
         ('TERTARIK', 'Tertarik', analytics['counts']['TERTARIK']),
         ('SANGAT_TERTARIK', 'Sangat Tertarik', analytics['counts']['SANGAT_TERTARIK']),
         ('CLOSING', 'Closing', analytics['counts']['CLOSING']),
-        ('PERLU_DI_UP', 'Perlu Di-Up', analytics['counts']['PERLU_DI_UP']),
     ]
 
     role = get_user_role(request.user)
@@ -912,3 +925,155 @@ def cs_wa_report_csv_view(request):
             timezone.localtime(lead.verified_closing_at).strftime('%Y-%m-%d %H:%M') if lead.verified_closing_at else '',
         ])
     return response
+
+
+# ==============================================================================
+# DIRECT WAHA -> DJANGO -> FLOWISE -> WAHA ENGINE & BOT KILL SWITCHES (TANPA n8n)
+# ==============================================================================
+
+@method_decorator(csrf_exempt, name='dispatch')
+class WahaDirectWebhookAPIView(APIView):
+    """
+    POST /api/v1/cs-wa/waha-direct/<tenant_slug>/
+    Menerima webhook `message` langsung dari WAHA tanpa perlu perantara n8n.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request, tenant_slug: str, *args, **kwargs):
+        tenant = Tenant.objects.filter(slug=tenant_slug, is_active=True).first()
+        if tenant is None:
+            return Response(
+                {'ok': False, 'error': f'Tenant `{tenant_slug}` tidak ditemukan.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        raw_event = request.data if isinstance(request.data, dict) else {}
+        result = process_direct_waha_event(tenant, raw_event)
+        return Response(result, status=status.HTTP_200_OK)
+
+
+class ToggleWhatsAppLeadAIAPIView(APIView):
+    """
+    POST /api/v1/cs-wa/leads/<lead_id>/toggle-ai/
+    Menjeda atau mengaktifkan kembali Bot AI untuk 1 sesi prospek tertentu.
+    Menjaga isolasi RBAC multi-tenant ketat (HTTP 403).
+    """
+    permission_classes = [IsAuthenticatedTenantOrMDTStaff]
+
+    def post(self, request, lead_id: int, *args, **kwargs):
+        ensure_seed_data_guarded()
+        lead = get_object_or_404(WhatsAppLead.objects.select_related('tenant'), pk=lead_id)
+        is_internal = is_internal_mdt_user(request.user)
+        if not is_internal:
+            profile = getattr(request.user, 'profile', None)
+            user_tenant = getattr(profile, 'tenant', None)
+            if not user_tenant or user_tenant.id != lead.tenant_id:
+                return Response(
+                    {'error': 'Akses ditolak (HTTP 403): Tidak dapat mengubah status bot tenant lain.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+        data = request.data if isinstance(request.data, dict) else {}
+        if 'paused' in data:
+            lead.is_ai_paused = _parse_bool(data.get('paused'), default=not lead.is_ai_paused)
+        else:
+            lead.is_ai_paused = not lead.is_ai_paused
+
+        # Jika admin mengaktifkan bot kembali, tandai handoff selesai bila sebelumnya PERLU_DI_UP
+        if not lead.is_ai_paused and lead.handoff_status == 'PERLU_DI_UP':
+            lead.handoff_status = 'RESOLVED'
+        lead.save(update_fields=['is_ai_paused', 'handoff_status', 'updated_at'])
+
+        return Response(
+            {
+                'ok': True,
+                'lead_id': lead.id,
+                'is_ai_paused': lead.is_ai_paused,
+                'admin_chat_confirmed': lead.admin_chat_confirmed,
+                'handoff_status': lead.handoff_status,
+                'handoff_status_display': lead.get_handoff_status_display(),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+@login_required(login_url='/login/')
+@require_POST
+def bind_waha_direct_view(request):
+    """
+    POST /dashboard/cs-wa-funnel/waha-direct-bind/
+    1-klik menghubungkan sesi WAHA tenant LANGSUNG ke web app Django (tanpa n8n).
+    """
+    active_tenant, _, is_internal, forbidden_res = _resolve_portal_tenant(request)
+    if forbidden_res:
+        return forbidden_res
+    if not active_tenant:
+        return HttpResponseForbidden('Tidak ada tenant aktif.')
+
+    role = get_user_role(request.user)
+    if not is_internal and not (role == 'OWNER' and user_tenant_active(request, active_tenant)):
+        return HttpResponseForbidden('Akses ditolak (HTTP 403).')
+
+    wa_cfg = WhatsAppChannelConfig.objects.filter(tenant=active_tenant).first()
+    is_ready, _, warning_msg = validate_wa_channel_config_for_n8n(active_tenant, wa_cfg)
+    if not is_ready:
+        messages.warning(request, warning_msg)
+        return redirect(f'/dashboard/cs-wa-funnel/?tenant={active_tenant.slug}')
+
+    try:
+        res = bind_waha_direct_webhook(active_tenant, wa_cfg)
+        messages.success(
+            request,
+            f'Mode Langsung AKTIF! Sesi WAHA `{res["session"]}` kini langsung terhubung ke '
+            f'{res["webhook_url"]} (tanpa perlu n8n).',
+        )
+    except WahaDirectError as exc:
+        messages.error(request, f'Gagal menghubungkan WAHA langsung ke portal: {exc}')
+
+    return redirect(f'/dashboard/cs-wa-funnel/?tenant={active_tenant.slug}')
+
+
+@login_required(login_url='/login/')
+@require_POST
+def toggle_global_bot_view(request):
+    """
+    POST /dashboard/cs-wa-funnel/bot-control/global/
+    Saklar kendali massal dari web dashboard:
+    - action=stop_all  -> matikan AI global (is_ai_active=False) + jeda semua sesi prospek
+    - action=start_all -> aktifkan AI global (is_ai_active=True) + aktifkan semua sesi prospek
+    """
+    active_tenant, _, is_internal, forbidden_res = _resolve_portal_tenant(request)
+    if forbidden_res:
+        return forbidden_res
+    if not active_tenant:
+        return HttpResponseForbidden('Tidak ada tenant aktif.')
+
+    role = get_user_role(request.user)
+    if not is_internal and not (role == 'OWNER' and user_tenant_active(request, active_tenant)):
+        return HttpResponseForbidden('Akses ditolak (HTTP 403).')
+
+    action = (request.POST.get('action') or 'stop_all').strip().lower()
+    wa_cfg, _ = WhatsAppChannelConfig.objects.get_or_create(
+        tenant=active_tenant,
+        defaults={'wa_session_name': active_tenant.slug, 'is_ai_active': True},
+    )
+
+    if action == 'stop_all':
+        wa_cfg.is_ai_active = False
+        wa_cfg.save(update_fields=['is_ai_active', 'updated_at'])
+        affected = WhatsAppLead.objects.filter(tenant=active_tenant).update(is_ai_paused=True)
+        messages.warning(
+            request,
+            f'Semua Bot AI untuk {active_tenant.company_name} DIHENTIKAN ({affected} sesi dijeda). '
+            'Admin asli dapat membalas chat tanpa gangguan bot.',
+        )
+    else:
+        wa_cfg.is_ai_active = True
+        wa_cfg.save(update_fields=['is_ai_active', 'updated_at'])
+        affected = WhatsAppLead.objects.filter(tenant=active_tenant).update(is_ai_paused=False)
+        messages.success(
+            request,
+            f'Semua Bot AI untuk {active_tenant.company_name} DIAKTIFKAN KEMBALI ({affected} sesi aktif).',
+        )
+
+    return redirect(f'/dashboard/cs-wa-funnel/?tenant={active_tenant.slug}')
