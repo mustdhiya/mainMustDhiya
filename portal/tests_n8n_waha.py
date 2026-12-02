@@ -129,7 +129,7 @@ class N8nWorkflowBuilderUnitTests(TestCase):
         self.assertIn('first_response_time_sec', js_code)
         self.assertIn('SANGAT_TERTARIK', js_code)
         self.assertIn('trigger_handoff', js_code)
-        self.assertIn("crypto.createHmac('sha256'", js_code)
+        self.assertIn('hmacSha256Hex', js_code)
         self.assertIn(self.tenant.webhook_secret, js_code)
 
         # Node 5: Balas WA via WAHA
