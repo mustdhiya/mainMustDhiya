@@ -359,22 +359,31 @@
     if (!wysiwygEditMode || hasRealGeneratedImage(post) || !state.completedFlags[idx]) return '';
     const promptText = String(post.imagePrompt || `Editorial 4:5 photography for ${state.brand.name || 'brand'}`).trim();
     return `
-      <div class="rounded-xl border border-sand-300/85 bg-white/85 px-2.5 py-1.5 shadow-2xs backdrop-blur-xs">
-        <div class="flex items-center justify-between gap-1.5">
-          <span class="truncate font-mono text-[8.5px] font-extrabold uppercase tracking-wider text-amber-800">Prompt AI</span>
-          <div class="flex shrink-0 items-center gap-1">
-            <button type="button" onclick="event.stopPropagation(); window.regenerateSingleSlideImage(${idx})"
-                    class="rounded-md bg-charcoal px-2 py-0.5 text-[8.5px] font-bold text-sand-50 hover:bg-charcoal/90 transition">
-              Generate
-            </button>
+      <details class="prompt-faq rounded-xl border border-sand-300/75 bg-white/80 text-left transition hover:bg-white">
+        <summary class="flex cursor-pointer items-center justify-between gap-1.5 px-2.5 py-1.5 select-none">
+          <span class="inline-flex min-w-0 items-center gap-1 font-mono text-[9px] font-bold uppercase tracking-wider text-charcoal-muted">
+            <svg class="prompt-faq-chevron h-3 w-3 shrink-0 text-amber-700 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            <span class="truncate">Prompt AI</span>
+          </span>
+          <button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.regenerateSingleSlideImage(${idx})"
+                  class="shrink-0 rounded-md bg-charcoal px-2 py-0.5 text-[8.5px] font-bold text-sand-50 hover:bg-charcoal/90 transition">
+            Generate
+          </button>
+        </summary>
+        <div class="border-t border-sand-200/80 px-2.5 pb-2 pt-1.5">
+          <p class="font-mono text-[8.5px] leading-relaxed text-charcoal-subtle">${escapeHtml(promptText)}</p>
+          <div class="mt-1.5 flex items-center gap-1.5">
             <button type="button" onclick="event.stopPropagation(); window.copySlideImagePrompt(${idx})"
-                    class="rounded-md border border-sand-300 bg-sand-50 px-1.5 py-0.5 text-[8.5px] font-bold text-charcoal hover:bg-sand-100 transition">
+                    class="rounded-md border border-sand-300 bg-sand-50 px-2 py-0.5 text-[8.5px] font-bold text-charcoal hover:bg-sand-100 transition">
               Copy
+            </button>
+            <button type="button" onclick="event.stopPropagation(); window.openSlidePromptInInspector(${idx})"
+                    class="rounded-md border border-sand-300 bg-sand-50 px-2 py-0.5 text-[8.5px] font-bold text-sage hover:bg-sand-100 transition">
+              Edit Prompt
             </button>
           </div>
         </div>
-        <p class="mt-1 line-clamp-2 font-mono text-[8.5px] leading-snug text-charcoal-subtle" title="${escapeHtml(promptText)}">${escapeHtml(promptText)}</p>
-      </div>
+      </details>
     `;
   }
 
@@ -2535,13 +2544,13 @@
     const colorInput = document.getElementById('wysiwygColorPicker');
 
     const fieldLabels = {
-      headline: 'Headline',
-      subheadline: 'Subheadline',
+      headline: 'Head',
+      subheadline: 'Sub',
       badge: 'Badge',
       cta: 'CTA',
     };
     if (lbl) {
-      lbl.textContent = `Slide 0${state.selectedIndex + 1} · ${fieldLabels[activeWysiwygField] || 'Headline'}`;
+      lbl.textContent = `S0${state.selectedIndex + 1} · ${fieldLabels[activeWysiwygField] || 'Head'}`;
     }
     if (fontPct && post) {
       fontPct.textContent = `${post.fontScale ?? 100}%`;
@@ -2551,8 +2560,8 @@
 
     if (btnMode) {
       btnMode.className = wysiwygEditMode
-        ? 'btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-amber-400/70 bg-amber-50 px-2 text-[10px] font-extrabold text-amber-900 hover:bg-amber-100'
-        : 'btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-sage/50 bg-sage-light px-2 text-[10px] font-extrabold text-sage hover:bg-sage/20';
+        ? 'btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-amber-400/70 bg-amber-50 px-1.5 text-[10px] font-extrabold text-amber-900 hover:bg-amber-100'
+        : 'btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-sage/50 bg-sage-light px-1.5 text-[10px] font-extrabold text-sage hover:bg-sage/20';
       const span = btnMode.querySelector('span');
       if (span) span.textContent = wysiwygEditMode ? 'WYSIWYG' : 'Preview';
     }
@@ -2561,8 +2570,8 @@
     if (viewport) viewport.classList.toggle('wysiwyg-pan-mode', photoPanMode);
     if (btnPan) {
       btnPan.className = photoPanMode
-        ? 'btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg bg-charcoal px-2 text-[10px] font-bold text-sand-50'
-        : 'btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-sand-300 bg-white px-2 text-[10px] font-bold text-charcoal hover:bg-sand-100';
+        ? 'btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg bg-charcoal px-1.5 text-[10px] font-bold text-sand-50'
+        : 'btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-sand-300 bg-white px-1.5 text-[10px] font-bold text-charcoal hover:bg-sand-100';
     }
 
     if (post) {
@@ -2588,6 +2597,75 @@
       }
     }
   }
+
+  window.toggleWysiwygToolbar = function (forceOpen) {
+    const bar = document.getElementById('wysiwygFormatBar');
+    const btn = document.getElementById('btnToggleFormatBar');
+    const chev = document.getElementById('wysiwygToolbarChevron');
+    if (!bar) return;
+    const isHidden = bar.classList.contains('hidden');
+    const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : isHidden;
+    bar.classList.toggle('hidden', !nextOpen);
+    bar.classList.toggle('flex', nextOpen);
+    if (chev) chev.classList.toggle('rotate-180', nextOpen);
+    if (btn) {
+      btn.classList.toggle('!bg-charcoal', nextOpen);
+      btn.classList.toggle('!text-sand-50', nextOpen);
+      btn.classList.toggle('!border-charcoal', nextOpen);
+    }
+  };
+
+  window.toggleRightPanel = function (forceOpen) {
+    const panel = document.getElementById('studioRightPanel');
+    const btn = document.getElementById('btnToggleRightPanel');
+    const stage = document.getElementById('canvasZoomStage');
+    if (!panel) return;
+    const isHidden = panel.classList.contains('hidden');
+    const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : isHidden;
+    panel.classList.toggle('hidden', !nextOpen);
+    if (btn) {
+      btn.classList.toggle('!bg-charcoal', !nextOpen);
+      btn.classList.toggle('!text-sand-50', !nextOpen);
+    }
+    if (stage) {
+      stage.classList.toggle('max-w-[940px]', nextOpen);
+      stage.classList.toggle('max-w-[1160px]', !nextOpen);
+    }
+  };
+
+  window.toggleLeftSidebar = function () {
+    const root = document.getElementById('studioDrawerRoot');
+    const btn = document.getElementById('btnToggleSidebar');
+    if (!root) return;
+    const isOpen = root.classList.toggle('lg:drawer-open');
+    if (btn) {
+      btn.classList.toggle('!bg-charcoal', !isOpen);
+      btn.classList.toggle('!text-sand-50', !isOpen);
+    }
+  };
+
+  window.toggleAllInspectorFaqs = function () {
+    const faqs = Array.from(document.querySelectorAll('#rightTabEditor details.studio-faq'));
+    const btn = document.getElementById('btnToggleAllFaqs');
+    if (!faqs.length) return;
+    const anyClosed = faqs.some((d) => !d.open);
+    faqs.forEach((d) => {
+      d.open = anyClosed ? true : d.id === 'faqInspCopy';
+    });
+    if (btn) btn.textContent = anyClosed ? 'Tutup Semua' : 'Buka Semua';
+  };
+
+  window.openSlidePromptInInspector = function (idx) {
+    window.toggleRightPanel(true);
+    window.selectSlide(idx, true);
+    const faq = document.getElementById('faqInspPrompt');
+    if (faq) {
+      faq.open = true;
+      faq.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    const ta = document.getElementById('inspImagePrompt');
+    if (ta) setTimeout(() => ta.focus(), 120);
+  };
 
   window.toggleWysiwygEditMode = function () {
     wysiwygEditMode = !wysiwygEditMode;
@@ -2699,6 +2777,7 @@
       populateInspector();
       populateMotionTab();
       syncWysiwygToolbar();
+      window.toggleWysiwygToolbar(true);
     });
 
     grid.addEventListener('focusout', (e) => {

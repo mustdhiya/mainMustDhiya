@@ -74,6 +74,11 @@ class FeedStudioWysiwygTests(TestCase):
 
         for marker in (
             'id="wysiwygFormatBar"',
+            'class="studio-faq',
+            'toggleWysiwygToolbar()',
+            'toggleRightPanel()',
+            'toggleLeftSidebar()',
+            'toggleAllInspectorFaqs()',
             'flex-nowrap',
             'max-w-[940px]',
             'html-to-image.min.js',
@@ -89,6 +94,8 @@ class FeedStudioWysiwygTests(TestCase):
         js_path = Path(settings.BASE_DIR) / 'portal' / 'static' / 'portal' / 'js' / 'feed_studio.js'
         js_src = js_path.read_text(encoding='utf-8')
         self.assertIn('artboard-prompt-strip-', js_src)
+        self.assertIn('prompt-faq', js_src)
+        self.assertIn('openSlidePromptInInspector', js_src)
         self.assertNotIn('buildPromptBlueprintOverlay', js_src)
 
         self.assertIsNone(

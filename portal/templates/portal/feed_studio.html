@@ -22,6 +22,20 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+    /* Minimalist FAQ-style accordions */
+    .studio-faq > summary,
+    .prompt-faq > summary {
+        list-style: none;
+    }
+    .studio-faq > summary::-webkit-details-marker,
+    .prompt-faq > summary::-webkit-details-marker {
+        display: none;
+    }
+    .studio-faq[open] .studio-faq-chevron,
+    .prompt-faq[open] .prompt-faq-chevron {
+        transform: rotate(180deg);
+    }
+
     /* Multi-agent choreography cursors */
     .agent-cursor {
         position: absolute;
@@ -193,7 +207,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="drawer lg:drawer-open">
+<div id="studioDrawerRoot" class="drawer lg:drawer-open">
     <input id="dashboard-drawer" type="checkbox" class="drawer-toggle" />
 
     <!-- ================================================================== -->
@@ -208,6 +222,11 @@
                     <label for="dashboard-drawer" class="btn btn-ghost btn-sm btn-square shrink-0 lg:hidden" aria-label="Buka menu">
                         <i data-lucide="menu" class="h-5 w-5"></i>
                     </label>
+                    <button id="btnToggleSidebar" type="button" onclick="toggleLeftSidebar()"
+                            class="hidden lg:inline-flex btn btn-ghost btn-sm btn-square shrink-0 rounded-xl text-charcoal-muted hover:bg-sand-100 hover:text-charcoal"
+                            title="Mode Fokus: Sembunyikan / Tampilkan Sidebar" aria-label="Toggle sidebar">
+                        <i data-lucide="panel-left" class="h-4 w-4"></i>
+                    </button>
                     <div class="min-w-0">
                         <h1 class="truncate text-sm font-bold sm:text-base" title="AI Feed Studio Pro — {{ active_tenant.company_name }}">
                             AI Feed Studio — {{ active_tenant.company_name }}
@@ -278,58 +297,90 @@
             <section class="card flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl glass-elevated">
                 <div class="champagne-ribbon h-1 w-full"></div>
 
-                <!-- Canvas Toolbar -->
-                <div class="flex flex-wrap items-center justify-between gap-1.5 border-b border-sand-200/80 bg-white/70 px-3 py-2">
+                <!-- Canvas Toolbar (Minimalist) -->
+                <div class="flex flex-wrap items-center justify-between gap-1.5 border-b border-sand-200/80 bg-white/75 px-3 py-2">
                     <div class="flex min-w-0 items-center gap-1.5">
                         <span id="headerStatusDot" class="h-2 w-2 shrink-0 rounded-full bg-sage"></span>
-                        <span id="headerStatusText" class="truncate text-xs font-extrabold text-charcoal">Live 3x3 Canvas · 9 Artboards Synced</span>
+                        <span id="headerStatusText" class="truncate text-xs font-extrabold text-charcoal">3x3 Canvas · 9 Slide</span>
                         <button id="btnSkipAnim" type="button" onclick="skipAnimationNow()" class="hidden btn btn-xs rounded-full bg-charcoal text-sand-50">Skip Animasi</button>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="openStyleGalleryModal()"
-                                class="btn btn-xs gap-1 rounded-xl border border-sand-300 bg-white font-bold text-charcoal hover:bg-sand-100"
-                                title="Jelajahi 100 gaya desain editorial (10 kategori x 10 layout)">
-                            <i data-lucide="palette" class="h-3.5 w-3.5 text-amber-600"></i>
-                            <span>100 Gaya</span>
+                        <button id="btnToggleFormatBar" type="button" onclick="toggleWysiwygToolbar()"
+                                class="btn btn-xs h-7 gap-1 rounded-xl border border-sand-300 bg-white px-2.5 text-[11px] font-bold text-charcoal hover:bg-sand-100"
+                                title="Buka / sembunyikan bar format WYSIWYG">
+                            <i data-lucide="sliders-horizontal" class="h-3 w-3 text-amber-600"></i>
+                            <span>Alat Edit</span>
+                            <i id="wysiwygToolbarChevron" data-lucide="chevron-down" class="h-3 w-3 transition-transform duration-200"></i>
                         </button>
-                        <button type="button" onclick="randomizeAll9Styles()"
-                                class="btn btn-xs gap-1 rounded-xl border border-sand-300 bg-white font-bold text-charcoal hover:bg-sand-100"
-                                title="Acak 9 gaya berbeda sekaligus untuk semua slide 3x3">
-                            <i data-lucide="shuffle" class="h-3.5 w-3.5 text-sage"></i>
-                            <span>Acak 9 Gaya</span>
-                        </button>
-                        <button id="btnToggleMotionPlay" type="button" onclick="toggleMotionPlayback()"
-                                class="btn btn-xs gap-1 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
-                            <i data-lucide="pause" class="h-3.5 w-3.5"></i>
-                            <span>Pause Motion</span>
-                        </button>
+
+                        <details id="canvasActionsMenu" class="dropdown dropdown-end">
+                            <summary class="btn btn-xs h-7 list-none gap-1 rounded-xl border border-sand-300 bg-white px-2.5 text-[11px] font-bold text-charcoal hover:bg-sand-100">
+                                <i data-lucide="wand-2" class="h-3 w-3 text-sage"></i>
+                                <span>Aksi</span>
+                                <i data-lucide="chevron-down" class="h-3 w-3 opacity-70"></i>
+                            </summary>
+                            <ul class="menu dropdown-content z-40 mt-1.5 w-52 rounded-2xl border border-sand-300/80 bg-white/95 p-1.5 text-xs font-semibold shadow-xl backdrop-blur-md">
+                                <li>
+                                    <button type="button" onclick="openStyleGalleryModal(); document.getElementById('canvasActionsMenu').open=false;" class="rounded-xl">
+                                        <i data-lucide="palette" class="h-3.5 w-3.5 text-amber-600"></i>
+                                        <span>100 Gaya Desain</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" onclick="randomizeAll9Styles(); document.getElementById('canvasActionsMenu').open=false;" class="rounded-xl">
+                                        <i data-lucide="shuffle" class="h-3.5 w-3.5 text-sage"></i>
+                                        <span>Acak 9 Gaya</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button id="btnToggleMotionPlay" type="button" onclick="toggleMotionPlayback()" class="rounded-xl">
+                                        <i data-lucide="pause" class="h-3.5 w-3.5"></i>
+                                        <span>Pause Motion</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" onclick="toggleWysiwygEditMode(); document.getElementById('canvasActionsMenu').open=false;" class="rounded-xl">
+                                        <i data-lucide="eye" class="h-3.5 w-3.5 text-charcoal-muted"></i>
+                                        <span>Mode Preview / WYSIWYG</span>
+                                    </button>
+                                </li>
+                            </ul>
+                        </details>
+
                         <button type="button" onclick="saveStudioToServerNow()"
-                                class="btn btn-xs gap-1 rounded-xl border-0 bg-sage text-white hover:bg-sage/90">
+                                class="btn btn-xs h-7 gap-1 rounded-xl border-0 bg-sage px-2.5 text-[11px] font-bold text-white hover:bg-sage/90">
                             <i data-lucide="save" class="h-3.5 w-3.5"></i>
                             <span>Simpan</span>
                         </button>
+
                         <div class="inline-flex items-center rounded-xl border border-sand-300/80 bg-sand-100/80 p-0.5">
                             <button type="button" onclick="adjustZoom(-10)" title="Zoom Out" class="rounded-lg p-1 text-charcoal-muted hover:bg-white hover:text-charcoal">
-                                <i data-lucide="minus" class="h-3.5 w-3.5"></i>
+                                <i data-lucide="minus" class="h-3 w-3"></i>
                             </button>
-                            <span id="zoomLabel" class="min-w-[42px] px-1.5 text-center font-mono text-[11px] font-bold text-charcoal">100%</span>
+                            <span id="zoomLabel" class="min-w-[38px] px-1 text-center font-mono text-[10px] font-bold text-charcoal">100%</span>
                             <button type="button" onclick="adjustZoom(10)" title="Zoom In" class="rounded-lg p-1 text-charcoal-muted hover:bg-white hover:text-charcoal">
-                                <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+                                <i data-lucide="plus" class="h-3 w-3"></i>
                             </button>
-                            <button type="button" onclick="fitCanvasToScreen()" class="ml-0.5 border-l border-sand-300 px-2 py-0.5 text-[10px] font-bold text-charcoal-muted hover:text-charcoal">
+                            <button type="button" onclick="fitCanvasToScreen()" class="ml-0.5 border-l border-sand-300 px-1.5 py-0.5 text-[10px] font-bold text-charcoal-muted hover:text-charcoal">
                                 Fit
                             </button>
                         </div>
+
+                        <button id="btnToggleRightPanel" type="button" onclick="toggleRightPanel()"
+                                class="btn btn-xs btn-square h-7 w-7 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100"
+                                title="Sembunyikan / Tampilkan Panel Kanan" aria-label="Toggle panel kanan">
+                            <i data-lucide="panel-right" class="h-3.5 w-3.5"></i>
+                        </button>
                     </div>
                 </div>
 
-                <!-- Sticky Contextual WYSIWYG Format Bar -->
-                <div id="wysiwygFormatBar" class="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-sand-200/80 bg-sand-50/95 px-3 py-1.5 text-[11px] backdrop-blur-md">
-                    <span id="wysiwygActiveLabel" class="shrink-0 whitespace-nowrap rounded-lg bg-charcoal px-2 py-1 font-mono text-[10px] font-bold text-sand-50">Slide 01 · Headline</span>
+                <!-- Collapsible Contextual WYSIWYG Format Bar (Hidden by default for minimalist canvas) -->
+                <div id="wysiwygFormatBar" class="hidden flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar border-b border-sand-200/80 bg-sand-50/95 px-2.5 py-1.5 text-[11px] backdrop-blur-md">
+                    <span id="wysiwygActiveLabel" class="shrink-0 whitespace-nowrap rounded-md bg-charcoal px-1.5 py-0.5 font-mono text-[10px] font-bold text-sand-50">S01 · Head</span>
 
                     <button id="btnToggleWysiwygMode" type="button" onclick="toggleWysiwygEditMode()"
-                            class="btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-amber-400/70 bg-amber-50 px-2 text-[10px] font-extrabold text-amber-900 hover:bg-amber-100"
+                            class="btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-amber-400/70 bg-amber-50 px-1.5 text-[10px] font-extrabold text-amber-900 hover:bg-amber-100"
                             title="Beralih antara edit langsung WYSIWYG dan Preview Bersih">
                         <i data-lucide="pen-tool" class="h-3 w-3"></i>
                         <span>WYSIWYG</span>
@@ -339,12 +390,12 @@
 
                     <div class="join shrink-0">
                         <button id="btnWysiwygUndo" type="button" onclick="wysiwygUndo()" disabled
-                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 text-charcoal disabled:opacity-40"
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-1.5 text-charcoal disabled:opacity-40"
                                 title="Undo (Ctrl+Z)">
                             <i data-lucide="undo-2" class="h-3 w-3"></i>
                         </button>
                         <button id="btnWysiwygRedo" type="button" onclick="wysiwygRedo()" disabled
-                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 text-charcoal disabled:opacity-40"
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-1.5 text-charcoal disabled:opacity-40"
                                 title="Redo (Ctrl+Y)">
                             <i data-lucide="redo-2" class="h-3 w-3"></i>
                         </button>
@@ -353,18 +404,18 @@
                     <span class="h-4 w-px shrink-0 bg-sand-300/80"></span>
 
                     <div class="inline-flex shrink-0 items-center rounded-lg border border-sand-300 bg-white px-0.5">
-                        <button type="button" onclick="wysiwygStepFont(-5)" class="rounded px-1.5 py-0.5 text-[10px] font-extrabold text-charcoal hover:bg-sand-100" title="Perkecil font">A-</button>
-                        <span id="wysiwygFontPct" class="min-w-[34px] text-center font-mono text-[10px] font-bold text-charcoal-muted">100%</span>
-                        <button type="button" onclick="wysiwygStepFont(5)" class="rounded px-1.5 py-0.5 text-[10px] font-extrabold text-charcoal hover:bg-sand-100" title="Perbesar font">A+</button>
+                        <button type="button" onclick="wysiwygStepFont(-5)" class="rounded px-1 py-0.5 text-[10px] font-extrabold text-charcoal hover:bg-sand-100" title="Perkecil font">A-</button>
+                        <span id="wysiwygFontPct" class="min-w-[30px] text-center font-mono text-[10px] font-bold text-charcoal-muted">100%</span>
+                        <button type="button" onclick="wysiwygStepFont(5)" class="rounded px-1 py-0.5 text-[10px] font-extrabold text-charcoal hover:bg-sand-100" title="Perbesar font">A+</button>
                     </div>
 
                     <div class="join shrink-0">
                         <button id="btnWysiwygBold" type="button" onclick="wysiwygToggleProp('textWeight')"
-                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 font-black text-charcoal" title="Bold / Regular">B</button>
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-1.5 font-black text-charcoal" title="Bold / Regular">B</button>
                         <button id="btnWysiwygItalic" type="button" onclick="wysiwygToggleProp('textItalic')"
-                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 italic font-serif text-charcoal" title="Italic">I</button>
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-1.5 italic font-serif text-charcoal" title="Italic">I</button>
                         <button id="btnWysiwygUpper" type="button" onclick="wysiwygToggleProp('textUppercase')"
-                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 font-mono text-[10px] font-bold text-charcoal" title="Toggle Uppercase">AA</button>
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-1.5 font-mono text-[10px] font-bold text-charcoal" title="Toggle Uppercase">AA</button>
                     </div>
 
                     <div class="join shrink-0">
@@ -382,32 +433,29 @@
                         </button>
                     </div>
 
-                    <span class="h-4 w-px shrink-0 bg-sand-300/80"></span>
-
-                    <div class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sand-300 bg-white px-1.5 py-0.5">
+                    <div class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sand-300 bg-white px-1 py-0.5">
                         <button type="button" onclick="wysiwygSetTextColor('')" class="rounded px-1 font-mono text-[9px] font-bold text-charcoal-muted hover:bg-sand-100" title="Warna default tema">Auto</button>
-                        <button type="button" onclick="wysiwygSetTextColor('#FFFFFF')" class="h-3.5 w-3.5 rounded-full border border-sand-400" style="background:#FFFFFF" title="Putih"></button>
-                        <button type="button" onclick="wysiwygSetTextColor('#FAF8F5')" class="h-3.5 w-3.5 rounded-full border border-sand-400" style="background:#FAF8F5" title="Alabaster"></button>
-                        <button type="button" onclick="wysiwygSetTextColor('#1C1917')" class="h-3.5 w-3.5 rounded-full border border-sand-400" style="background:#1C1917" title="Charcoal"></button>
-                        <button type="button" onclick="wysiwygSetTextColor('#FACC15')" class="h-3.5 w-3.5 rounded-full border border-sand-400" style="background:#FACC15" title="Gold"></button>
+                        <button type="button" onclick="wysiwygSetTextColor('#FFFFFF')" class="h-3 w-3 rounded-full border border-sand-400" style="background:#FFFFFF" title="Putih"></button>
+                        <button type="button" onclick="wysiwygSetTextColor('#1C1917')" class="h-3 w-3 rounded-full border border-sand-400" style="background:#1C1917" title="Charcoal"></button>
+                        <button type="button" onclick="wysiwygSetTextColor('#FACC15')" class="h-3 w-3 rounded-full border border-sand-400" style="background:#FACC15" title="Gold"></button>
                         <input id="wysiwygColorPicker" type="color" value="#FFFFFF" oninput="wysiwygSetTextColor(this.value)"
-                               class="h-4 w-4 cursor-pointer rounded border-0 bg-transparent p-0" title="Warna teks kustom" />
+                               class="h-3.5 w-3.5 cursor-pointer rounded border-0 bg-transparent p-0" title="Warna teks kustom" />
                     </div>
 
-                    <div class="ml-auto flex shrink-0 items-center gap-1.5">
+                    <div class="ml-auto flex shrink-0 items-center gap-1">
                         <button id="btnTogglePhotoPan" type="button" onclick="togglePhotoPanMode()"
-                                class="btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-sand-300 bg-white px-2 text-[10px] font-bold text-charcoal hover:bg-sand-100"
+                                class="btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-sand-300 bg-white px-1.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"
                                 title="Aktifkan mode geser fokus foto langsung di kanvas">
                             <i data-lucide="move" class="h-3 w-3 text-sage"></i>
-                            <span>Geser Foto</span>
+                            <span>Pan</span>
                         </button>
                         <button type="button" onclick="resetSelectedSlidePosition()"
-                                class="btn btn-xs h-7 shrink-0 whitespace-nowrap rounded-lg border border-sand-300 bg-white px-2 text-[10px] font-bold text-charcoal-subtle hover:bg-sand-100"
-                                title="Kembalikan posisi teks dan foto ke tengah">
-                            Reset
+                                class="btn btn-xs btn-square h-7 w-7 shrink-0 rounded-lg border border-sand-300 bg-white text-charcoal-subtle hover:bg-sand-100"
+                                title="Kembalikan posisi teks &amp; foto ke tengah" aria-label="Reset posisi">
+                            <i data-lucide="rotate-ccw" class="h-3 w-3"></i>
                         </button>
                         <button type="button" onclick="exportSingleSlidePNG(feedStudioState.selectedIndex)"
-                                class="btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg bg-charcoal px-2.5 text-[10px] font-bold text-sand-50 hover:bg-charcoal/90"
+                                class="btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg bg-charcoal px-2 text-[10px] font-bold text-sand-50 hover:bg-charcoal/90"
                                 title="Export PNG 1080x1350 persis seperti kanvas">
                             <i data-lucide="image-down" class="h-3 w-3 text-amber-300"></i>
                             <span>PNG</span>
@@ -443,7 +491,7 @@
             </section>
 
             <!-- RIGHT PANEL: Tri-Tab (iPhone Preview · Slide Inspector · Motion Feed) -->
-            <aside class="card flex w-full shrink-0 flex-col overflow-hidden rounded-2xl glass-elevated lg:sticky lg:top-20 lg:h-[calc(100vh-6.25rem)] lg:w-[332px] xl:w-[356px]">
+            <aside id="studioRightPanel" class="card flex w-full shrink-0 flex-col overflow-hidden rounded-2xl glass-elevated lg:sticky lg:top-20 lg:h-[calc(100vh-6.25rem)] lg:w-[332px] xl:w-[356px]">
                 <!-- Tri-Tab Switcher -->
                 <div class="shrink-0 border-b border-sand-200/80 bg-sand-50/70 p-2">
                     <div class="grid grid-cols-3 gap-1 rounded-2xl bg-sand-200/70 p-1">
@@ -543,14 +591,19 @@
                     <p class="mt-2.5 text-center text-[11px] text-charcoal-subtle">Klik tile pada grid iPhone untuk pratinjau penuh &amp; salin caption.</p>
                 </div>
 
-                <!-- TAB 2: LIVE SLIDE INSPECTOR -->
-                <div id="rightTabEditor" class="hidden flex-1 space-y-3.5 overflow-y-auto p-4">
-                    <div class="flex items-center justify-between border-b border-sand-200 pb-3">
-                        <div>
-                            <div id="inspSlideCode" class="eyebrow text-[10px] text-sage">SLIDE 01 · HERO HOOK</div>
+                <!-- TAB 2: LIVE SLIDE INSPECTOR (FAQ-Style Accordions) -->
+                <div id="rightTabEditor" class="hidden flex-1 space-y-2.5 overflow-y-auto p-3">
+                    <div class="flex items-center justify-between border-b border-sand-200 pb-2.5">
+                        <div class="min-w-0">
+                            <div id="inspSlideCode" class="eyebrow truncate text-[10px] text-sage">SLIDE 01 · HERO HOOK</div>
                             <h3 class="text-sm font-extrabold text-charcoal">Live Slide Inspector</h3>
                         </div>
-                        <div class="flex items-center gap-1">
+                        <div class="flex shrink-0 items-center gap-1">
+                            <button id="btnToggleAllFaqs" type="button" onclick="toggleAllInspectorFaqs()"
+                                    class="rounded-lg border border-sand-300 bg-white px-2 py-1 text-[10px] font-bold text-charcoal-muted hover:bg-sand-100 hover:text-charcoal"
+                                    title="Buka atau tutup semua bagian">
+                                Buka Semua
+                            </button>
                             <button type="button" onclick="selectSlide((feedStudioState.selectedIndex + 8) % 9, false)" class="btn btn-ghost btn-xs btn-square border border-sand-300" aria-label="Slide sebelumnya">
                                 <i data-lucide="chevron-left" class="h-3.5 w-3.5"></i>
                             </button>
@@ -560,188 +613,242 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2">
-                        <button id="btnInspRegenAI" type="button" onclick="regenerateSingleSlideImage(feedStudioState.selectedIndex)"
-                                class="btn btn-xs h-9 gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
-                            <i data-lucide="sparkles" class="h-3.5 w-3.5 text-amber-600"></i>
-                            <span>Generate AI (1)</span>
-                        </button>
-                        <label class="btn btn-xs h-9 cursor-pointer gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
-                            <i data-lucide="upload" class="h-3.5 w-3.5 text-sage"></i>
-                            <span>Upload Foto</span>
-                            <input type="file" accept="image/*" onchange="uploadCustomSlidePhoto(event)" class="hidden" />
-                        </label>
-                    </div>
-
-                    <!-- AI Visual Prompt Studio Block -->
-                    <div class="space-y-2 rounded-2xl border border-sand-300/80 p-3 glass-recessed">
-                        <div class="flex items-center justify-between gap-2">
-                            <label for="inspImagePrompt" class="eyebrow text-[10px] text-charcoal">Prompt Visual AI</label>
-                            <div class="flex items-center gap-2">
-                                <button type="button" onclick="copySlideImagePrompt(feedStudioState.selectedIndex)"
-                                        class="text-[11px] font-bold text-sage hover:underline">Copy</button>
-                                <button type="button" onclick="clearSlideImage(feedStudioState.selectedIndex)"
-                                        class="text-[11px] font-bold text-charcoal-subtle hover:text-red-600"
-                                        title="Kosongkan gambar untuk melihat prompt blueprint di kanvas">Reset Img</button>
+                    <!-- FAQ 1: Teks & Copywriting -->
+                    <details id="faqInspCopy" class="studio-faq overflow-hidden rounded-xl border border-sand-300/75 bg-white/75" open>
+                        <summary class="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-xs font-bold text-charcoal transition hover:bg-white">
+                            <span class="flex items-center gap-2">
+                                <i data-lucide="type" class="h-3.5 w-3.5 text-amber-600"></i>
+                                <span>Teks &amp; Copywriting</span>
+                            </span>
+                            <i data-lucide="chevron-down" class="studio-faq-chevron h-3.5 w-3.5 text-charcoal-subtle transition-transform duration-200"></i>
+                        </summary>
+                        <div class="space-y-2.5 border-t border-sand-200/80 p-3 text-xs">
+                            <div>
+                                <label for="inspBadge" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Badge</label>
+                                <input id="inspBadge" type="text" oninput="updateSelectedSlideField('badge', this.value)" class="input input-bordered input-sm w-full rounded-xl bg-white font-bold" />
+                            </div>
+                            <div>
+                                <label for="inspHeadline" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Headline</label>
+                                <textarea id="inspHeadline" rows="2" oninput="updateSelectedSlideField('headline', this.value)" class="textarea textarea-bordered w-full rounded-xl bg-white text-xs font-extrabold"></textarea>
+                            </div>
+                            <div>
+                                <label for="inspSubheadline" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Subheadline</label>
+                                <textarea id="inspSubheadline" rows="2" oninput="updateSelectedSlideField('subheadline', this.value)" class="textarea textarea-bordered w-full rounded-xl bg-white text-xs"></textarea>
+                            </div>
+                            <div>
+                                <label for="inspCta" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">CTA Label</label>
+                                <input id="inspCta" type="text" oninput="updateSelectedSlideField('cta', this.value)" class="input input-bordered input-sm w-full rounded-xl bg-white font-bold" />
                             </div>
                         </div>
-                        <textarea id="inspImagePrompt" rows="3"
-                                  oninput="updateSelectedSlideField('imagePrompt', this.value)"
-                                  class="textarea textarea-bordered w-full rounded-xl bg-white font-mono text-[11px] leading-snug"
-                                  placeholder="Tulis atau edit deskripsi foto editorial 4:5 (tanpa teks)..."></textarea>
-                        <div class="flex flex-wrap gap-1">
-                            <button type="button" onclick="appendPromptStyle('natural sunlit editorial photography, warm alabaster tones, crisp depth of field')"
-                                    class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Daylight</button>
-                            <button type="button" onclick="appendPromptStyle('luxury studio lighting, soft rim light, refined commercial aesthetic')"
-                                    class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Luxury</button>
-                            <button type="button" onclick="appendPromptStyle('cinematic 35mm film grain, dramatic shadows, shallow depth of field')"
-                                    class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Cinematic</button>
-                            <button type="button" onclick="appendPromptStyle('clean minimal architectural composition, uncluttered negative space')"
-                                    class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Minimal</button>
-                            <button type="button" onclick="appendPromptStyle('modern clinical healthcare campus photography, bright professional atmosphere')"
-                                    class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Kampus/Medis</button>
-                        </div>
-                    </div>
+                    </details>
 
-                    <div class="space-y-1.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <label for="inspLayoutSelect" class="eyebrow text-[10px] text-charcoal-subtle">Gaya Desain (100 Style)</label>
-                            <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="randomizeSingleSlideStyle()" class="text-[11px] font-bold text-sage hover:underline">Acak</button>
-                                <button type="button" onclick="openStyleGalleryModal()" class="text-[11px] font-bold text-amber-700 hover:underline">Galeri 100</button>
-                            </div>
-                        </div>
-                        <select id="inspLayoutSelect" onchange="updateSelectedSlideField('layoutType', Number(this.value))" class="select select-bordered select-sm w-full rounded-xl bg-white text-xs font-bold">
-                            <option value="1">S001 · Editorial Vogue · Magazine Cover</option>
-                        </select>
-                    </div>
-
-                    <!-- Visual Grading, Framing & Typography Skills -->
-                    <div class="space-y-3 rounded-2xl p-3 glass-recessed">
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
-                                    <span>Overlay</span><span id="inspOverlayVal" class="font-mono text-charcoal-subtle">55%</span>
+                    <!-- FAQ 2: Gaya Desain & Warna -->
+                    <details id="faqInspStyle" class="studio-faq overflow-hidden rounded-xl border border-sand-300/75 bg-white/75">
+                        <summary class="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-xs font-bold text-charcoal transition hover:bg-white">
+                            <span class="flex items-center gap-2">
+                                <i data-lucide="palette" class="h-3.5 w-3.5 text-sage"></i>
+                                <span>Gaya Desain &amp; Warna (100 Style)</span>
+                            </span>
+                            <i data-lucide="chevron-down" class="studio-faq-chevron h-3.5 w-3.5 text-charcoal-subtle transition-transform duration-200"></i>
+                        </summary>
+                        <div class="space-y-3 border-t border-sand-200/80 p-3 text-xs">
+                            <div class="space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label for="inspLayoutSelect" class="eyebrow text-[10px] text-charcoal-subtle">Pilih Style</label>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="randomizeSingleSlideStyle()" class="text-[11px] font-bold text-sage hover:underline">Acak</button>
+                                        <button type="button" onclick="openStyleGalleryModal()" class="text-[11px] font-bold text-amber-700 hover:underline">Galeri 100</button>
+                                    </div>
                                 </div>
-                                <input id="inspOverlayRange" type="range" min="15" max="88" value="55" oninput="updateSelectedSlideField('overlayOpacity', Number(this.value))" class="range range-xs range-primary" />
-                            </div>
-                            <div>
-                                <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
-                                    <span>Font Scale</span><span id="inspScaleVal" class="font-mono text-charcoal-subtle">100%</span>
-                                </div>
-                                <input id="inspScaleRange" type="range" min="80" max="125" value="100" oninput="updateSelectedSlideField('fontScale', Number(this.value))" class="range range-xs range-accent" />
-                            </div>
-                            <div>
-                                <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
-                                    <span>Brightness</span><span id="inspBrightnessVal" class="font-mono text-charcoal-subtle">100%</span>
-                                </div>
-                                <input id="inspBrightnessRange" type="range" min="75" max="130" value="100" oninput="updateSelectedSlideField('imageBrightness', Number(this.value))" class="range range-xs" />
-                            </div>
-                            <div>
-                                <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
-                                    <span>Contrast</span><span id="inspContrastVal" class="font-mono text-charcoal-subtle">100%</span>
-                                </div>
-                                <input id="inspContrastRange" type="range" min="80" max="135" value="100" oninput="updateSelectedSlideField('imageContrast', Number(this.value))" class="range range-xs" />
-                            </div>
-                            <div>
-                                <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
-                                    <span>BG Blur</span><span id="inspBlurVal" class="font-mono text-charcoal-subtle">0px</span>
-                                </div>
-                                <input id="inspBlurRange" type="range" min="0" max="6" step="1" value="0" oninput="updateSelectedSlideField('imageBlur', Number(this.value))" class="range range-xs" />
-                            </div>
-                            <div>
-                                <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
-                                    <span>Img Zoom</span><span id="inspZoomVal" class="font-mono text-charcoal-subtle">100%</span>
-                                </div>
-                                <input id="inspZoomRange" type="range" min="100" max="135" value="100" oninput="updateSelectedSlideField('imageZoom', Number(this.value))" class="range range-xs" />
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2 pt-1">
-                            <div>
-                                <label for="inspImageFilter" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Color Grading</label>
-                                <select id="inspImageFilter" onchange="updateSelectedSlideField('imageFilter', this.value)" class="select select-bordered select-xs w-full rounded-lg bg-white text-[11px] font-bold">
-                                    <option value="none">Natural</option>
-                                    <option value="warm">Warm Editorial</option>
-                                    <option value="cool">Cool Clinical</option>
-                                    <option value="contrast">High Contrast</option>
-                                    <option value="matte">Soft Matte</option>
-                                    <option value="bw">B&amp;W Luxury</option>
+                                <select id="inspLayoutSelect" onchange="updateSelectedSlideField('layoutType', Number(this.value))" class="select select-bordered select-sm w-full rounded-xl bg-white text-xs font-bold">
+                                    <option value="1">S001 · Editorial Vogue · Magazine Cover</option>
                                 </select>
                             </div>
+
+                            <div class="space-y-1.5 border-t border-sand-200/80 pt-2">
+                                <span class="eyebrow block text-[10px] text-charcoal-subtle">Quick Brand Palette</span>
+                                <div class="flex flex-wrap gap-1">
+                                    <button type="button" onclick="applyStudioThemePreset('#0B1F3A','#FACC15','#FAF8F5')" class="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"><span class="h-2.5 w-2.5 rounded-full" style="background:#0B1F3A"></span>Royal Navy</button>
+                                    <button type="button" onclick="applyStudioThemePreset('#1C1917','#C59B76','#FAF8F5')" class="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"><span class="h-2.5 w-2.5 rounded-full" style="background:#C59B76"></span>Alabaster</button>
+                                    <button type="button" onclick="applyStudioThemePreset('#132A24','#6EE7B7','#F6FAF8')" class="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"><span class="h-2.5 w-2.5 rounded-full" style="background:#132A24"></span>Sage Clinical</button>
+                                    <button type="button" onclick="applyStudioThemePreset('#3B1D14','#F59E0B','#FFFBF5')" class="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"><span class="h-2.5 w-2.5 rounded-full" style="background:#3B1D14"></span>Terracotta</button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-1.5 border-t border-sand-200/80 pt-2">
+                                <button type="button" onclick="applyVisualStyleToAllSlides()" class="btn btn-xs rounded-xl border border-sand-300 bg-white text-[10px] font-bold text-charcoal hover:bg-sand-100">
+                                    Terapkan ke 9 Slide
+                                </button>
+                                <button type="button" onclick="resetSlideVisualStyle()" class="btn btn-xs rounded-xl border border-sand-300 bg-white text-[10px] font-bold text-charcoal-subtle hover:bg-sand-100">
+                                    Reset Style Slide
+                                </button>
+                            </div>
+                        </div>
+                    </details>
+
+                    <!-- FAQ 3: Prompt Visual AI & Media -->
+                    <details id="faqInspPrompt" class="studio-faq overflow-hidden rounded-xl border border-sand-300/75 bg-white/75">
+                        <summary class="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-xs font-bold text-charcoal transition hover:bg-white">
+                            <span class="flex items-center gap-2">
+                                <i data-lucide="sparkles" class="h-3.5 w-3.5 text-amber-600"></i>
+                                <span>Prompt Visual AI &amp; Media</span>
+                            </span>
+                            <i data-lucide="chevron-down" class="studio-faq-chevron h-3.5 w-3.5 text-charcoal-subtle transition-transform duration-200"></i>
+                        </summary>
+                        <div class="space-y-3 border-t border-sand-200/80 p-3 text-xs">
+                            <div class="grid grid-cols-2 gap-2">
+                                <button id="btnInspRegenAI" type="button" onclick="regenerateSingleSlideImage(feedStudioState.selectedIndex)"
+                                        class="btn btn-xs h-8 gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
+                                    <i data-lucide="sparkles" class="h-3.5 w-3.5 text-amber-600"></i>
+                                    <span>Generate AI (1)</span>
+                                </button>
+                                <label class="btn btn-xs h-8 cursor-pointer gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
+                                    <i data-lucide="upload" class="h-3.5 w-3.5 text-sage"></i>
+                                    <span>Upload Foto</span>
+                                    <input type="file" accept="image/*" onchange="uploadCustomSlidePhoto(event)" class="hidden" />
+                                </label>
+                            </div>
+
+                            <div class="space-y-2 rounded-xl border border-sand-300/80 p-2.5 glass-recessed">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label for="inspImagePrompt" class="eyebrow text-[10px] text-charcoal">Prompt Visual AI</label>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" onclick="copySlideImagePrompt(feedStudioState.selectedIndex)"
+                                                class="text-[11px] font-bold text-sage hover:underline">Copy</button>
+                                        <button type="button" onclick="clearSlideImage(feedStudioState.selectedIndex)"
+                                                class="text-[11px] font-bold text-charcoal-subtle hover:text-red-600"
+                                                title="Kosongkan gambar untuk melihat prompt blueprint di kanvas">Reset Img</button>
+                                    </div>
+                                </div>
+                                <textarea id="inspImagePrompt" rows="3"
+                                          oninput="updateSelectedSlideField('imagePrompt', this.value)"
+                                          class="textarea textarea-bordered w-full rounded-xl bg-white font-mono text-[11px] leading-snug"
+                                          placeholder="Tulis atau edit deskripsi foto editorial 4:5 (tanpa teks)..."></textarea>
+                                <div class="flex flex-wrap gap-1">
+                                    <button type="button" onclick="appendPromptStyle('natural sunlit editorial photography, warm alabaster tones, crisp depth of field')"
+                                            class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Daylight</button>
+                                    <button type="button" onclick="appendPromptStyle('luxury studio lighting, soft rim light, refined commercial aesthetic')"
+                                            class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Luxury</button>
+                                    <button type="button" onclick="appendPromptStyle('cinematic 35mm film grain, dramatic shadows, shallow depth of field')"
+                                            class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Cinematic</button>
+                                    <button type="button" onclick="appendPromptStyle('clean minimal architectural composition, uncluttered negative space')"
+                                            class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Minimal</button>
+                                    <button type="button" onclick="appendPromptStyle('modern clinical healthcare campus photography, bright professional atmosphere')"
+                                            class="rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100">+ Kampus/Medis</button>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+
+                    <!-- FAQ 4: Visual Grading & Framing -->
+                    <details id="faqInspGrading" class="studio-faq overflow-hidden rounded-xl border border-sand-300/75 bg-white/75">
+                        <summary class="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-xs font-bold text-charcoal transition hover:bg-white">
+                            <span class="flex items-center gap-2">
+                                <i data-lucide="sliders" class="h-3.5 w-3.5 text-charcoal-muted"></i>
+                                <span>Visual Grading &amp; Framing</span>
+                            </span>
+                            <i data-lucide="chevron-down" class="studio-faq-chevron h-3.5 w-3.5 text-charcoal-subtle transition-transform duration-200"></i>
+                        </summary>
+                        <div class="space-y-3 border-t border-sand-200/80 p-3 text-xs">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                        <span>Overlay</span><span id="inspOverlayVal" class="font-mono text-charcoal-subtle">55%</span>
+                                    </div>
+                                    <input id="inspOverlayRange" type="range" min="15" max="88" value="55" oninput="updateSelectedSlideField('overlayOpacity', Number(this.value))" class="range range-xs range-primary" />
+                                </div>
+                                <div>
+                                    <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                        <span>Font Scale</span><span id="inspScaleVal" class="font-mono text-charcoal-subtle">100%</span>
+                                    </div>
+                                    <input id="inspScaleRange" type="range" min="80" max="125" value="100" oninput="updateSelectedSlideField('fontScale', Number(this.value))" class="range range-xs range-accent" />
+                                </div>
+                                <div>
+                                    <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                        <span>Brightness</span><span id="inspBrightnessVal" class="font-mono text-charcoal-subtle">100%</span>
+                                    </div>
+                                    <input id="inspBrightnessRange" type="range" min="75" max="130" value="100" oninput="updateSelectedSlideField('imageBrightness', Number(this.value))" class="range range-xs" />
+                                </div>
+                                <div>
+                                    <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                        <span>Contrast</span><span id="inspContrastVal" class="font-mono text-charcoal-subtle">100%</span>
+                                    </div>
+                                    <input id="inspContrastRange" type="range" min="80" max="135" value="100" oninput="updateSelectedSlideField('imageContrast', Number(this.value))" class="range range-xs" />
+                                </div>
+                                <div>
+                                    <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                        <span>BG Blur</span><span id="inspBlurVal" class="font-mono text-charcoal-subtle">0px</span>
+                                    </div>
+                                    <input id="inspBlurRange" type="range" min="0" max="6" step="1" value="0" oninput="updateSelectedSlideField('imageBlur', Number(this.value))" class="range range-xs" />
+                                </div>
+                                <div>
+                                    <div class="mb-1 flex items-center justify-between text-[11px] font-bold text-charcoal">
+                                        <span>Img Zoom</span><span id="inspZoomVal" class="font-mono text-charcoal-subtle">100%</span>
+                                    </div>
+                                    <input id="inspZoomRange" type="range" min="100" max="135" value="100" oninput="updateSelectedSlideField('imageZoom', Number(this.value))" class="range range-xs" />
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2 pt-1">
+                                <div>
+                                    <label for="inspImageFilter" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Color Grading</label>
+                                    <select id="inspImageFilter" onchange="updateSelectedSlideField('imageFilter', this.value)" class="select select-bordered select-xs w-full rounded-lg bg-white text-[11px] font-bold">
+                                        <option value="none">Natural</option>
+                                        <option value="warm">Warm Editorial</option>
+                                        <option value="cool">Cool Clinical</option>
+                                        <option value="contrast">High Contrast</option>
+                                        <option value="matte">Soft Matte</option>
+                                        <option value="bw">B&amp;W Luxury</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="inspImagePos" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Focal Frame</label>
+                                    <select id="inspImagePos" onchange="updateSelectedSlideField('imagePosition', this.value)" class="select select-bordered select-xs w-full rounded-lg bg-white text-[11px] font-bold">
+                                        <option value="50% 50%">Center</option>
+                                        <option value="50% 20%">Top Focus</option>
+                                        <option value="50% 80%">Bottom Focus</option>
+                                        <option value="20% 50%">Left Focus</option>
+                                        <option value="80% 50%">Right Focus</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between gap-2 border-t border-sand-200/80 pt-2">
+                                <span class="eyebrow text-[10px] text-charcoal-subtle">Perataan Teks</span>
+                                <div class="join">
+                                    <button type="button" onclick="updateSelectedSlideField('textAlign', 'left')" class="btn btn-xs join-item border-sand-300 bg-white px-2 text-charcoal" title="Rata Kiri"><i data-lucide="align-left" class="h-3 w-3"></i></button>
+                                    <button type="button" onclick="updateSelectedSlideField('textAlign', 'center')" class="btn btn-xs join-item border-sand-300 bg-white px-2 text-charcoal" title="Rata Tengah"><i data-lucide="align-center" class="h-3 w-3"></i></button>
+                                    <button type="button" onclick="updateSelectedSlideField('textAlign', 'right')" class="btn btn-xs join-item border-sand-300 bg-white px-2 text-charcoal" title="Rata Kanan"><i data-lucide="align-right" class="h-3 w-3"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+
+                    <!-- FAQ 5: Caption & Hashtags -->
+                    <details id="faqInspCaption" class="studio-faq overflow-hidden rounded-xl border border-sand-300/75 bg-white/75">
+                        <summary class="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-xs font-bold text-charcoal transition hover:bg-white">
+                            <span class="flex items-center gap-2">
+                                <i data-lucide="file-text" class="h-3.5 w-3.5 text-sage"></i>
+                                <span>Caption &amp; Hashtags</span>
+                            </span>
+                            <i data-lucide="chevron-down" class="studio-faq-chevron h-3.5 w-3.5 text-charcoal-subtle transition-transform duration-200"></i>
+                        </summary>
+                        <div class="space-y-2.5 border-t border-sand-200/80 p-3 text-xs">
                             <div>
-                                <label for="inspImagePos" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Focal Frame</label>
-                                <select id="inspImagePos" onchange="updateSelectedSlideField('imagePosition', this.value)" class="select select-bordered select-xs w-full rounded-lg bg-white text-[11px] font-bold">
-                                    <option value="50% 50%">Center</option>
-                                    <option value="50% 20%">Top Focus</option>
-                                    <option value="50% 80%">Bottom Focus</option>
-                                    <option value="20% 50%">Left Focus</option>
-                                    <option value="80% 50%">Right Focus</option>
-                                </select>
+                                <div class="mb-1 flex items-center justify-between">
+                                    <label for="inspCaption" class="eyebrow text-[10px] text-charcoal-subtle">Instagram Caption</label>
+                                    <button type="button" onclick="copySelectedCaption()" class="text-[11px] font-bold text-sage hover:underline">Copy</button>
+                                </div>
+                                <textarea id="inspCaption" rows="3" oninput="updateSelectedSlideField('caption', this.value)" class="textarea textarea-bordered w-full rounded-xl bg-white text-xs"></textarea>
+                            </div>
+                            <div>
+                                <label for="inspHashtags" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Hashtags</label>
+                                <input id="inspHashtags" type="text" oninput="updateSelectedSlideField('hashtags', this.value)" class="input input-bordered input-sm w-full rounded-xl bg-white text-xs text-sage" />
                             </div>
                         </div>
+                    </details>
 
-                        <div class="flex items-center justify-between gap-2 border-t border-sand-200/80 pt-2">
-                            <span class="eyebrow text-[10px] text-charcoal-subtle">Perataan Teks</span>
-                            <div class="join">
-                                <button type="button" onclick="updateSelectedSlideField('textAlign', 'left')" class="btn btn-xs join-item border-sand-300 bg-white px-2 text-charcoal" title="Rata Kiri"><i data-lucide="align-left" class="h-3 w-3"></i></button>
-                                <button type="button" onclick="updateSelectedSlideField('textAlign', 'center')" class="btn btn-xs join-item border-sand-300 bg-white px-2 text-charcoal" title="Rata Tengah"><i data-lucide="align-center" class="h-3 w-3"></i></button>
-                                <button type="button" onclick="updateSelectedSlideField('textAlign', 'right')" class="btn btn-xs join-item border-sand-300 bg-white px-2 text-charcoal" title="Rata Kanan"><i data-lucide="align-right" class="h-3 w-3"></i></button>
-                            </div>
-                        </div>
-
-                        <!-- Quick Theme Presets -->
-                        <div class="space-y-1.5 border-t border-sand-200/80 pt-2">
-                            <span class="eyebrow block text-[10px] text-charcoal-subtle">Quick Brand Palette</span>
-                            <div class="flex flex-wrap gap-1">
-                                <button type="button" onclick="applyStudioThemePreset('#0B1F3A','#FACC15','#FAF8F5')" class="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"><span class="h-2.5 w-2.5 rounded-full" style="background:#0B1F3A"></span>Royal Navy</button>
-                                <button type="button" onclick="applyStudioThemePreset('#1C1917','#C59B76','#FAF8F5')" class="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"><span class="h-2.5 w-2.5 rounded-full" style="background:#C59B76"></span>Alabaster</button>
-                                <button type="button" onclick="applyStudioThemePreset('#132A24','#6EE7B7','#F6FAF8')" class="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"><span class="h-2.5 w-2.5 rounded-full" style="background:#132A24"></span>Sage Clinical</button>
-                                <button type="button" onclick="applyStudioThemePreset('#3B1D14','#F59E0B','#FFFBF5')" class="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white px-2 py-0.5 text-[10px] font-bold text-charcoal hover:bg-sand-100"><span class="h-2.5 w-2.5 rounded-full" style="background:#3B1D14"></span>Terracotta</button>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-1.5 border-t border-sand-200/80 pt-2">
-                            <button type="button" onclick="applyVisualStyleToAllSlides()" class="btn btn-xs rounded-xl border border-sand-300 bg-white text-[10px] font-bold text-charcoal hover:bg-sand-100">
-                                Terapkan ke 9 Slide
-                            </button>
-                            <button type="button" onclick="resetSlideVisualStyle()" class="btn btn-xs rounded-xl border border-sand-300 bg-white text-[10px] font-bold text-charcoal-subtle hover:bg-sand-100">
-                                Reset Style Slide
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="space-y-2.5 text-xs">
-                        <div>
-                            <label for="inspBadge" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Badge</label>
-                            <input id="inspBadge" type="text" oninput="updateSelectedSlideField('badge', this.value)" class="input input-bordered input-sm w-full rounded-xl bg-white font-bold" />
-                        </div>
-                        <div>
-                            <label for="inspHeadline" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Headline</label>
-                            <textarea id="inspHeadline" rows="2" oninput="updateSelectedSlideField('headline', this.value)" class="textarea textarea-bordered w-full rounded-xl bg-white text-xs font-extrabold"></textarea>
-                        </div>
-                        <div>
-                            <label for="inspSubheadline" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Subheadline</label>
-                            <textarea id="inspSubheadline" rows="2" oninput="updateSelectedSlideField('subheadline', this.value)" class="textarea textarea-bordered w-full rounded-xl bg-white text-xs"></textarea>
-                        </div>
-                        <div>
-                            <label for="inspCta" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">CTA Label</label>
-                            <input id="inspCta" type="text" oninput="updateSelectedSlideField('cta', this.value)" class="input input-bordered input-sm w-full rounded-xl bg-white font-bold" />
-                        </div>
-                        <div>
-                            <div class="mb-1 flex items-center justify-between">
-                                <label for="inspCaption" class="eyebrow text-[10px] text-charcoal-subtle">Instagram Caption</label>
-                                <button type="button" onclick="copySelectedCaption()" class="text-[11px] font-bold text-sage hover:underline">Copy</button>
-                            </div>
-                            <textarea id="inspCaption" rows="3" oninput="updateSelectedSlideField('caption', this.value)" class="textarea textarea-bordered w-full rounded-xl bg-white text-xs"></textarea>
-                        </div>
-                        <div>
-                            <label for="inspHashtags" class="eyebrow mb-1 block text-[10px] text-charcoal-subtle">Hashtags</label>
-                            <input id="inspHashtags" type="text" oninput="updateSelectedSlideField('hashtags', this.value)" class="input input-bordered input-sm w-full rounded-xl bg-white text-xs text-sage" />
-                        </div>
-                    </div>
-
-                    <div class="border-t border-sand-200 pt-2">
+                    <div class="pt-1">
                         <button type="button" onclick="exportSingleSlidePNG(feedStudioState.selectedIndex)" class="btn btn-sm btn-charcoal-luxury w-full gap-1.5">
                             <i data-lucide="image-down" class="h-4 w-4 text-amber-300"></i>
                             <span>Export PNG (1080×1350)</span>
@@ -749,65 +856,90 @@
                     </div>
                 </div>
 
-                <!-- TAB 3: MOTION FEED SKILL & ANIMATED EXPORT -->
-                <div id="rightTabMotion" class="hidden flex-1 space-y-4 overflow-y-auto p-4 text-xs">
-                    <div class="border-b border-sand-200 pb-3">
+                <!-- TAB 3: MOTION FEED SKILL & ANIMATED EXPORT (FAQ-Style Accordions) -->
+                <div id="rightTabMotion" class="hidden flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
+                    <div class="border-b border-sand-200 pb-2.5">
                         <div id="motionSlideTag" class="eyebrow text-[10px] text-sage">SLIDE 01 · HERO HOOK</div>
-                        <h3 class="text-sm font-extrabold text-charcoal">Motion Feed Studio &amp; Skill</h3>
-                        <p class="text-[11px] text-charcoal-subtle">Koreografi animasi 4:5 live preview &amp; export WebM/GIF.</p>
+                        <h3 class="text-sm font-extrabold text-charcoal">Motion Feed Studio</h3>
                     </div>
 
-                    <div class="space-y-2 rounded-2xl p-3 glass-recessed">
-                        <label for="motionSlidePreset" class="eyebrow block text-[10px] text-charcoal-subtle">Preset Koreografi Slide Terpilih</label>
-                        <select id="motionSlidePreset" onchange="updateSlideMotionPreset(this.value)" class="select select-bordered select-sm w-full rounded-xl bg-white text-xs font-bold">
-                            {% for mp in motion_presets %}
-                            <option value="{{ mp.key }}">{{ mp.label }} ({{ mp.badge }})</option>
-                            {% endfor %}
-                        </select>
-                        <button type="button" onclick="applyMotionToAllSlides()" class="btn btn-xs w-full rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
-                            Terapkan Preset Ini ke Semua 9 Slide
-                        </button>
-                    </div>
-
-                    <div class="space-y-2 rounded-2xl p-3 glass-recessed">
-                        <div class="flex items-center justify-between font-bold text-charcoal">
-                            <span>Durasi Loop</span>
-                            <span id="motionDurationVal" class="font-mono text-sage">4.0s</span>
+                    <details id="faqMotionPreset" class="studio-faq overflow-hidden rounded-xl border border-sand-300/75 bg-white/75" open>
+                        <summary class="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-xs font-bold text-charcoal transition hover:bg-white">
+                            <span class="flex items-center gap-2">
+                                <i data-lucide="clapperboard" class="h-3.5 w-3.5 text-amber-600"></i>
+                                <span>Preset &amp; Timing Loop</span>
+                            </span>
+                            <i data-lucide="chevron-down" class="studio-faq-chevron h-3.5 w-3.5 text-charcoal-subtle transition-transform duration-200"></i>
+                        </summary>
+                        <div class="space-y-3 border-t border-sand-200/80 p-3">
+                            <div class="space-y-2">
+                                <label for="motionSlidePreset" class="eyebrow block text-[10px] text-charcoal-subtle">Preset Koreografi Slide</label>
+                                <select id="motionSlidePreset" onchange="updateSlideMotionPreset(this.value)" class="select select-bordered select-sm w-full rounded-xl bg-white text-xs font-bold">
+                                    {% for mp in motion_presets %}
+                                    <option value="{{ mp.key }}">{{ mp.label }} ({{ mp.badge }})</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="button" onclick="applyMotionToAllSlides()" class="btn btn-xs w-full rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100">
+                                    Terapkan Preset Ini ke Semua 9 Slide
+                                </button>
+                            </div>
+                            <div class="space-y-2 border-t border-sand-200/80 pt-2">
+                                <div class="flex items-center justify-between font-bold text-charcoal">
+                                    <span>Durasi Loop</span>
+                                    <span id="motionDurationVal" class="font-mono text-sage">4.0s</span>
+                                </div>
+                                <input id="motionDurationRange" type="range" min="2.5" max="6.0" step="0.5" value="4.0"
+                                       oninput="updateMotionGlobalTiming(this.value, null)" class="range range-xs range-accent" />
+                                <label class="flex cursor-pointer items-center justify-between pt-1">
+                                    <span class="font-semibold text-charcoal">Loop Berulang (iPhone &amp; Canvas)</span>
+                                    <input id="motionLoopToggle" type="checkbox" checked onchange="updateMotionGlobalTiming(null, this.checked)" class="toggle toggle-xs toggle-success" />
+                                </label>
+                            </div>
                         </div>
-                        <input id="motionDurationRange" type="range" min="2.5" max="6.0" step="0.5" value="4.0"
-                               oninput="updateMotionGlobalTiming(this.value, null)" class="range range-xs range-accent" />
-                        <label class="flex cursor-pointer items-center justify-between pt-1">
-                            <span class="font-semibold text-charcoal">Loop Berulang (iPhone &amp; Canvas)</span>
-                            <input id="motionLoopToggle" type="checkbox" checked onchange="updateMotionGlobalTiming(null, this.checked)" class="toggle toggle-xs toggle-success" />
-                        </label>
-                    </div>
+                    </details>
 
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <label for="motionDirectionInput" class="eyebrow text-[10px] text-charcoal-subtle">AI Motion Direction Prompt</label>
-                            <button type="button" onclick="generateAIMotionDirection()" class="btn btn-xs gap-1 rounded-xl bg-charcoal text-sand-50">
-                                <i data-lucide="sparkles" class="h-3 w-3 text-amber-300"></i>Generate AI Motion
-                            </button>
+                    <details id="faqMotionAI" class="studio-faq overflow-hidden rounded-xl border border-sand-300/75 bg-white/75">
+                        <summary class="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-xs font-bold text-charcoal transition hover:bg-white">
+                            <span class="flex items-center gap-2">
+                                <i data-lucide="sparkles" class="h-3.5 w-3.5 text-sage"></i>
+                                <span>AI Motion Direction</span>
+                            </span>
+                            <i data-lucide="chevron-down" class="studio-faq-chevron h-3.5 w-3.5 text-charcoal-subtle transition-transform duration-200"></i>
+                        </summary>
+                        <div class="space-y-2 border-t border-sand-200/80 p-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="motionDirectionInput" class="eyebrow text-[10px] text-charcoal-subtle">Arahan Kamera &amp; Teks</label>
+                                <button type="button" onclick="generateAIMotionDirection()" class="btn btn-xs gap-1 rounded-xl bg-charcoal text-sand-50">
+                                    <i data-lucide="sparkles" class="h-3 w-3 text-amber-300"></i>Generate AI Motion
+                                </button>
+                            </div>
+                            <textarea id="motionDirectionInput" rows="3" oninput="updateSelectedSlideField('motionDirection', this.value)"
+                                      class="textarea textarea-bordered w-full rounded-xl bg-white text-xs leading-relaxed"
+                                      placeholder="Arahan gerakan kamera & animasi teks slide ini..."></textarea>
                         </div>
-                        <textarea id="motionDirectionInput" rows="3" oninput="updateSelectedSlideField('motionDirection', this.value)"
-                                  class="textarea textarea-bordered w-full rounded-xl bg-white text-xs leading-relaxed"
-                                  placeholder="Arahan gerakan kamera & animasi teks slide ini..."></textarea>
-                    </div>
+                    </details>
 
-                    <div class="grid grid-cols-2 gap-2 border-t border-sand-200 pt-3">
-                        <button type="button" onclick="exportMotionWebM(feedStudioState.selectedIndex)" class="btn btn-sm btn-charcoal-luxury gap-1.5 text-xs">
-                            <i data-lucide="film" class="h-3.5 w-3.5 text-amber-300"></i>
-                            <span>Export WebM</span>
-                        </button>
-                        <button type="button" onclick="exportMotionGIF(feedStudioState.selectedIndex)" class="btn btn-sm gap-1.5 rounded-full border border-sand-300 bg-white text-xs font-bold text-charcoal hover:bg-sand-100">
-                            <i data-lucide="file-video" class="h-3.5 w-3.5 text-sage"></i>
-                            <span>Export GIF</span>
-                        </button>
-                    </div>
-
-                    <details class="rounded-2xl p-3 glass-recessed">
-                        <summary class="cursor-pointer font-bold text-charcoal">Aturan Motion Feed Skill</summary>
-                        <pre class="mt-2 max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[10px] text-charcoal-muted">{{ motion_skill_excerpt }}</pre>
+                    <details id="faqMotionExport" class="studio-faq overflow-hidden rounded-xl border border-sand-300/75 bg-white/75">
+                        <summary class="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-xs font-bold text-charcoal transition hover:bg-white">
+                            <span class="flex items-center gap-2">
+                                <i data-lucide="film" class="h-3.5 w-3.5 text-charcoal-muted"></i>
+                                <span>Export Video &amp; Aturan Skill</span>
+                            </span>
+                            <i data-lucide="chevron-down" class="studio-faq-chevron h-3.5 w-3.5 text-charcoal-subtle transition-transform duration-200"></i>
+                        </summary>
+                        <div class="space-y-3 border-t border-sand-200/80 p-3">
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" onclick="exportMotionWebM(feedStudioState.selectedIndex)" class="btn btn-sm btn-charcoal-luxury gap-1.5 text-xs">
+                                    <i data-lucide="film" class="h-3.5 w-3.5 text-amber-300"></i>
+                                    <span>Export WebM</span>
+                                </button>
+                                <button type="button" onclick="exportMotionGIF(feedStudioState.selectedIndex)" class="btn btn-sm gap-1.5 rounded-full border border-sand-300 bg-white text-xs font-bold text-charcoal hover:bg-sand-100">
+                                    <i data-lucide="file-video" class="h-3.5 w-3.5 text-sage"></i>
+                                    <span>Export GIF</span>
+                                </button>
+                            </div>
+                            <pre class="max-h-40 overflow-auto whitespace-pre-wrap rounded-xl border border-sand-200 bg-sand-50/70 p-2 font-mono text-[10px] text-charcoal-muted">{{ motion_skill_excerpt }}</pre>
+                        </div>
                     </details>
                 </div>
             </aside>
@@ -1098,8 +1230,8 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{% static 'portal/js/feed_studio_styles.js' %}?v=20261215_v9"></script>
-<script src="{% static 'portal/js/feed_studio.js' %}?v=20261215_v9"></script>
+<script src="{% static 'portal/js/feed_studio_styles.js' %}?v=20261215_v10"></script>
+<script src="{% static 'portal/js/feed_studio.js' %}?v=20261215_v10"></script>
 <script>
     document.querySelectorAll('#sidebarMenu a').forEach(function (link) {
         link.addEventListener('click', function () {
