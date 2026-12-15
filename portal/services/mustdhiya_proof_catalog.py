@@ -292,6 +292,11 @@ PARTNER_LOGOS = [
 
 MEDIA_AND_COMPETITION_HIGHLIGHTS = [
     {
+        'title': 'Surat Rekomendasi Resmi BRIDA Kaltim — RIIM Startup BRIN 2026',
+        'category': 'Rekomendasi Resmi Pemerintah · TTE BSrE/BSSN',
+        'static_path': 'portal/media_proof/prestations/sertif/surat_rekomendasi_brida_kaltim_riim_2026.png',
+    },
+    {
         'title': 'Juri Hackathon Nasional / Regional 2023',
         'category': 'Dewan Juri & Kepemimpinan',
         'static_path': 'portal/media_proof/prestations/ucapan/JuriHackathon2023.png',
@@ -388,6 +393,24 @@ def _scan_bimbel_proofs(subfolder: str, year_label: str) -> list[dict]:
     return items
 
 
+BRIDA_RECOMMENDATION = {
+    'title': 'Surat Rekomendasi Resmi RIIM Startup BRIDA — BRIN 2026',
+    'letter_number': '000.9.2/2010/II/Litbang/2026',
+    'date_label': '24 November 2026',
+    'issuer': 'BRIDA / Balitbangda Provinsi Kalimantan Timur',
+    'signatory': 'Dr.M. Ir. H. Fitriansyah, S.T., M.M. (Kepala Badan · Pembina Utama Madya)',
+    'signature_verify': 'TTE Sertifikat Elektronik BSrE · BSSN',
+    'startup_name': 'PT MUSTDHIYA TEKNOLOGI INDONESIA',
+    'product_name': 'Digital Department as a Service (DDaaS) & AI Operating Platform',
+    'program_name': 'Skema Pendanaan RIIM Startup kategori RIIM Startup BRIDA — BRIN TA 2026',
+    'static_path': 'portal/media_proof/prestations/sertif/surat_rekomendasi_brida_kaltim_riim_2026.png',
+    'privacy_note': (
+        'NIK dan nomor kontak pribadi disamarkan untuk keamanan privasi publik; '
+        'dokumen PDF TTE BSrE/BSSN asli tersedia untuk verifikasi mitra & investor.'
+    ),
+}
+
+
 def _scan_certificates() -> list[dict]:
     """Mengambil daftar sertifikat keahlian dan penghargaan yang tersedia di static."""
     directory = MEDIA_PROOF_ROOT / 'prestations' / 'sertif'
@@ -400,12 +423,21 @@ def _scan_certificates() -> list[dict]:
         is_pdf = file_path.suffix.lower() == '.pdf'
         if not is_pdf and file_path.suffix.lower() not in {'.png', '.jpg', '.jpeg'}:
             continue
-        clean_title = file_path.stem.replace('serti', 'Sertifikat Kompetensi #')
+        if file_path.stem == 'surat_rekomendasi_brida_kaltim_riim_2026':
+            clean_title = 'Surat Rekomendasi BRIDA Kaltim (RIIM BRIN 2026)'
+            priority = 0
+        else:
+            clean_title = file_path.stem.replace('serti', 'Sertifikat Kompetensi #')
+            priority = 1
         items.append({
             'title': clean_title,
             'is_pdf': is_pdf,
             'static_path': f'portal/media_proof/prestations/sertif/{file_path.name}',
+            '_priority': priority,
         })
+    items.sort(key=lambda row: (row['_priority'], row['title']))
+    for row in items:
+        row.pop('_priority', None)
     return items
 
 
@@ -517,4 +549,5 @@ def get_proof_and_revenue_context(active_tenants=None) -> dict:
         'media_highlights': MEDIA_AND_COMPETITION_HIGHLIGHTS,
         'student_portfolios': STUDENT_PORTFOLIO_SHOWCASE,
         'certificates': certificates,
+        'brida_recommendation': BRIDA_RECOMMENDATION,
     }

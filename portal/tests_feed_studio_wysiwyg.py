@@ -196,3 +196,17 @@ class FeedStudioWysiwygTests(TestCase):
         studio_html = resp_studio.content.decode('utf-8')
         for marker in ('id="setupModal"', 'modal-scroll-shell', 'modal-scroll-body'):
             self.assertIn(marker, studio_html)
+
+    def test_brida_recommendation_showcase_rendered_and_pii_protected(self):
+        for path in ('/', '/portofolio-bukti-tf/'):
+            resp = self.client.get(path)
+            self.assertEqual(resp.status_code, 200)
+            html = resp.content.decode('utf-8')
+            self.assertIn('000.9.2/2010/II/Litbang/2026', html)
+            self.assertIn('surat_rekomendasi_brida_kaltim_riim_2026.png', html)
+            self.assertIn('RIIM Startup BRIDA', html)
+            self.assertNotIn('6472061012030003', html)
+            self.assertIsNone(
+                EMOJI_RE.search(html),
+                f'Halaman {path} tidak boleh mengandung emoji.',
+            )

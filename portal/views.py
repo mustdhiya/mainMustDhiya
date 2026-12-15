@@ -165,6 +165,7 @@ def landing_page_view(request):
         'partner_logos': proof_context['partner_logos'],
         'bimbel_highlights': proof_context['bimbel_2025_proofs'][:4] + proof_context['bimbel_2024_proofs'][:2],
         'media_highlights': proof_context['media_highlights'][:4],
+        'brida_recommendation': proof_context['brida_recommendation'],
     }
     return render(request, 'portal/landing.html', context)
 

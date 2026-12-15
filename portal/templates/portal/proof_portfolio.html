@@ -74,9 +74,9 @@
                     <span class="badge badge-sm border border-emerald-400/40 bg-emerald-500/20 px-3 py-2.5 font-mono text-[11px] font-bold text-emerald-200">
                         Verified Financial &amp; Delivery Proof
                     </span>
-                    <span class="badge badge-sm border border-amber-300/35 bg-amber-400/15 px-3 py-2.5 font-mono text-[11px] text-amber-200">
-                        NIB 1609260063203 · Binaan BRIDA Kaltim
-                    </span>
+                    <a href="#rekomendasi-brida" class="badge badge-sm border border-amber-300/45 bg-amber-400/15 px-3 py-2.5 font-mono text-[11px] text-amber-200 transition hover:bg-amber-400/25">
+                        Rekomendasi Resmi BRIDA Kaltim · RIIM BRIN 2026
+                    </a>
                 </div>
 
                 <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
@@ -281,6 +281,73 @@
 
     <!-- 4. INTERACTIVE FILTERABLE GALLERY (PROYEK, BUKTI TF, PORTOFOLIO, PRESTASI) -->
     <section id="galeri-bukti" class="mt-12 scroll-mt-24">
+        <!-- Spotlight Surat Rekomendasi BRIDA Kaltim (RIIM Startup BRIN 2026) -->
+        <div id="rekomendasi-brida" class="mb-10 scroll-mt-24 glass-elevated overflow-hidden rounded-3xl border border-sage/35 p-5 sm:p-7">
+            <div class="grid gap-6 lg:grid-cols-12 lg:items-center">
+                <div class="lg:col-span-4">
+                    <button type="button"
+                            onclick="openProofModal('{% static brida_recommendation.static_path %}', '{{ brida_recommendation.title|escapejs }}', 'No. {{ brida_recommendation.letter_number|escapejs }} · {{ brida_recommendation.date_label|escapejs }} · {{ brida_recommendation.signature_verify|escapejs }}', 'image')"
+                            class="group relative block w-full overflow-hidden rounded-2xl border border-sand-300/90 bg-white p-2 shadow-md transition hover:-translate-y-0.5 hover:border-sage hover:shadow-xl">
+                        <div class="relative aspect-[3/4] max-h-72 w-full overflow-hidden rounded-xl bg-sand-50">
+                            <img src="{% static brida_recommendation.static_path %}"
+                                 alt="{{ brida_recommendation.title }}"
+                                 loading="lazy"
+                                 class="h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.03]" />
+                            <span class="badge badge-xs absolute left-2.5 top-2.5 border border-white/70 bg-[#1C1917]/90 font-mono text-[9px] font-bold text-emerald-300 shadow">
+                                TTE BSrE · BSSN
+                            </span>
+                            <span class="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white/95 px-2.5 py-1 text-[10px] font-bold text-charcoal shadow">
+                                <i data-lucide="zoom-in" class="h-3 w-3 text-sage"></i>Klik Perbesar
+                            </span>
+                        </div>
+                    </button>
+                </div>
+                <div class="space-y-4 lg:col-span-8">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="badge badge-sm border border-sage/35 bg-sage-light px-3 py-2 font-mono text-[10px] font-bold text-sage">
+                            {{ brida_recommendation.issuer }}
+                        </span>
+                        <span class="badge badge-sm border border-amber-400/50 bg-amber-50 px-3 py-2 font-mono text-[10px] font-bold text-amber-900">
+                            {{ brida_recommendation.program_name }}
+                        </span>
+                    </div>
+                    <div>
+                        <p class="eyebrow text-sage">Kredensial Pemerintah Daerah &amp; Riset Nasional</p>
+                        <h2 class="mt-1 text-xl font-extrabold tracking-tight text-charcoal sm:text-2xl">
+                            {{ brida_recommendation.title }}
+                        </h2>
+                    </div>
+                    <dl class="grid gap-3 rounded-2xl border border-sand-300/75 bg-white/75 p-4 text-xs sm:grid-cols-2">
+                        <div class="min-w-0">
+                            <dt class="font-mono text-[10px] uppercase tracking-wider text-charcoal-subtle">Nomor Surat &amp; Tanggal</dt>
+                            <dd class="mt-0.5 font-mono font-bold text-charcoal">{{ brida_recommendation.letter_number }} · {{ brida_recommendation.date_label }}</dd>
+                        </div>
+                        <div class="min-w-0">
+                            <dt class="font-mono text-[10px] uppercase tracking-wider text-charcoal-subtle">Pejabat Penandatangan</dt>
+                            <dd class="mt-0.5 font-semibold text-charcoal">{{ brida_recommendation.signatory }}</dd>
+                        </div>
+                        <div class="min-w-0">
+                            <dt class="font-mono text-[10px] uppercase tracking-wider text-charcoal-subtle">Startup &amp; Produk Riset</dt>
+                            <dd class="mt-0.5 font-bold text-sage">{{ brida_recommendation.startup_name }} — {{ brida_recommendation.product_name }}</dd>
+                        </div>
+                        <div class="min-w-0">
+                            <dt class="font-mono text-[10px] uppercase tracking-wider text-charcoal-subtle">Validasi Elektronik</dt>
+                            <dd class="mt-0.5 font-semibold text-charcoal">{{ brida_recommendation.signature_verify }}</dd>
+                        </div>
+                    </dl>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button type="button"
+                                onclick="openProofModal('{% static brida_recommendation.static_path %}', '{{ brida_recommendation.title|escapejs }}', 'No. {{ brida_recommendation.letter_number|escapejs }} · {{ brida_recommendation.date_label|escapejs }} · {{ brida_recommendation.signature_verify|escapejs }}', 'image')"
+                                class="btn btn-sm btn-charcoal-luxury rounded-full px-5 font-bold shadow">
+                            <i data-lucide="file-badge" class="h-4 w-4 text-amber-300"></i>
+                            <span>Perbesar Surat Resmi</span>
+                        </button>
+                        <span class="text-[11px] text-charcoal-subtle">{{ brida_recommendation.privacy_note }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
                 <p class="eyebrow text-sage">Galeri Interaktif &amp; Dokumentasi Visual</p>

@@ -146,9 +146,12 @@
             <div class="min-w-0 space-y-6 lg:col-span-7">
                 <!-- Institutional Credentials & Trust Badges -->
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="badge h-auto gap-1.5 border border-sand-300/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-charcoal shadow-sm">
-                        <i data-lucide="award" class="h-3.5 w-3.5 text-sage"></i>Binaan BRIDA Provinsi Kaltim
-                    </span>
+                    <button type="button"
+                            onclick="openLandingProofModal('{% static brida_recommendation.static_path %}', '{{ brida_recommendation.title|escapejs }}', 'No. {{ brida_recommendation.letter_number|escapejs }} · {{ brida_recommendation.date_label|escapejs }} · {{ brida_recommendation.signature_verify|escapejs }}', 'image')"
+                            class="badge h-auto cursor-pointer gap-1.5 border border-sage/50 bg-white/95 px-3 py-1.5 text-xs font-bold text-charcoal shadow-sm ring-1 ring-sage/20 transition hover:border-sage hover:bg-sage-light/60">
+                        <i data-lucide="award" class="h-3.5 w-3.5 text-sage"></i>
+                        <span>Rekomendasi Resmi BRIDA Kaltim · RIIM BRIN 2026</span>
+                    </button>
                     <span class="badge h-auto gap-1.5 border border-sand-300/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-charcoal shadow-sm">
                         <i data-lucide="graduation-cap" class="h-3.5 w-3.5 text-sand-800"></i>Inkubasi Bisnis FST UMKT
                     </span>
@@ -1062,6 +1065,87 @@
                     <i data-lucide="folder-open" class="h-4 w-4 text-amber-300"></i>
                     <span>Buka Halaman Lengkap ({{ revenue_summary.total_proof_files }} Struk &amp; {{ revenue_summary.certificate_count }} Sertifikat)</span>
                 </a>
+            </div>
+        </div>
+
+        <!-- Flagship Institutional Endorsement: Surat Rekomendasi BRIDA Kaltim -->
+        <div id="rekomendasi-brida" class="mt-8 glass-elevated overflow-hidden rounded-3xl border border-sage/35 p-5 sm:p-7">
+            <div class="grid gap-6 lg:grid-cols-12 lg:items-center">
+                <!-- Left: Clickable A4 Thumbnail Preview -->
+                <div class="lg:col-span-4">
+                    <button type="button"
+                            onclick="openLandingProofModal('{% static brida_recommendation.static_path %}', '{{ brida_recommendation.title|escapejs }}', 'No. {{ brida_recommendation.letter_number|escapejs }} · {{ brida_recommendation.date_label|escapejs }} · {{ brida_recommendation.signature_verify|escapejs }}', 'image')"
+                            class="group relative block w-full overflow-hidden rounded-2xl border border-sand-300/90 bg-white p-2 shadow-md transition hover:-translate-y-0.5 hover:border-sage hover:shadow-xl">
+                        <div class="relative aspect-[3/4] max-h-72 w-full overflow-hidden rounded-xl bg-sand-50">
+                            <img src="{% static brida_recommendation.static_path %}"
+                                 alt="{{ brida_recommendation.title }}"
+                                 loading="lazy"
+                                 class="h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.03]" />
+                            <span class="badge badge-xs absolute left-2.5 top-2.5 border border-white/70 bg-[#1C1917]/90 font-mono text-[9px] font-bold text-emerald-300 shadow">
+                                TTE BSrE · BSSN
+                            </span>
+                            <span class="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white/95 px-2.5 py-1 text-[10px] font-bold text-charcoal shadow">
+                                <i data-lucide="zoom-in" class="h-3 w-3 text-sage"></i>Klik Perbesar
+                            </span>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- Right: Executive Metadata & CTA -->
+                <div class="space-y-4 lg:col-span-8">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="badge badge-sm border border-sage/35 bg-sage-light px-3 py-2 font-mono text-[10px] font-bold text-sage">
+                            {{ brida_recommendation.issuer }}
+                        </span>
+                        <span class="badge badge-sm border border-amber-400/50 bg-amber-50 px-3 py-2 font-mono text-[10px] font-bold text-amber-900">
+                            RIIM Startup BRIDA · BRIN 2026
+                        </span>
+                    </div>
+
+                    <div>
+                        <p class="eyebrow text-sage">Rekomendasi Resmi Pemerintah Provinsi Kalimantan Timur</p>
+                        <h3 class="mt-1 text-xl font-extrabold tracking-tight text-charcoal sm:text-2xl">
+                            PT Mustdhiya Teknologi Indonesia Resmi Direkomendasikan BRIDA Kaltim untuk RIIM Startup BRIN 2026
+                        </h3>
+                    </div>
+
+                    <dl class="grid gap-3 rounded-2xl border border-sand-300/75 bg-white/75 p-4 text-xs sm:grid-cols-2">
+                        <div class="min-w-0">
+                            <dt class="font-mono text-[10px] uppercase tracking-wider text-charcoal-subtle">Nomor Surat &amp; Tanggal</dt>
+                            <dd class="mt-0.5 font-mono font-bold text-charcoal">{{ brida_recommendation.letter_number }} · {{ brida_recommendation.date_label }}</dd>
+                        </div>
+                        <div class="min-w-0">
+                            <dt class="font-mono text-[10px] uppercase tracking-wider text-charcoal-subtle">Pejabat Penandatangan</dt>
+                            <dd class="mt-0.5 font-semibold text-charcoal">{{ brida_recommendation.signatory }}</dd>
+                        </div>
+                        <div class="min-w-0">
+                            <dt class="font-mono text-[10px] uppercase tracking-wider text-charcoal-subtle">Produk Hasil Riset</dt>
+                            <dd class="mt-0.5 font-bold text-sage">{{ brida_recommendation.product_name }}</dd>
+                        </div>
+                        <div class="min-w-0">
+                            <dt class="font-mono text-[10px] uppercase tracking-wider text-charcoal-subtle">Verifikasi Dokumen</dt>
+                            <dd class="mt-0.5 font-semibold text-charcoal">{{ brida_recommendation.signature_verify }}</dd>
+                        </div>
+                    </dl>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <button type="button"
+                                onclick="openLandingProofModal('{% static brida_recommendation.static_path %}', '{{ brida_recommendation.title|escapejs }}', 'No. {{ brida_recommendation.letter_number|escapejs }} · {{ brida_recommendation.date_label|escapejs }} · {{ brida_recommendation.signature_verify|escapejs }}', 'image')"
+                                class="btn btn-sm btn-charcoal-luxury rounded-full px-5 font-bold shadow">
+                            <i data-lucide="file-badge" class="h-4 w-4 text-amber-300"></i>
+                            <span>Lihat Surat Rekomendasi</span>
+                        </button>
+                        <a href="{% url 'portal:proof_portfolio' %}#rekomendasi-brida"
+                           class="btn btn-sm rounded-full border border-sand-300 bg-white px-4 font-bold text-charcoal hover:bg-sand-100">
+                            <i data-lucide="award" class="h-4 w-4 text-sage"></i>
+                            <span>Arsip Sertifikat &amp; Bukti</span>
+                        </a>
+                    </div>
+
+                    <p class="text-[11px] leading-relaxed text-charcoal-subtle">
+                        <i data-lucide="shield-check" class="mr-1 inline h-3.5 w-3.5 text-sage"></i>{{ brida_recommendation.privacy_note }}
+                    </p>
+                </div>
             </div>
         </div>
 
