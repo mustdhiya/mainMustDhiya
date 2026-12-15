@@ -843,24 +843,24 @@
 <!-- MODAL: BUSINESS & MARKETING DNA CONFIGURATION (Before Assignment)      -->
 <!-- ====================================================================== -->
 <dialog id="businessConfigModal" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box modal-luxury max-w-2xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
-        <div class="champagne-ribbon h-1.5 w-full"></div>
+    <div class="modal-box modal-luxury modal-scroll-shell flex max-h-[92dvh] sm:max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
 
         <!-- Modal Header -->
-        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
             <div class="flex min-w-0 items-center gap-3">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-sand-300 bg-white p-1.5 shadow-sm">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-sand-300 bg-white p-1.5 shadow-sm sm:h-11 sm:w-11">
                     <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
                 </span>
                 <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span class="eyebrow text-[10px] text-sand-700">Langkah Awal Sebelum Penugasan</span>
-                        <span class="badge badge-xs border-0 bg-sage-light font-mono text-[10px] font-semibold text-sage">Shared Memory Karyawan &amp; AI</span>
+                        <span class="badge badge-xs shrink-0 border-0 bg-sage-light font-mono text-[10px] font-semibold text-sage">Shared Memory Karyawan &amp; AI</span>
                     </div>
-                    <h3 class="mt-0.5 truncate text-lg font-extrabold text-charcoal sm:text-xl">Konfigurasi Bisnis &amp; Panduan Konten</h3>
+                    <h3 class="mt-0.5 leading-tight text-base font-extrabold text-charcoal sm:text-lg">Konfigurasi Bisnis &amp; Panduan Konten</h3>
                 </div>
             </div>
-            <form method="dialog">
+            <form method="dialog" class="shrink-0">
                 <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
                     <i data-lucide="x" class="h-4 w-4"></i>
                 </button>
@@ -868,11 +868,11 @@
         </div>
 
         <!-- Modal Form Body -->
-        <form method="post" action="{% url 'portal:update_business_config' %}" class="flex flex-col">
+        <form method="post" action="{% url 'portal:update_business_config' %}" class="flex min-h-0 flex-1 flex-col overflow-hidden">
             {% csrf_token %}
             <input type="hidden" name="tenant_slug" value="{{ active_tenant.slug }}">
 
-            <div class="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+            <div class="modal-scroll-body min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4 sm:px-6">
                 <!-- Info Banner -->
                 <div class="flex items-start gap-2.5 rounded-2xl border border-sand-300/90 bg-white/85 px-3.5 py-2.5 text-xs text-charcoal-muted">
                     <i data-lucide="sparkles" class="mt-0.5 h-4 w-4 shrink-0 text-amber-600"></i>
@@ -897,9 +897,9 @@
                         </label>
                     </div>
                     <label class="form-control w-full">
-                        <span class="label-text mb-1 flex items-center justify-between text-xs font-bold text-charcoal">
+                        <span class="label-text mb-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs font-bold text-charcoal">
                             <span>Deskripsi Bisnis, Produk/Layanan Utama &amp; Keunggulan (USP)</span>
-                            <span class="font-mono text-[10px] font-normal text-charcoal-subtle">Wajib diisi</span>
+                            <span class="shrink-0 whitespace-nowrap font-mono text-[10px] font-normal text-charcoal-subtle">Wajib diisi</span>
                         </span>
                         <textarea name="business_description" rows="2" required placeholder="Jelaskan bisnis Anda bergerak di bidang apa, layanan/produk unggulan, dan apa yang membedakan bisnis Anda dari kompetitor..." class="textarea field-luxury w-full rounded-xl text-xs leading-relaxed">{{ active_tenant.business_description }}</textarea>
                     </label>
@@ -915,9 +915,9 @@
                         <i data-lucide="megaphone" class="h-3.5 w-3.5 text-sand-700"></i>2. Strategi Marketing &amp; Tone Komunikasi
                     </p>
                     <label class="form-control w-full">
-                        <span class="label-text mb-1 flex items-center justify-between text-xs font-bold text-charcoal">
+                        <span class="label-text mb-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs font-bold text-charcoal">
                             <span>Strategi Marketing, Fokus Promo &amp; Arah Konversi (CTA)</span>
-                            <span class="font-mono text-[10px] font-normal text-charcoal-subtle">Wajib diisi</span>
+                            <span class="shrink-0 whitespace-nowrap font-mono text-[10px] font-normal text-charcoal-subtle">Wajib diisi</span>
                         </span>
                         <textarea name="marketing_strategy" rows="2" required placeholder="Jelaskan fokus pemasaran saat ini, edukasi pasar yang ingin dibangun, promo utama, dan kemana penonton diarahkan (misal: Konsultasi WA / Booking)..." class="textarea field-luxury w-full rounded-xl text-xs leading-relaxed">{{ active_tenant.marketing_strategy }}</textarea>
                     </label>
@@ -944,9 +944,9 @@
                         <i data-lucide="clapperboard" class="h-3.5 w-3.5 text-sand-700"></i>3. Panduan Konten yang Akan Di-Up (Reels, Poster &amp; Pantangan)
                     </p>
                     <label class="form-control w-full">
-                        <span class="label-text mb-1 flex items-center justify-between text-xs font-bold text-charcoal">
+                        <span class="label-text mb-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs font-bold text-charcoal">
                             <span>Standar Konten, Format Hook, Pilar Edukasi/Promo &amp; Hal yang Dilarang (Don'ts)</span>
-                            <span class="font-mono text-[10px] font-normal text-charcoal-subtle">Pegangan Kreator &amp; AI</span>
+                            <span class="shrink-0 whitespace-nowrap font-mono text-[10px] font-normal text-charcoal-subtle">Pegangan Kreator &amp; AI</span>
                         </span>
                         <textarea name="content_guidelines" rows="3" required placeholder="Tuliskan seperti apa konten Reels & Poster yang ingin di-upload, gaya hook 3 detik pertama, serta batasan yang tidak boleh dilanggar..." class="textarea field-luxury w-full rounded-xl text-xs leading-relaxed">{{ active_tenant.content_guidelines }}</textarea>
                     </label>
@@ -954,16 +954,16 @@
             </div>
 
             <!-- Modal Footer -->
-            <div class="modal-footer-luxury flex flex-col-reverse items-stretch justify-between gap-2.5 px-5 py-3.5 sm:flex-row sm:items-center sm:px-6">
-                <button type="button" onclick="switchConfigToBrief()" class="btn btn-ghost btn-xs sm:btn-sm rounded-xl text-xs text-charcoal-subtle hover:text-charcoal">
-                    Lewati &amp; Langsung Buka Form Brief
+            <div class="modal-footer-luxury flex shrink-0 flex-col-reverse items-stretch justify-between gap-2 px-4 py-3 sm:flex-row sm:items-center sm:px-6">
+                <button type="button" onclick="switchConfigToBrief()" class="btn btn-ghost btn-xs sm:btn-sm whitespace-nowrap rounded-xl text-xs text-charcoal-subtle hover:text-charcoal">
+                    Lewati ke Form Brief
                 </button>
-                <div class="flex flex-wrap items-center justify-end gap-2">
-                    <button type="submit" name="next_action" value="save_only" class="btn btn-sm rounded-xl border border-sand-300 bg-white px-4 text-xs font-bold text-charcoal hover:bg-sand-100">
+                <div class="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap">
+                    <button type="submit" name="next_action" value="save_only" class="btn btn-sm whitespace-nowrap rounded-xl border border-sand-300 bg-white px-3.5 text-xs font-bold text-charcoal hover:bg-sand-100">
                         <i data-lucide="save" class="h-3.5 w-3.5"></i>Simpan Panduan
                     </button>
-                    <button type="submit" name="next_action" value="open_brief" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-xl px-4 text-xs shadow-md">
-                        <i data-lucide="check-circle-2" class="h-4 w-4"></i>Simpan &amp; Lanjut Buat Penugasan
+                    <button type="submit" name="next_action" value="open_brief" class="btn btn-sm btn-charcoal-luxury whitespace-nowrap gap-1.5 rounded-xl px-4 text-xs shadow-md">
+                        <i data-lucide="check-circle-2" class="h-4 w-4"></i>Simpan &amp; Buat Brief
                     </button>
                 </div>
             </div>
@@ -976,24 +976,24 @@
 <!-- MODAL: NEW BRIEF (Executive Single Intake Command Center)              -->
 <!-- ====================================================================== -->
 <dialog id="briefModal" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box modal-luxury max-w-2xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
-        <div class="champagne-ribbon h-1.5 w-full"></div>
+    <div class="modal-box modal-luxury modal-scroll-shell flex max-h-[92dvh] sm:max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
 
         <!-- Modal Header -->
-        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
             <div class="flex min-w-0 items-center gap-3">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white border border-sand-300 p-1.5 shadow-sm">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white border border-sand-300 p-1.5 shadow-sm sm:h-11 sm:w-11">
                     <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
                 </span>
                 <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span class="eyebrow text-[10px] text-sand-700">Single Intake Command</span>
-                        <span class="badge badge-xs border-0 bg-sage-light font-mono text-[10px] font-semibold text-sage">SPOC: {{ active_tenant.spoc_name }}</span>
+                        <span class="badge badge-xs shrink-0 border-0 bg-sage-light font-mono text-[10px] font-semibold text-sage">SPOC: {{ active_tenant.spoc_name }}</span>
                     </div>
-                    <h3 class="mt-0.5 truncate text-lg font-extrabold text-charcoal sm:text-xl">Buat Brief Instruksi Baru</h3>
+                    <h3 class="mt-0.5 leading-tight text-base font-extrabold text-charcoal sm:text-lg">Buat Brief Instruksi Baru</h3>
                 </div>
             </div>
-            <form method="dialog">
+            <form method="dialog" class="shrink-0">
                 <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
                     <i data-lucide="x" class="h-4 w-4"></i>
                 </button>
@@ -1001,11 +1001,11 @@
         </div>
 
         <!-- Modal Body Form -->
-        <form method="post" action="{% url 'portal:create_ticket' %}" enctype="multipart/form-data" class=" flex flex-col">
+        <form method="post" action="{% url 'portal:create_ticket' %}" enctype="multipart/form-data" class="flex min-h-0 flex-1 flex-col overflow-hidden">
             {% csrf_token %}
             <input type="hidden" name="tenant_slug" value="{{ active_tenant.slug }}">
 
-            <div class="max-h-[72vh] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+            <div class="modal-scroll-body min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
                 <!-- Active Brand & Content DNA Context Banner (Auto-attached for Employees/Agents) -->
                 <div class="flex flex-col justify-between gap-2 rounded-2xl border border-sage/30 bg-sage-light/45 px-3.5 py-2.5 sm:flex-row sm:items-center">
                     <div class="min-w-0 flex-1">
@@ -1093,17 +1093,17 @@
                 <!-- Brief Title & Instructions -->
                 <div class="space-y-3">
                     <label class="form-control w-full">
-                        <span class="label-text mb-1.5 flex items-center justify-between text-xs font-bold text-charcoal">
+                        <span class="label-text mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs font-bold text-charcoal">
                             <span>2. Judul Instruksi / Deliverable</span>
-                            <span class="font-mono text-[10px] font-normal text-charcoal-subtle">Wajib diisi</span>
+                            <span class="shrink-0 whitespace-nowrap font-mono text-[10px] font-normal text-charcoal-subtle">Wajib diisi</span>
                         </span>
                         <input type="text" name="title" required maxlength="200" placeholder="Contoh: Carousel Edukasi 7 Slide — Promo Paket Glowing Akhir Tahun" class="input field-luxury h-10 w-full rounded-xl text-sm font-medium" />
                     </label>
 
                     <label class="form-control w-full">
-                        <span class="label-text mb-1.5 flex items-center justify-between text-xs font-bold text-charcoal">
+                        <span class="label-text mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs font-bold text-charcoal">
                             <span>3. Detail Brief, Referensi &amp; Target Output</span>
-                            <span class="font-mono text-[10px] font-normal text-charcoal-subtle">SOP Jelas</span>
+                            <span class="shrink-0 whitespace-nowrap font-mono text-[10px] font-normal text-charcoal-subtle">SOP Jelas</span>
                         </span>
                         <textarea name="description" rows="3" required placeholder="Tuliskan poin utama konten, tone bahasa, CTA promo, atau skenario integrasi yang diinginkan..." class="textarea field-luxury w-full rounded-xl text-sm leading-relaxed"></textarea>
                     </label>
@@ -1128,7 +1128,7 @@
             </div>
 
             <!-- Modal Footer -->
-            <div class="modal-footer-luxury flex flex-col-reverse items-stretch justify-between gap-2.5 px-5 py-3.5 sm:flex-row sm:items-center sm:px-6">
+            <div class="modal-footer-luxury flex shrink-0 flex-col-reverse items-stretch justify-between gap-2 px-4 py-3 sm:flex-row sm:items-center sm:px-6">
                 <div class="flex items-center gap-1.5 text-[11px] text-charcoal-subtle">
                     <i data-lucide="shield-check" class="h-4 w-4 shrink-0 text-sage"></i>
                     <span>Kuota hanya terpotong otomatis saat status tiket <strong>Done</strong>.</span>
@@ -1150,11 +1150,11 @@
 <!-- ====================================================================== -->
 {% for ticket in tickets %}
 <dialog id="ticket-modal-{{ ticket.id }}" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box modal-luxury max-w-2xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
-        <div class="champagne-ribbon h-1.5 w-full"></div>
+    <div class="modal-box modal-luxury modal-scroll-shell flex max-h-[92dvh] sm:max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
 
         <!-- Ticket Modal Header -->
-        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
             <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="rounded-lg bg-charcoal px-2.5 py-0.5 font-mono text-xs font-bold text-sand-50">{{ ticket.ticket_number }}</span>
@@ -1178,7 +1178,7 @@
         </div>
 
         <!-- Ticket Modal Body -->
-        <div class="space-y-4 px-5 py-5 sm:px-6">
+        <div class="modal-scroll-body min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
             <!-- 5-Stage Pipeline Progress Bar -->
             <div class="overflow-x-auto rounded-2xl p-3 glass-recessed">
                 <div class="mb-1.5 flex items-center justify-between text-[11px]">
@@ -1288,7 +1288,7 @@
         </div>
 
         <!-- Ticket Modal Action Footer -->
-        <div class="modal-footer-luxury space-y-2.5 px-5 py-4 sm:px-6">
+        <div class="modal-footer-luxury shrink-0 space-y-2.5 px-4 py-3.5 sm:px-6">
             <div class="grid gap-2.5 sm:grid-cols-2">
                 <!-- Status Update Form -->
                 <form method="post" action="{% url 'portal:transition_ticket' ticket.id %}" class="flex items-center gap-1.5">

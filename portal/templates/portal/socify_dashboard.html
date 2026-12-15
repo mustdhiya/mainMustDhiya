@@ -510,21 +510,21 @@
 
 <!-- MODAL: NEW CONTENT ITEM -->
 <dialog id="newContentModal" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box modal-luxury max-w-lg overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
-        <div class="champagne-ribbon h-1.5 w-full"></div>
-        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+    <div class="modal-box modal-luxury modal-scroll-shell flex max-h-[92dvh] sm:max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
             <div class="min-w-0">
                 <p class="eyebrow text-[10px] text-sage">Master Konten Socify</p>
                 <h3 class="truncate text-base font-extrabold text-charcoal sm:text-lg">Tambah Konten Baru</h3>
             </div>
-            <form method="dialog">
+            <form method="dialog" class="shrink-0">
                 <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
                     <i data-lucide="x" class="h-4 w-4"></i>
                 </button>
             </form>
         </div>
-        <form onsubmit="createSocifyContent(event)" class="flex flex-col text-xs">
-            <div class="space-y-3 px-5 py-5 sm:px-6">
+        <form onsubmit="createSocifyContent(event)" class="flex min-h-0 flex-1 flex-col overflow-hidden text-xs">
+            <div class="modal-scroll-body min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
                 <input id="newTitle" type="text" required placeholder="Judul konten..." class="input field-luxury input-sm w-full rounded-xl" />
                 <div class="grid grid-cols-3 gap-2">
                     <select id="newPlatform" class="select field-luxury select-xs rounded-xl">{% for c, l in platform_choices %}<option value="{{ c }}">{{ l }}</option>{% endfor %}</select>
@@ -534,7 +534,7 @@
                 <input id="newHook" type="text" placeholder="Hook 3 detik pertama..." class="input field-luxury input-sm w-full rounded-xl" />
                 <textarea id="newScript" rows="3" placeholder="Isi skrip konten..." class="textarea field-luxury w-full rounded-xl text-xs"></textarea>
             </div>
-            <div class="modal-footer-luxury flex justify-end gap-2 px-5 py-3.5 sm:px-6">
+            <div class="modal-footer-luxury flex shrink-0 justify-end gap-2 px-4 py-3 sm:px-6">
                 <button type="button" onclick="document.getElementById('newContentModal').close()" class="btn btn-ghost btn-sm rounded-xl border border-sand-300 bg-white/80 px-4">Batal</button>
                 <button type="submit" class="btn btn-sm btn-charcoal-luxury rounded-xl px-5">Simpan Konten</button>
             </div>

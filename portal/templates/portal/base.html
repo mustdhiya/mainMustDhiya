@@ -213,6 +213,20 @@
             border: 1px solid rgba(255, 255, 255, 0.96);
             box-shadow: 0 32px 64px -16px rgba(28, 25, 23, 0.30), 0 0 0 1px rgba(200, 157, 116, 0.24), inset 0 1px 0 rgba(255, 255, 255, 1);
         }
+        .modal-box.modal-scroll-shell,
+        .modal-bottom .modal-box.modal-scroll-shell {
+            max-height: 92dvh;
+        }
+        @media (min-width: 640px) {
+            .modal-box.modal-scroll-shell,
+            .modal-bottom .modal-box.modal-scroll-shell {
+                max-height: 88dvh;
+            }
+        }
+        .modal-scroll-body {
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+        }
         .modal-header-luxury {
             background: linear-gradient(135deg, rgba(244, 239, 230, 0.92) 0%, rgba(255, 252, 247, 0.96) 100%);
             border-bottom: 1px solid rgba(221, 209, 192, 0.75);

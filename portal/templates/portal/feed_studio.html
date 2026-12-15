@@ -1004,22 +1004,22 @@
 <!-- 2-STEP SETUP & VALIDATION BLUEPRINT MODAL                          -->
 <!-- ================================================================== -->
 <dialog id="setupModal" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box max-w-3xl overflow-hidden rounded-2xl p-0 glass-elevated">
-        <div class="flex items-center justify-between gap-3 bg-charcoal px-5 py-4 text-sand-50">
-            <div>
-                <div class="flex items-center gap-2">
+    <div class="modal-box modal-scroll-shell flex max-h-[92dvh] sm:max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl p-0 sm:rounded-2xl glass-elevated">
+        <div class="flex shrink-0 items-center justify-between gap-3 bg-charcoal px-4 py-3.5 text-sand-50 sm:px-5 sm:py-4">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
                     <span id="modalStepPill" class="rounded-md bg-white/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-amber-300">Step 1 of 2</span>
                     <span class="text-[11px] text-sand-300">Pre-filled dari Konfigurasi Bisnis &amp; Panduan Konten</span>
                 </div>
                 <h2 id="modalTitle" class="mt-0.5 text-base font-extrabold">Brand &amp; Creative Brief</h2>
             </div>
-            <button type="button" onclick="closeSetupModal()" class="btn btn-ghost btn-xs btn-circle text-sand-100" aria-label="Tutup">
+            <button type="button" onclick="closeSetupModal()" class="btn btn-ghost btn-xs btn-circle shrink-0 text-sand-100" aria-label="Tutup">
                 <i data-lucide="x" class="h-4 w-4"></i>
             </button>
         </div>
 
         <!-- STEP 1 -->
-        <div id="setupStep1" class="max-h-[68vh] space-y-4 overflow-y-auto p-5 text-xs">
+        <div id="setupStep1" class="modal-scroll-body min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs sm:p-5">
             <div id="setupQuotaNotice" class="rounded-2xl border border-sage/30 bg-sage-light/60 p-3 text-xs text-charcoal"></div>
             <progress id="setupQuotaBar" class="progress progress-success h-1.5 w-full" value="{{ quota.poster_usage_percent }}" max="100"></progress>
 
@@ -1120,7 +1120,7 @@
         </div>
 
         <!-- STEP 2 -->
-        <div id="setupStep2" class="hidden max-h-[68vh] space-y-4 overflow-y-auto p-5 text-xs">
+        <div id="setupStep2" class="modal-scroll-body hidden min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs sm:p-5">
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5 glass-recessed">
                 <div class="space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
@@ -1140,14 +1140,14 @@
             <div id="validationMatrix" class="grid grid-cols-1 gap-2 sm:grid-cols-3"></div>
         </div>
 
-        <div id="setupFooter1" class="flex items-center justify-between border-t border-sand-200 bg-sand-50/80 px-5 py-3">
+        <div id="setupFooter1" class="flex shrink-0 items-center justify-between border-t border-sand-200 bg-sand-50/80 px-4 py-3 sm:px-5">
             <span class="hidden text-[11px] text-charcoal-subtle sm:inline">9 Artboards · 4:5 · 1080×1350 PNG + Motion</span>
             <div class="ml-auto flex gap-2">
                 <button type="button" onclick="closeSetupModal()" class="btn btn-sm btn-ghost">Batal</button>
                 <button type="button" onclick="goToValidationStep()" class="btn btn-sm btn-charcoal-luxury">Review Blueprint →</button>
             </div>
         </div>
-        <div id="setupFooter2" class="hidden flex items-center justify-between border-t border-sand-200 bg-sand-50/80 px-5 py-3">
+        <div id="setupFooter2" class="hidden flex shrink-0 items-center justify-between border-t border-sand-200 bg-sand-50/80 px-4 py-3 sm:px-5">
             <button type="button" onclick="backToStep1()" class="btn btn-sm btn-ghost">← Edit Brief</button>
             <button id="btnConfirmBatchGen" type="button" onclick="confirmAndGenerateFeed()" class="btn btn-sm btn-charcoal-luxury gap-1.5">
                 <i data-lucide="zap" class="h-3.5 w-3.5 text-amber-300"></i>
@@ -1160,9 +1160,9 @@
 
 <!-- 100-Style Editorial Gallery Modal -->
 <dialog id="styleGalleryModal" class="modal">
-    <div class="modal-box max-w-5xl overflow-hidden rounded-3xl border border-sand-300 bg-sand-50 p-0 shadow-2xl">
-        <div class="champagne-ribbon h-1.5 w-full"></div>
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-sand-200 bg-white/85 px-5 py-3.5">
+    <div class="modal-box modal-scroll-shell flex max-h-[92dvh] sm:max-h-[88dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-sand-300 bg-sand-50 p-0 shadow-2xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-sand-200 bg-white/85 px-4 py-3 sm:px-5 sm:py-3.5">
             <div>
                 <p class="eyebrow text-[10px] text-sage">Editorial Design System · 10 Kategori × 10 Arketipe</p>
                 <h3 class="text-sm font-extrabold text-charcoal">Galeri 100 Gaya Postingan — <span id="styleGalleryTargetLabel" class="text-sage">Slide 01</span></h3>
@@ -1180,9 +1180,9 @@
                 </form>
             </div>
         </div>
-        <div id="styleGalleryCategoryBar" class="flex flex-wrap gap-1.5 border-b border-sand-200 bg-sand-100/70 px-5 py-2.5"></div>
-        <div id="styleGalleryGrid" class="grid max-h-[60vh] grid-cols-2 gap-2.5 overflow-y-auto p-4 sm:grid-cols-3 md:grid-cols-4"></div>
-        <div class="flex items-center justify-between border-t border-sand-200 bg-white/80 px-5 py-2.5 text-[11px] text-charcoal-subtle">
+        <div id="styleGalleryCategoryBar" class="flex shrink-0 flex-wrap gap-1.5 border-b border-sand-200 bg-sand-100/70 px-4 py-2 sm:px-5 sm:py-2.5"></div>
+        <div id="styleGalleryGrid" class="modal-scroll-body grid min-h-0 flex-1 grid-cols-2 gap-2.5 overflow-y-auto p-4 sm:grid-cols-3 md:grid-cols-4"></div>
+        <div class="flex shrink-0 items-center justify-between border-t border-sand-200 bg-white/80 px-4 py-2.5 text-[11px] text-charcoal-subtle sm:px-5">
             <span id="styleGalleryCountLabel">Menampilkan 100 gaya unik</span>
             <form method="dialog"><button class="btn btn-xs btn-ghost font-bold">Selesai</button></form>
         </div>
@@ -1192,9 +1192,9 @@
 
 <!-- Prompt Blueprint Gallery Modal (Semua 9 Slide Prompt Visual AI) -->
 <dialog id="promptGalleryModal" class="modal">
-    <div class="modal-box max-w-4xl overflow-hidden rounded-3xl border border-sand-300 bg-sand-50 p-0 shadow-2xl">
-        <div class="champagne-ribbon h-1.5 w-full"></div>
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-sand-200 bg-white/80 px-5 py-3.5">
+    <div class="modal-box modal-scroll-shell flex max-h-[92dvh] sm:max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-sand-300 bg-sand-50 p-0 shadow-2xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-sand-200 bg-white/80 px-4 py-3 sm:px-5 sm:py-3.5">
             <div>
                 <p class="eyebrow text-[10px] text-sage">AI Visual Prompt Blueprint</p>
                 <h3 class="text-sm font-extrabold text-charcoal">Semua 9 Prompt Gambar AI (Edit, Copy &amp; Generate)</h3>
@@ -1209,8 +1209,8 @@
                 </form>
             </div>
         </div>
-        <div id="promptGalleryGrid" class="grid max-h-[68vh] grid-cols-1 gap-3 overflow-y-auto p-5 md:grid-cols-2"></div>
-        <div class="flex items-center justify-between border-t border-sand-200 bg-white/80 px-5 py-3 text-[11px] text-charcoal-subtle">
+        <div id="promptGalleryGrid" class="modal-scroll-body grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-4 sm:p-5 md:grid-cols-2"></div>
+        <div class="flex shrink-0 items-center justify-between border-t border-sand-200 bg-white/80 px-4 py-3 text-[11px] text-charcoal-subtle sm:px-5">
             <span>Perubahan prompt tersimpan otomatis ke proyek &amp; langsung dipakai saat klik Generate AI.</span>
             <form method="dialog"><button class="btn btn-xs btn-ghost font-bold">Selesai</button></form>
         </div>

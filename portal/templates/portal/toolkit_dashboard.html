@@ -839,20 +839,20 @@
 
 <!-- MODAL: AI AD ANALYZER & GENERATE SIMILAR AD -->
 <dialog id="adAnalyzerModal" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box modal-luxury max-w-2xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
-        <div class="champagne-ribbon h-1.5 w-full"></div>
-        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+    <div class="modal-box modal-luxury modal-scroll-shell flex max-h-[92dvh] sm:max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
             <div class="min-w-0">
                 <p id="modalAdAdvertiser" class="eyebrow text-[10px] text-sage">AI AD ANALYZER</p>
-                <h3 id="modalAdTitle" class="truncate text-base font-extrabold text-charcoal sm:text-lg">Bedah Strategi Iklan</h3>
+                <h3 id="modalAdTitle" class="leading-tight text-base font-extrabold text-charcoal sm:text-lg">Bedah Strategi Iklan</h3>
             </div>
-            <form method="dialog">
+            <form method="dialog" class="shrink-0">
                 <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
                     <i data-lucide="x" class="h-4 w-4"></i>
                 </button>
             </form>
         </div>
-        <div class="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+        <div class="modal-scroll-body min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
             <div class="grid gap-3 text-xs sm:grid-cols-2">
                 <div class="rounded-xl p-3 glass-recessed"><strong class="text-charcoal">Hook:</strong><p id="mAdHook" class="mt-1 text-charcoal-muted"></p></div>
                 <div class="rounded-xl p-3 glass-recessed"><strong class="text-charcoal">Pain Point:</strong><p id="mAdPain" class="mt-1 text-charcoal-muted"></p></div>
@@ -873,7 +873,7 @@
                 <pre id="mAdSimilar" class="mt-2 whitespace-pre-line font-sans text-xs text-charcoal"></pre>
             </div>
         </div>
-        <div class="modal-footer-luxury flex justify-end px-5 py-3.5 sm:px-6">
+        <div class="modal-footer-luxury flex shrink-0 justify-end px-4 py-3 sm:px-6">
             <button type="button" onclick="document.getElementById('adAnalyzerModal').close()" class="btn btn-ghost btn-sm rounded-xl border border-sand-300 bg-white/80 px-4">Tutup</button>
         </div>
     </div>
@@ -883,23 +883,23 @@
 {% if is_admin %}
 <!-- MODAL ADMIN: TAMBAH & ANALISIS IKLAN (OTOMATIS / MANUAL) -->
 <dialog id="adminAddAdModal" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box modal-luxury max-w-xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
-        <div class="champagne-ribbon h-1.5 w-full"></div>
-        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+    <div class="modal-box modal-luxury modal-scroll-shell flex max-h-[92dvh] sm:max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
             <div class="min-w-0">
                 <p class="eyebrow text-[10px] text-sage">AdSpy Admin Intake</p>
                 <h3 class="truncate text-base font-extrabold text-charcoal sm:text-lg">Tambah Iklan &amp; Jalankan Analisis</h3>
             </div>
-            <form method="dialog">
+            <form method="dialog" class="shrink-0">
                 <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
                     <i data-lucide="x" class="h-4 w-4"></i>
                 </button>
             </form>
         </div>
-        <form method="post" action="{% url 'portal:toolkit_ad_save' %}?tenant={{ active_tenant.slug }}" class="flex flex-col text-xs">
+        <form method="post" action="{% url 'portal:toolkit_ad_save' %}?tenant={{ active_tenant.slug }}" class="flex min-h-0 flex-1 flex-col overflow-hidden text-xs">
             {% csrf_token %}
-            <div class="space-y-3 px-5 py-5 sm:px-6">
-                <div class="grid grid-cols-2 gap-2.5">
+            <div class="modal-scroll-body min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <input type="text" name="ad_title" required placeholder="Judul Kampanye Iklan..." class="input field-luxury input-sm rounded-xl" />
                     <input type="text" name="advertiser_name" required placeholder="Nama Advertiser / Kompetitor..." class="input field-luxury input-sm rounded-xl" />
                     <select name="platform" class="select field-luxury select-sm rounded-xl">
@@ -913,7 +913,7 @@
                 </div>
                 <label class="flex items-center gap-2"><input type="checkbox" name="is_trending" checked class="checkbox checkbox-xs" /><span>Tandai Trending Ads</span></label>
             </div>
-            <div class="modal-footer-luxury flex justify-end gap-2 px-5 py-3.5 sm:px-6">
+            <div class="modal-footer-luxury flex shrink-0 flex-wrap justify-end gap-2 px-4 py-3 sm:px-6">
                 <button type="submit" name="action" value="manual" class="btn btn-sm rounded-xl border border-sand-300 bg-white text-charcoal">Simpan Manual</button>
                 <button type="submit" name="action" value="auto_analyze" class="btn btn-sm btn-charcoal-luxury rounded-xl">Simpan &amp; Analisis Otomatis AI</button>
             </div>
@@ -924,28 +924,28 @@
 
 <!-- MODAL ADMIN: EDIT MANUAL PROFILE TOOLKIT -->
 <dialog id="adminManualProfileModal" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box modal-luxury max-w-xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
-        <div class="champagne-ribbon h-1.5 w-full"></div>
-        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+    <div class="modal-box modal-luxury modal-scroll-shell flex max-h-[92dvh] sm:max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
             <div class="min-w-0">
                 <p class="eyebrow text-[10px] text-sage">Toolkit Profile Curation</p>
                 <h3 class="truncate text-base font-extrabold text-charcoal sm:text-lg">Kurasi Manual Ikigai &amp; Audience Profile</h3>
             </div>
-            <form method="dialog">
+            <form method="dialog" class="shrink-0">
                 <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
                     <i data-lucide="x" class="h-4 w-4"></i>
                 </button>
             </form>
         </div>
-        <form method="post" action="{% url 'portal:toolkit_profile_update' %}?tenant={{ active_tenant.slug }}" class="flex flex-col text-xs">
+        <form method="post" action="{% url 'portal:toolkit_profile_update' %}?tenant={{ active_tenant.slug }}" class="flex min-h-0 flex-1 flex-col overflow-hidden text-xs">
             {% csrf_token %}
             <input type="hidden" name="action" value="manual" />
-            <div class="space-y-3 px-5 py-5 sm:px-6">
+            <div class="modal-scroll-body min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
                 <input type="text" name="niche_final" value="{{ toolkit_profile.niche_final }}" placeholder="Niche Final" class="input field-luxury input-sm w-full rounded-xl" />
                 <textarea name="core_value" rows="2" placeholder="Core Value Statement" class="textarea field-luxury w-full rounded-xl text-xs">{{ toolkit_profile.core_value }}</textarea>
                 <textarea name="persona_statement" rows="2" placeholder="Persona Statement" class="textarea field-luxury w-full rounded-xl text-xs">{{ toolkit_profile.persona_statement }}</textarea>
             </div>
-            <div class="modal-footer-luxury flex justify-end gap-2 px-5 py-3.5 sm:px-6">
+            <div class="modal-footer-luxury flex shrink-0 justify-end gap-2 px-4 py-3 sm:px-6">
                 <button type="button" onclick="document.getElementById('adminManualProfileModal').close()" class="btn btn-ghost btn-sm rounded-xl border border-sand-300 bg-white/80 px-4">Batal</button>
                 <button type="submit" class="btn btn-sm btn-charcoal-luxury rounded-xl px-4">Simpan &amp; Publish ke Klien</button>
             </div>
@@ -956,30 +956,30 @@
 
 <!-- MODAL ADMIN: TAMBAH PERFORMANCE TRACKER -->
 <dialog id="adminAddTrackerModal" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box modal-luxury max-w-xl overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
-        <div class="champagne-ribbon h-1.5 w-full"></div>
-        <div class="modal-header-luxury flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+    <div class="modal-box modal-luxury modal-scroll-shell flex max-h-[92dvh] sm:max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
             <div class="min-w-0">
                 <p class="eyebrow text-[10px] text-sage">Performance Tracker Input</p>
                 <h3 class="truncate text-base font-extrabold text-charcoal sm:text-lg">Input Konten &amp; Performance Tracker</h3>
             </div>
-            <form method="dialog">
+            <form method="dialog" class="shrink-0">
                 <button class="btn btn-ghost btn-sm btn-circle border border-sand-300/80 bg-white/80 hover:bg-white" aria-label="Tutup">
                     <i data-lucide="x" class="h-4 w-4"></i>
                 </button>
             </form>
         </div>
-        <form method="post" action="{% url 'portal:toolkit_tracker_save' %}?tenant={{ active_tenant.slug }}" class="flex flex-col text-xs">
+        <form method="post" action="{% url 'portal:toolkit_tracker_save' %}?tenant={{ active_tenant.slug }}" class="flex min-h-0 flex-1 flex-col overflow-hidden text-xs">
             {% csrf_token %}
-            <div class="space-y-3 px-5 py-5 sm:px-6">
+            <div class="modal-scroll-body min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
                 <input type="text" name="topic" required placeholder="Topik konten..." class="input field-luxury input-sm w-full rounded-xl" />
-                <div class="grid grid-cols-3 gap-2.5">
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     <select name="funnel_layer" class="select field-luxury select-sm rounded-xl">{% for c, l in plan_funnel_choices %}<option value="{{ c }}">{{ l }}</option>{% endfor %}</select>
                     <input type="number" name="views" placeholder="Views" class="input field-luxury input-sm rounded-xl" value="0" />
                     <input type="number" name="saves" placeholder="Saves" class="input field-luxury input-sm rounded-xl" value="0" />
                 </div>
             </div>
-            <div class="modal-footer-luxury flex justify-end gap-2 px-5 py-3.5 sm:px-6">
+            <div class="modal-footer-luxury flex shrink-0 justify-end gap-2 px-4 py-3 sm:px-6">
                 <button type="button" onclick="document.getElementById('adminAddTrackerModal').close()" class="btn btn-ghost btn-sm rounded-xl border border-sand-300 bg-white/80 px-4">Batal</button>
                 <button type="submit" class="btn btn-sm rounded-xl border-0 bg-sage px-4 text-white">Simpan &amp; Hitung Verdict</button>
             </div>

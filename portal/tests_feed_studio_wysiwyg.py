@@ -170,3 +170,29 @@ class FeedStudioWysiwygTests(TestCase):
             content_type='application/json',
         )
         self.assertEqual(resp_save.status_code, 403)
+
+    def test_dashboard_and_studio_modals_have_scroll_shell_and_no_emojis(self):
+        self.client.force_login(self.owner)
+
+        resp_dash = self.client.get(f'/dashboard/?tenant={self.tenant.slug}')
+        self.assertEqual(resp_dash.status_code, 200)
+        dash_html = resp_dash.content.decode('utf-8')
+        for marker in (
+            'id="businessConfigModal"',
+            'id="briefModal"',
+            'modal-scroll-shell',
+            'modal-scroll-body',
+            'min-h-0 flex-1 space-y-3.5 overflow-y-auto',
+            'min-h-0 flex-1 space-y-4 overflow-y-auto',
+        ):
+            self.assertIn(marker, dash_html)
+        self.assertIsNone(
+            EMOJI_RE.search(dash_html),
+            'Halaman /dashboard/ tidak boleh mengandung emoji.',
+        )
+
+        resp_studio = self.client.get(f'/dashboard/feed-studio/?tenant={self.tenant.slug}')
+        self.assertEqual(resp_studio.status_code, 200)
+        studio_html = resp_studio.content.decode('utf-8')
+        for marker in ('id="setupModal"', 'modal-scroll-shell', 'modal-scroll-body'):
+            self.assertIn(marker, studio_html)
