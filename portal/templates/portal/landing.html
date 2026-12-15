@@ -93,7 +93,7 @@
 <!-- ===================================================================== -->
 <div class="sticky top-3 z-40 mx-auto max-w-7xl px-3 sm:px-6">
     <header class="glass-navbar flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-sand-300/75 px-3 py-2 sm:px-5">
-        <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div class="flex min-w-0 shrink items-center gap-1.5 sm:shrink-0 sm:gap-2">
             <div class="dropdown lg:hidden">
                 <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" aria-label="Buka menu navigasi">
                     <i data-lucide="menu" class="h-5 w-5"></i>
@@ -117,7 +117,7 @@
                     {% endif %}
                 </ul>
             </div>
-            {% include "portal/partials/brand.html" with subtitle="DDaaS & AI Automation" %}
+            {% include "portal/partials/brand.html" with subtitle="DDaaS & AI Automation" hide_subtitle_mobile=True %}
         </div>
 
         <nav aria-label="Navigasi utama" class="hidden flex-1 items-center justify-center lg:flex">
@@ -132,8 +132,8 @@
 
         <div class="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
             {% if user.is_authenticated %}
-            <a href="{% url 'portal:dashboard' %}" class="btn btn-sm btn-charcoal-luxury gap-1.5 whitespace-nowrap px-3.5 text-xs">
-                <i data-lucide="layout-dashboard" class="h-3.5 w-3.5"></i><span>Buka Dashboard</span>
+            <a href="{% url 'portal:dashboard' %}" aria-label="Buka Dashboard" title="Buka Dashboard" class="btn btn-sm btn-charcoal-luxury btn-square gap-1.5 whitespace-nowrap text-xs sm:w-auto sm:px-3.5">
+                <i data-lucide="layout-dashboard" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Buka Dashboard</span>
             </a>
             {% else %}
             {% if IS_DEMO_MODE %}
@@ -146,7 +146,7 @@
                 <i data-lucide="log-in" class="h-3.5 w-3.5"></i><span>Portal Klien</span>
             </a>
             {% endif %}
-            <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-sm btn-warm-glow whitespace-nowrap px-3.5 text-xs font-bold">
+            <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-sm btn-warm-glow whitespace-nowrap px-2.5 text-xs font-bold sm:px-3.5">
                 <i data-lucide="sparkles" class="h-3.5 w-3.5 text-amber-800"></i>
                 <span class="hidden sm:inline">Free Audit WA</span>
                 <span class="sm:hidden">Audit WA</span>

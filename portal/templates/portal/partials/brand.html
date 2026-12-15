@@ -5,6 +5,6 @@
     </span>
     <span class="min-w-0 leading-tight {% if compact %}hidden sm:block{% endif %}">
         <span class="block truncate text-sm font-extrabold text-charcoal">Must Dhiya</span>
-        <span class="block truncate text-[10px] font-mono tracking-wider uppercase text-charcoal-subtle">{{ subtitle|default:"TECHNOLOGY" }}</span>
+        <span class="{% if hide_subtitle_mobile %}hidden sm:block{% else %}block{% endif %} truncate text-[10px] font-mono tracking-wider uppercase text-charcoal-subtle">{{ subtitle|default:"TECHNOLOGY" }}</span>
     </span>
 </a>
