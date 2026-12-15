@@ -137,6 +137,14 @@ def feed_studio_view(request):
     return render(request, 'portal/feed_studio.html', context)
 
 
+def _safe_int(val, default: int, lo: int, hi: int) -> int:
+    try:
+        parsed = int(val)
+    except (TypeError, ValueError):
+        parsed = default
+    return max(lo, min(hi, parsed))
+
+
 class FeedStudioSaveAPIView(APIView):
     """
     POST /api/v1/feed-studio/save/
@@ -193,8 +201,20 @@ class FeedStudioSaveAPIView(APIView):
                 if not isinstance(p, dict):
                     continue
                 img_url = p.get('imageUrl')
-                if img_url and not (isinstance(img_url, str) and (img_url.startswith('data:image/') or img_url.startswith('/media/'))):
+                if img_url and not (
+                    isinstance(img_url, str)
+                    and img_url.startswith(('data:image/', '/media/', 'https://image.pollinations.ai/'))
+                ):
                     img_url = None
+                raw_weight = str(p.get('textWeight') or 'black').strip()
+                text_weight = raw_weight if raw_weight in ('normal', 'bold', 'black') else 'black'
+                raw_color = str(p.get('textColor') or '').strip()
+                text_color = raw_color if (raw_color.startswith('#') and len(raw_color) in (4, 7)) else ''
+                raw_align = str(p.get('textAlign') or 'left').strip()
+                text_align = raw_align if raw_align in ('left', 'center', 'right') else 'left'
+                raw_filter = str(p.get('imageFilter') or 'none').strip()
+                img_filter = raw_filter if raw_filter in ('none', 'warm', 'cool', 'contrast', 'matte', 'bw') else 'none'
+
                 cleaned_posts.append({
                     'index': idx + 1,
                     'pillar': strip_emojis(str(p.get('pillar') or PILLARS[idx]['name']))[:40],
@@ -202,15 +222,29 @@ class FeedStudioSaveAPIView(APIView):
                     'headline': strip_emojis(str(p.get('headline') or ''))[:120],
                     'subheadline': strip_emojis(str(p.get('subheadline') or ''))[:300],
                     'cta': strip_emojis(str(p.get('cta') or ''))[:40],
-                    'layoutType': int(p.get('layoutType') or (idx + 1)),
-                    'overlayOpacity': max(10, min(90, int(p.get('overlayOpacity') or 55))),
-                    'fontScale': max(75, min(130, int(p.get('fontScale') or 100))),
+                    'layoutType': _safe_int(p.get('layoutType'), idx + 1, 1, 100),
+                    'overlayOpacity': _safe_int(p.get('overlayOpacity'), 55, 10, 90),
+                    'fontScale': _safe_int(p.get('fontScale'), 100, 75, 135),
                     'imagePrompt': strip_emojis(str(p.get('imagePrompt') or ''))[:600],
                     'imageUrl': img_url,
                     'caption': strip_emojis(str(p.get('caption') or '')),
                     'hashtags': strip_emojis(str(p.get('hashtags') or '')),
                     'motionPreset': str(p.get('motionPreset') or 'ken_burns')[:30],
                     'motionDirection': strip_emojis(str(p.get('motionDirection') or ''))[:400],
+                    'textItalic': bool(p.get('textItalic', False)),
+                    'textWeight': text_weight,
+                    'textUppercase': True if p.get('textUppercase') is None else bool(p.get('textUppercase')),
+                    'textColor': text_color,
+                    'textAlign': text_align,
+                    'headOffsetX': _safe_int(p.get('headOffsetX'), 0, -80, 80),
+                    'headOffsetY': _safe_int(p.get('headOffsetY'), 0, -80, 80),
+                    'imageFilter': img_filter,
+                    'imageBrightness': _safe_int(p.get('imageBrightness'), 100, 75, 130),
+                    'imageContrast': _safe_int(p.get('imageContrast'), 100, 80, 135),
+                    'imageBlur': _safe_int(p.get('imageBlur'), 0, 0, 6),
+                    'imageZoom': _safe_int(p.get('imageZoom'), 100, 100, 135),
+                    'imagePosition': (str(p.get('imagePosition') or '50% 50%').strip()[:20] or '50% 50%'),
+                    'imageSource': str(p.get('imageSource') or '')[:30],
                 })
             if len(cleaned_posts) == 9:
                 project.slides_json = cleaned_posts

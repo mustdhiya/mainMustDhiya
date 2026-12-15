@@ -54,6 +54,48 @@
   let skipRequested = false;
   let generationRunId = 0;
   let saveDebounce = null;
+  let phoneDebounce = null;
+  let wysiwygEditMode = true;
+  let photoPanMode = false;
+  let activeWysiwygField = 'headline';
+  const undoStack = [];
+  const redoStack = [];
+  const MAX_UNDO = 30;
+
+  function cloneSnapshot() {
+    return JSON.stringify({ posts: state.posts, palette: state.palette });
+  }
+
+  function pushUndoSnapshot() {
+    const snap = cloneSnapshot();
+    if (undoStack.length && undoStack[undoStack.length - 1] === snap) return;
+    undoStack.push(snap);
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+    redoStack.length = 0;
+    syncWysiwygToolbar();
+  }
+
+  window.wysiwygUndo = function () {
+    if (!undoStack.length) return;
+    redoStack.push(cloneSnapshot());
+    const prev = JSON.parse(undoStack.pop());
+    if (Array.isArray(prev.posts)) state.posts = prev.posts;
+    if (prev.palette) state.palette = prev.palette;
+    renderAllViews();
+    scheduleServerSave();
+    showToast('Undo diterapkan.');
+  };
+
+  window.wysiwygRedo = function () {
+    if (!redoStack.length) return;
+    undoStack.push(cloneSnapshot());
+    const next = JSON.parse(redoStack.pop());
+    if (Array.isArray(next.posts)) state.posts = next.posts;
+    if (next.palette) state.palette = next.palette;
+    renderAllViews();
+    scheduleServerSave();
+    showToast('Redo diterapkan.');
+  };
 
   // Expose state read-only accessor for inspector buttons
   window.feedStudioState = state;
@@ -271,7 +313,8 @@
     return (post && post.motionPreset) || state.motion.preset || 'ken_burns';
   }
 
-  function motionClassAttr(post, compact) {
+  function motionClassAttr(post, compact, opts) {
+    if (opts && opts.forExport) return '';
     const preset = effectiveMotionPreset(post);
     if (!preset || preset === 'none' || compact) return '';
     return `motion-active motion-${preset}`;
@@ -305,8 +348,8 @@
     return parts.length ? parts.join(' ') : 'none';
   }
 
-  function buildPromptBlueprintOverlay(post, compact) {
-    if (compact || hasRealGeneratedImage(post)) return '';
+  function buildPromptBlueprintOverlay(post, compact, opts) {
+    if (compact || !wysiwygEditMode || (opts && opts.forExport) || hasRealGeneratedImage(post)) return '';
     const idx = Math.max(0, (Number(post.index) || 1) - 1);
     const promptText = String(post.imagePrompt || `Editorial 4:5 photography for ${state.brand.name || 'brand'}`).trim();
     return `
@@ -332,20 +375,19 @@
     `;
   }
 
-  function decoratePosterOutput(rawHtml, post, compact) {
+  function decoratePosterOutput(rawHtml, post, compact, opts) {
     const filterCss = getSlideFilterCss(post);
     const imgPos = (post && post.imagePosition) || '50% 50%';
     const zoom = Number(post?.imageZoom ?? 100);
     const imgStyles = [`object-position:${imgPos}`];
     if (filterCss !== 'none') imgStyles.push(`filter:${filterCss}`);
-    if (zoom !== 100 && !state.motion.playing) imgStyles.push(`transform:scale(${(zoom / 100).toFixed(2)})`);
+    if (zoom !== 100 && (!state.motion.playing || (opts && opts.forExport))) {
+      imgStyles.push(`transform:scale(${(zoom / 100).toFixed(2)})`);
+    }
     const imgStyleAttr = `style="${imgStyles.join(';')}"`;
 
-    let html = rawHtml.replace(/m-layer-bg"/g, `m-layer-bg" ${imgStyleAttr}`);
-    if (post && (post.textAlign === 'center' || post.textAlign === 'right')) {
-      html = html.replace(/m-layer-head"/g, `m-layer-head" style="text-align:${post.textAlign};"`);
-    }
-    const promptOverlay = buildPromptBlueprintOverlay(post, compact);
+    const html = rawHtml.replace(/m-layer-bg"/g, `m-layer-bg" ${imgStyleAttr}`);
+    const promptOverlay = buildPromptBlueprintOverlay(post, compact, opts);
     if (!promptOverlay) return html;
     return `<div class="relative w-full h-full">${html}${promptOverlay}</div>`;
   }
@@ -353,19 +395,22 @@
   // -------------------------------------------------------------------------
   // 100 DISTINCT EDITORIAL POSTER STYLES (10 Archetypes x 10 Skins)
   // -------------------------------------------------------------------------
-  function renderPosterHTML(post, compact) {
+  function renderPosterHTML(post, compact, opts) {
     const imgSrc = post.imageUrl || generateStudioProceduralVisual((post.index || 1) - 1, state.palette);
+    const isExport = Boolean(opts && opts.forExport);
+    const allowWysiwyg = Boolean(wysiwygEditMode && !compact && !isExport && !photoPanMode);
     if (typeof window.renderStyledPosterInnerHTML === 'function') {
       const inner = window.renderStyledPosterInnerHTML(post, state, compact, {
         escapeHtml,
         getContrastColor,
         hexToRgba,
-        motionClassAttr,
+        motionClassAttr: (p, c) => motionClassAttr(p, c, opts),
         imgSrc,
+        wysiwyg: allowWysiwyg,
       });
-      return decoratePosterOutput(inner, post, compact);
+      return decoratePosterOutput(inner, post, compact, opts);
     }
-    return decoratePosterOutput(renderPosterInnerHTML(post, compact), post, compact);
+    return decoratePosterOutput(renderPosterInnerHTML(post, compact), post, compact, opts);
   }
 
   function renderPosterInnerHTML(post, compact) {
@@ -602,6 +647,7 @@
     renderPhoneProfileAndGrid(-1);
     populateInspector();
     populateMotionTab();
+    syncWysiwygToolbar();
     updateQuotaUI(state.quota);
     const summaryEl = document.getElementById('canvasBrandSummary');
     if (summaryEl) summaryEl.textContent = `${state.brand.name} · @${state.brand.handle}`;
@@ -746,6 +792,7 @@
     });
     populateInspector();
     populateMotionTab();
+    syncWysiwygToolbar();
     if (openEditorTab) window.switchRightTab('editor');
   };
 
@@ -899,6 +946,7 @@
   };
 
   window.applyStudioThemePreset = function (primary, accent, surface) {
+    pushUndoSnapshot();
     state.palette.primary = primary;
     state.palette.accent = accent;
     state.palette.surface = surface;
@@ -911,9 +959,11 @@
   window.applyVisualStyleToAllSlides = function () {
     const src = state.posts[state.selectedIndex];
     if (!src) return;
+    pushUndoSnapshot();
     const styleKeys = [
       'overlayOpacity', 'fontScale', 'imageFilter', 'imageBrightness',
       'imageContrast', 'imageBlur', 'imageZoom', 'imagePosition', 'textAlign',
+      'textWeight', 'textItalic', 'textUppercase', 'textColor',
     ];
     state.posts.forEach((p) => {
       styleKeys.forEach((k) => {
@@ -929,6 +979,7 @@
   window.resetSlideVisualStyle = function () {
     const post = state.posts[state.selectedIndex];
     if (!post) return;
+    pushUndoSnapshot();
     post.overlayOpacity = 55;
     post.fontScale = 100;
     post.imageFilter = 'none';
@@ -938,9 +989,16 @@
     post.imageZoom = 100;
     post.imagePosition = '50% 50%';
     post.textAlign = 'left';
+    post.textWeight = 'black';
+    post.textItalic = false;
+    post.textUppercase = true;
+    post.textColor = '';
+    post.headOffsetX = 0;
+    post.headOffsetY = 0;
     populateInspector();
     renderSingleArtboardDOM(state.selectedIndex);
     renderPhoneProfileAndGrid(-1);
+    syncWysiwygToolbar();
     scheduleServerSave();
     showToast(`Style visual Slide 0${state.selectedIndex + 1} dikembalikan ke standar.`);
   };
@@ -1828,6 +1886,75 @@
   }
 
   async function renderSlideTo1080x1350Canvas(post) {
+    // 1. True WYSIWYG DOM Capture via html-to-image (1080x1350 across all 100 styles)
+    if (window.htmlToImage && typeof window.htmlToImage.toCanvas === 'function') {
+      const host = document.createElement('div');
+      host.style.cssText = [
+        'position:fixed',
+        'left:-99999px',
+        'top:0',
+        'width:270px',
+        'height:337.5px',
+        'overflow:hidden',
+        'pointer-events:none',
+        'z-index:-1',
+        'background:#1C1917',
+      ].join(';');
+      host.innerHTML = renderPosterHTML(post, false, { forExport: true });
+      document.body.appendChild(host);
+      try {
+        const imgs = Array.from(host.querySelectorAll('img'));
+        await Promise.all(
+          imgs.map((img) => {
+            if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+            return new Promise((resolve) => {
+              const t = setTimeout(resolve, 3000);
+              img.addEventListener('load', () => { clearTimeout(t); resolve(); }, { once: true });
+              img.addEventListener('error', () => { clearTimeout(t); resolve(); }, { once: true });
+            });
+          })
+        );
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready.catch(() => {});
+        }
+
+        let captured = null;
+        try {
+          captured = await window.htmlToImage.toCanvas(host, {
+            width: 270,
+            height: 337.5,
+            pixelRatio: 4,
+            cacheBust: false,
+          });
+        } catch (_) {
+          captured = await window.htmlToImage.toCanvas(host, {
+            width: 270,
+            height: 337.5,
+            pixelRatio: 4,
+            cacheBust: false,
+            skipFonts: true,
+          });
+        }
+
+        if (captured) {
+          if (captured.width === 1080 && captured.height === 1350) {
+            return captured;
+          }
+          const out = document.createElement('canvas');
+          out.width = 1080;
+          out.height = 1350;
+          const octx = out.getContext('2d');
+          octx.drawImage(captured, 0, 0, 1080, 1350);
+          return out;
+        }
+      } catch (_) {
+        // Fallback ke Canvas 2D renderer di bawah
+      } finally {
+        if (host.parentNode) host.parentNode.removeChild(host);
+      }
+    }
+
+    // 2. Fallback Canvas 2D renderer
     const c = document.createElement('canvas');
     c.width = 1080;
     c.height = 1350;
@@ -2341,6 +2468,7 @@
   };
 
   window.selectStyleFromGallery = function (styleId) {
+    pushUndoSnapshot();
     window.updateSelectedSlideField('layoutType', Number(styleId));
     populateInspector();
     const modal = document.getElementById('styleGalleryModal');
@@ -2350,6 +2478,7 @@
   };
 
   window.randomizeSingleSlideStyle = function () {
+    pushUndoSnapshot();
     const randomId = Math.floor(Math.random() * 100) + 1;
     window.updateSelectedSlideField('layoutType', randomId);
     populateInspector();
@@ -2358,6 +2487,7 @@
   };
 
   window.randomizeAll9Styles = function (catKey) {
+    pushUndoSnapshot();
     const ids = typeof window.pickDiverseStyleIds === 'function'
       ? window.pickDiverseStyleIds(9, catKey || null)
       : [1, 12, 23, 34, 45, 56, 67, 78, 89];
@@ -2373,9 +2503,369 @@
     showToast('9 gaya desain unik dari katalog 100 style diterapkan ke seluruh grid 3x3!');
   };
 
+  // -------------------------------------------------------------------------
+  // FLOATING WYSIWYG FORMAT BAR + INLINE EDIT + DRAG-TO-POSITION
+  // -------------------------------------------------------------------------
+  function syncWysiwygToolbar() {
+    const post = state.posts[state.selectedIndex];
+    const lbl = document.getElementById('wysiwygActiveLabel');
+    const fontPct = document.getElementById('wysiwygFontPct');
+    const btnMode = document.getElementById('btnToggleWysiwygMode');
+    const btnPan = document.getElementById('btnTogglePhotoPan');
+    const btnUndo = document.getElementById('btnWysiwygUndo');
+    const btnRedo = document.getElementById('btnWysiwygRedo');
+    const btnBold = document.getElementById('btnWysiwygBold');
+    const btnItalic = document.getElementById('btnWysiwygItalic');
+    const btnUpper = document.getElementById('btnWysiwygUpper');
+    const colorInput = document.getElementById('wysiwygColorPicker');
+
+    const fieldLabels = {
+      headline: 'Headline',
+      subheadline: 'Subheadline',
+      badge: 'Badge',
+      cta: 'CTA',
+    };
+    if (lbl) {
+      lbl.textContent = `Slide 0${state.selectedIndex + 1} · ${fieldLabels[activeWysiwygField] || 'Headline'}`;
+    }
+    if (fontPct && post) {
+      fontPct.textContent = `${post.fontScale ?? 100}%`;
+    }
+    if (btnUndo) btnUndo.disabled = undoStack.length === 0;
+    if (btnRedo) btnRedo.disabled = redoStack.length === 0;
+
+    if (btnMode) {
+      btnMode.className = wysiwygEditMode
+        ? 'btn btn-xs h-7 gap-1 rounded-lg border border-amber-400/70 bg-amber-50 px-2 text-[10px] font-extrabold text-amber-900 hover:bg-amber-100'
+        : 'btn btn-xs h-7 gap-1 rounded-lg border border-sage/50 bg-sage-light px-2 text-[10px] font-extrabold text-sage hover:bg-sage/20';
+      const span = btnMode.querySelector('span');
+      if (span) span.textContent = wysiwygEditMode ? 'Mode WYSIWYG' : 'Preview Bersih';
+    }
+
+    const viewport = document.getElementById('canvasViewport');
+    if (viewport) viewport.classList.toggle('wysiwyg-pan-mode', photoPanMode);
+    if (btnPan) {
+      btnPan.className = photoPanMode
+        ? 'btn btn-xs h-7 gap-1 rounded-lg bg-charcoal px-2 text-[10px] font-bold text-sand-50'
+        : 'btn btn-xs h-7 gap-1 rounded-lg border border-sand-300 bg-white px-2 text-[10px] font-bold text-charcoal hover:bg-sand-100';
+    }
+
+    if (post) {
+      const isBold = (post.textWeight || 'black') !== 'normal';
+      const isItalic = Boolean(post.textItalic);
+      const isUpper = post.textUppercase !== false;
+      const align = post.textAlign || 'left';
+
+      const setActiveBtn = (el, active) => {
+        if (!el) return;
+        el.classList.toggle('!bg-charcoal', active);
+        el.classList.toggle('!text-sand-50', active);
+      };
+      setActiveBtn(btnBold, isBold);
+      setActiveBtn(btnItalic, isItalic);
+      setActiveBtn(btnUpper, isUpper);
+      setActiveBtn(document.getElementById('btnWysiwygAlignLeft'), align === 'left');
+      setActiveBtn(document.getElementById('btnWysiwygAlignCenter'), align === 'center');
+      setActiveBtn(document.getElementById('btnWysiwygAlignRight'), align === 'right');
+
+      if (colorInput && post.textColor) {
+        colorInput.value = post.textColor;
+      }
+    }
+  }
+
+  window.toggleWysiwygEditMode = function () {
+    wysiwygEditMode = !wysiwygEditMode;
+    renderAllViews();
+    showToast(
+      wysiwygEditMode
+        ? 'Mode WYSIWYG aktif: klik teks untuk edit langsung & tarik handle untuk geser.'
+        : 'Preview Bersih aktif: garis edit & prompt blueprint disembunyikan.'
+    );
+  };
+
+  window.togglePhotoPanMode = function () {
+    photoPanMode = !photoPanMode;
+    renderAllViews();
+    showToast(
+      photoPanMode
+        ? 'Mode Geser Foto aktif: klik & seret pada artboard untuk atur titik fokus gambar.'
+        : 'Mode Geser Foto dimatikan.'
+    );
+  };
+
+  window.resetSelectedSlidePosition = function () {
+    const post = state.posts[state.selectedIndex];
+    if (!post) return;
+    pushUndoSnapshot();
+    post.headOffsetX = 0;
+    post.headOffsetY = 0;
+    post.imagePosition = '50% 50%';
+    post.imageZoom = 100;
+    populateInspector();
+    renderSingleArtboardDOM(state.selectedIndex);
+    renderPhoneProfileAndGrid(-1);
+    syncWysiwygToolbar();
+    scheduleServerSave();
+    showToast(`Posisi teks & fokus foto Slide 0${state.selectedIndex + 1} dikembalikan ke tengah.`);
+  };
+
+  window.wysiwygStepFont = function (delta) {
+    const post = state.posts[state.selectedIndex];
+    if (!post) return;
+    pushUndoSnapshot();
+    const next = Math.max(75, Math.min(135, Number(post.fontScale ?? 100) + delta));
+    window.updateSelectedSlideField('fontScale', next);
+    populateInspector();
+    syncWysiwygToolbar();
+  };
+
+  window.wysiwygToggleProp = function (prop) {
+    const post = state.posts[state.selectedIndex];
+    if (!post) return;
+    pushUndoSnapshot();
+    if (prop === 'textWeight') {
+      const next = (post.textWeight || 'black') === 'normal' ? 'black' : 'normal';
+      window.updateSelectedSlideField('textWeight', next);
+    } else if (prop === 'textItalic') {
+      window.updateSelectedSlideField('textItalic', !Boolean(post.textItalic));
+    } else if (prop === 'textUppercase') {
+      const cur = post.textUppercase !== false;
+      window.updateSelectedSlideField('textUppercase', !cur);
+    }
+    syncWysiwygToolbar();
+  };
+
+  window.wysiwygSetAlign = function (align) {
+    pushUndoSnapshot();
+    window.updateSelectedSlideField('textAlign', align);
+    syncWysiwygToolbar();
+  };
+
+  window.wysiwygSetTextColor = function (hex) {
+    pushUndoSnapshot();
+    window.updateSelectedSlideField('textColor', hex);
+    syncWysiwygToolbar();
+  };
+
+  function syncFieldToInspectorInput(field, value) {
+    const map = {
+      badge: 'inspBadge',
+      headline: 'inspHeadline',
+      subheadline: 'inspSubheadline',
+      cta: 'inspCta',
+    };
+    const id = map[field];
+    if (id) {
+      const el = document.getElementById(id);
+      if (el && el.value !== value) el.value = value;
+    }
+  }
+
+  function bindWysiwygCanvasEvents() {
+    const grid = document.getElementById('artboardGrid');
+    if (!grid) return;
+
+    // 1. Inline text selection / focus
+    grid.addEventListener('focusin', (e) => {
+      const ed = e.target.closest('[data-wysiwyg-field]');
+      if (!ed) return;
+      const idx = Number(ed.dataset.slideIdx || 0);
+      const field = ed.dataset.wysiwygField || 'headline';
+      if (!ed.dataset.undoCaptured) {
+        pushUndoSnapshot();
+        ed.dataset.undoCaptured = '1';
+      }
+      state.selectedIndex = idx;
+      activeWysiwygField = field;
+      document.querySelectorAll('.artboard-card').forEach((el, i) => {
+        el.classList.toggle('artboard-selected', i === idx);
+      });
+      populateInspector();
+      populateMotionTab();
+      syncWysiwygToolbar();
+    });
+
+    grid.addEventListener('focusout', (e) => {
+      const ed = e.target.closest('[data-wysiwyg-field]');
+      if (ed) delete ed.dataset.undoCaptured;
+    });
+
+    // 2. Live typing -> update state & Inspector WITHOUT destroying focus caret
+    grid.addEventListener('input', (e) => {
+      const ed = e.target.closest('[data-wysiwyg-field]');
+      if (!ed) return;
+      const idx = Number(ed.dataset.slideIdx || 0);
+      const field = ed.dataset.wysiwygField;
+      const post = state.posts[idx];
+      if (!post || !field) return;
+
+      let text = (ed.innerText || '').replace(/\r/g, '');
+      if (field === 'badge' || field === 'cta') {
+        text = text.replace(/\n+/g, ' ').trim();
+      } else {
+        text = text.replace(/\n{2,}/g, ' ').trim();
+      }
+      post[field] = text;
+      syncFieldToInspectorInput(field, text);
+      clearTimeout(phoneDebounce);
+      phoneDebounce = setTimeout(() => renderPhoneProfileAndGrid(-1), 180);
+      scheduleServerSave();
+    });
+
+    // 3. Keyboard & plain-text paste handling inside editable elements
+    grid.addEventListener('keydown', (e) => {
+      const ed = e.target.closest('[data-wysiwyg-field]');
+      if (!ed) return;
+      const field = ed.dataset.wysiwygField;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        ed.blur();
+      } else if (e.key === 'Enter' && (field === 'badge' || field === 'cta')) {
+        e.preventDefault();
+        ed.blur();
+      }
+    });
+
+    grid.addEventListener('paste', (e) => {
+      const ed = e.target.closest('[data-wysiwyg-field]');
+      if (!ed) return;
+      e.preventDefault();
+      const plain = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
+      const cleaned = plain.replace(/\r?\n+/g, ' ');
+      document.execCommand('insertText', false, cleaned);
+    });
+
+    // 4. Double-click drag handle resets text block offset
+    grid.addEventListener('dblclick', (e) => {
+      const handle = e.target.closest('[data-drag-head]');
+      if (!handle) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const idx = Number(handle.dataset.dragHead || 0);
+      const post = state.posts[idx];
+      if (!post) return;
+      pushUndoSnapshot();
+      post.headOffsetX = 0;
+      post.headOffsetY = 0;
+      renderSingleArtboardDOM(idx);
+      renderPhoneProfileAndGrid(-1);
+      scheduleServerSave();
+      showToast(`Posisi blok teks Slide 0${idx + 1} direset.`);
+    });
+
+    grid.addEventListener('click', (e) => {
+      if (e.target.closest('[data-drag-head]')) {
+        e.stopPropagation();
+      }
+    });
+
+    // 5. Pointer drag: text block handle OR photo focal pan
+    grid.addEventListener('pointerdown', (e) => {
+      const handle = e.target.closest('[data-drag-head]');
+      if (handle) {
+        e.preventDefault();
+        e.stopPropagation();
+        const idx = Number(handle.dataset.dragHead || 0);
+        const post = state.posts[idx];
+        const headEl = handle.closest('.m-layer-head');
+        if (!post || !headEl) return;
+
+        pushUndoSnapshot();
+        state.selectedIndex = idx;
+        const zoomFactor = (state.zoom || 100) / 100;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const initX = Number(post.headOffsetX || 0);
+        const initY = Number(post.headOffsetY || 0);
+
+        const onMove = (ev) => {
+          const dx = (ev.clientX - startX) / zoomFactor;
+          const dy = (ev.clientY - startY) / zoomFactor;
+          const nx = Math.max(-70, Math.min(70, Math.round(initX + dx)));
+          const ny = Math.max(-70, Math.min(70, Math.round(initY + dy)));
+          post.headOffsetX = nx;
+          post.headOffsetY = ny;
+          headEl.style.left = `${nx}px`;
+          headEl.style.top = `${ny}px`;
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          renderPhoneProfileAndGrid(-1);
+          scheduleServerSave();
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        return;
+      }
+
+      // Photo Focal Pan Mode (or Alt+Drag on artboard card)
+      const card = e.target.closest('.artboard-card');
+      if (card && (photoPanMode || e.altKey)) {
+        const match = String(card.id || '').match(/artboard-card-(\d+)/);
+        if (!match) return;
+        e.preventDefault();
+        const idx = Number(match[1]);
+        const post = state.posts[idx];
+        const bgImg = card.querySelector('.m-layer-bg');
+        if (!post || !bgImg) return;
+
+        pushUndoSnapshot();
+        state.selectedIndex = idx;
+        const nums = String(post.imagePosition || '50% 50%').match(/\d+/g) || ['50', '50'];
+        const initPx = Number(nums[0] ?? 50);
+        const initPy = Number(nums[1] ?? 50);
+        const rect = card.getBoundingClientRect();
+        const startX = e.clientX;
+        const startY = e.clientY;
+
+        const onMove = (ev) => {
+          const dxPct = ((ev.clientX - startX) / Math.max(rect.width, 1)) * 100;
+          const dyPct = ((ev.clientY - startY) / Math.max(rect.height, 1)) * 100;
+          const nx = Math.max(0, Math.min(100, Math.round(initPx + dxPct)));
+          const ny = Math.max(0, Math.min(100, Math.round(initPy + dyPct)));
+          const posStr = `${nx}% ${ny}%`;
+          post.imagePosition = posStr;
+          bgImg.style.objectPosition = posStr;
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          populateInspector();
+          renderPhoneProfileAndGrid(-1);
+          scheduleServerSave();
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      }
+    });
+
+    // Global keyboard Undo/Redo shortcuts when not typing in inputs
+    document.addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const active = document.activeElement;
+      const inField = active && (
+        active.tagName === 'INPUT' ||
+        active.tagName === 'TEXTAREA' ||
+        active.isContentEditable
+      );
+      if (inField) return;
+      if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        window.wysiwygUndo();
+      } else if (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) {
+        e.preventDefault();
+        window.wysiwygRedo();
+      }
+    });
+  }
+
   // Drag & Drop Reference Asset + Initial Render
   document.addEventListener('DOMContentLoaded', () => {
     populateStyleSelect100();
+    bindWysiwygCanvasEvents();
+    syncWysiwygToolbar();
     const dz = document.getElementById('refDropZone');
     if (dz) {
       dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('border-charcoal', 'bg-sand-100'); });

@@ -239,7 +239,7 @@
   }
 
   function renderStyledPosterInnerHTML(post, state, compact, helpers) {
-    const { escapeHtml, getContrastColor, hexToRgba, motionClassAttr, imgSrc } = helpers;
+    const { escapeHtml, getContrastColor, hexToRgba, motionClassAttr, imgSrc, wysiwyg = false } = helpers;
     const styleDef = getFeedStyleById(post.layoutType || post.index || 1);
     const skin = styleDef.skin;
     const arch = styleDef.archetype;
@@ -256,7 +256,8 @@
     const scale = (post.fontScale ?? 100) / 100;
     const handleStr = `@${(state.brand.handle || 'brand').replace('@', '').toUpperCase()}`;
     const brandUpper = (state.brand.name || 'BRAND').toUpperCase();
-    const slideNum = `0${post.index || 1}`;
+    const slideIdx = Math.max(0, (Number(post.index) || 1) - 1);
+    const slideNum = `0${slideIdx + 1}`;
     const motionCls = motionClassAttr(post, compact);
     const dur = `${Number(state.motion.durationSec || 4.0).toFixed(1)}s`;
     const iter = state.motion.loop ? 'infinite' : '1';
@@ -268,9 +269,38 @@
     const pad = compact ? 'p-1.5' : 'p-2.5';
     const fontCls = skin.fontClass;
 
-    const badgePill = `<span class="inline-block shrink-0 px-1.5 py-0.5 text-[7px] font-extrabold uppercase tracking-wider" style="background:${accent};color:${accentText};border-radius:${skin.badgeRadius};box-shadow:${skin.shadowCss};">${escapeHtml(post.badge || styleDef.code)}</span>`;
+    // WYSIWYG inline typography & drag offsets
+    const ox = Number(post.headOffsetX || 0);
+    const oy = Number(post.headOffsetY || 0);
+    const headParts = [];
+    if (ox || oy) headParts.push(`left:${ox}px;top:${oy}px`);
+    if (post.textAlign === 'left' || post.textAlign === 'center' || post.textAlign === 'right') {
+      headParts.push(`text-align:${post.textAlign}`);
+    }
+    const headExtra = headParts.length ? `${headParts.join(';')};` : '';
+
+    const hExtraStyles = [];
+    if (post.textItalic) hExtraStyles.push('font-style:italic');
+    if (post.textWeight === 'normal') hExtraStyles.push('font-weight:600');
+    else if (post.textWeight === 'black') hExtraStyles.push('font-weight:900');
+    if (post.textUppercase === false) hExtraStyles.push('text-transform:none');
+    if (post.textColor) hExtraStyles.push(`color:${post.textColor}`);
+    const hOverride = hExtraStyles.length ? `${hExtraStyles.join(';')};` : '';
+    const subColorOverride = post.textColor ? `color:${post.textColor};opacity:0.88;` : '';
+
+    const canEdit = Boolean(wysiwyg && !compact);
+    const edAttr = (field) =>
+      canEdit
+        ? `contenteditable="true" spellcheck="false" data-wysiwyg-field="${field}" data-slide-idx="${slideIdx}"`
+        : '';
+    const edCls = canEdit ? 'wysiwyg-editable' : '';
+    const dragHandle = canEdit
+      ? `<span class="wysiwyg-drag-handle" data-drag-head="${slideIdx}" title="Tarik untuk geser blok teks · Double-click reset">Geser</span>`
+      : '';
+
+    const badgePill = `<span ${edAttr('badge')} class="inline-block shrink-0 px-1.5 py-0.5 text-[7px] font-extrabold uppercase tracking-wider ${edCls}" style="background:${accent};color:${accentText};border-radius:${skin.badgeRadius};box-shadow:${skin.shadowCss};">${escapeHtml(post.badge || styleDef.code)}</span>`;
     const ctaPill = !compact
-      ? `<span class="inline-block px-2 py-0.5 text-[7.5px] font-extrabold uppercase tracking-wider m-layer-cta" style="background:${accent};color:${accentText};border-radius:${skin.badgeRadius};box-shadow:${skin.shadowCss};">${escapeHtml(post.cta || 'Selengkapnya')}</span>`
+      ? `<span ${edAttr('cta')} class="inline-block px-2 py-0.5 text-[7.5px] font-extrabold uppercase tracking-wider m-layer-cta ${edCls}" style="background:${accent};color:${accentText};border-radius:${skin.badgeRadius};box-shadow:${skin.shadowCss};">${escapeHtml(post.cta || 'Selengkapnya')}</span>`
       : '';
     const footer = compact
       ? ''
@@ -289,10 +319,11 @@
             <div class="text-[6.5px] font-mono tracking-[0.25em] uppercase opacity-80">${escapeHtml(styleDef.categoryLabel)} · ISSUE ${slideNum}</div>
             <div class="truncate text-[10px] font-black tracking-[0.18em] uppercase">${escapeHtml(brandUpper)}</div>
           </div>
-          <div class="relative z-10 mt-auto space-y-1 m-layer-head">
+          <div class="relative z-10 mt-auto space-y-1 m-layer-head" style="${headExtra}">
+            ${dragHandle}
             ${badgePill}
-            <h3 class="break-words font-black uppercase leading-[1.02] tracking-tight drop-shadow" style="font-size:${hBig};">${escapeHtml(post.headline)}</h3>
-            ${!compact ? `<p class="line-clamp-2 leading-snug text-white/85 m-layer-sub" style="font-size:${sSize};">${escapeHtml(post.subheadline)}</p>` : ''}
+            <h3 ${edAttr('headline')} class="break-words font-black uppercase leading-[1.02] tracking-tight drop-shadow ${edCls}" style="font-size:${hBig};${hOverride}">${escapeHtml(post.headline)}</h3>
+            ${!compact ? `<p ${edAttr('subheadline')} class="line-clamp-2 leading-snug text-white/85 m-layer-sub ${edCls}" style="font-size:${sSize};${subColorOverride}">${escapeHtml(post.subheadline)}</p>` : ''}
             ${!compact ? `<div class="pt-0.5">${ctaPill}</div>` : ''}
           </div>
           ${footer}
@@ -313,9 +344,10 @@
               <img src="${imgSrc}" alt="" class="w-full h-full object-cover m-layer-bg" />
               <div class="absolute inset-0" style="background:linear-gradient(180deg, transparent 45%, rgba(0,0,0,${(Number(overlayAlpha) * 0.6).toFixed(2)}) 100%);"></div>
             </div>
-            <div class="pt-1.5 m-layer-head" style="color:${skin.bgMode === 'light' ? '#1C1917' : '#FFFFFF'};">
-              <h3 class="break-words line-clamp-2 font-extrabold uppercase leading-[1.06]" style="font-size:${hSize};">${escapeHtml(post.headline)}</h3>
-              ${!compact ? `<p class="mt-0.5 line-clamp-1 leading-tight opacity-80 m-layer-sub" style="font-size:${sSize};">${escapeHtml(post.subheadline)}</p>` : ''}
+            <div class="relative pt-1.5 m-layer-head" style="color:${skin.bgMode === 'light' ? '#1C1917' : '#FFFFFF'};${headExtra}">
+              ${dragHandle}
+              <h3 ${edAttr('headline')} class="break-words line-clamp-2 font-extrabold uppercase leading-[1.06] ${edCls}" style="font-size:${hSize};${hOverride}">${escapeHtml(post.headline)}</h3>
+              ${!compact ? `<p ${edAttr('subheadline')} class="mt-0.5 line-clamp-1 leading-tight opacity-80 m-layer-sub ${edCls}" style="font-size:${sSize};${subColorOverride}">${escapeHtml(post.subheadline)}</p>` : ''}
             </div>
           </div>
           ${footer}
@@ -333,9 +365,10 @@
             <div class="absolute top-2 left-2 z-10 m-layer-badge">${badgePill}</div>
           </div>
           <div class="flex-1 min-h-0 flex flex-col justify-between ${pad}">
-            <div class="space-y-1 m-layer-head">
-              <h3 class="break-words line-clamp-2 font-black uppercase leading-[1.05]" style="font-size:${hSize};color:${fg};">${escapeHtml(post.headline)}</h3>
-              ${!compact ? `<p class="line-clamp-2 leading-snug m-layer-sub" style="font-size:${sSize};color:${mutedFg};">${escapeHtml(post.subheadline)}</p>` : ''}
+            <div class="relative space-y-1 m-layer-head" style="${headExtra}">
+              ${dragHandle}
+              <h3 ${edAttr('headline')} class="break-words line-clamp-2 font-black uppercase leading-[1.05] ${edCls}" style="font-size:${hSize};color:${fg};${hOverride}">${escapeHtml(post.headline)}</h3>
+              ${!compact ? `<p ${edAttr('subheadline')} class="line-clamp-2 leading-snug m-layer-sub ${edCls}" style="font-size:${sSize};color:${mutedFg};${subColorOverride}">${escapeHtml(post.subheadline)}</p>` : ''}
             </div>
             <div class="flex items-center justify-between gap-1 pt-1">
               ${ctaPill}
@@ -358,9 +391,10 @@
             </div>
           </div>
           <div class="my-1 grid flex-1 min-h-0 grid-cols-12 gap-1.5 items-stretch">
-            <div class="col-span-7 flex flex-col justify-center pr-1 m-layer-head" style="border-right:1px solid ${subtleBorder};">
-              <h3 class="break-words line-clamp-3 font-black uppercase leading-[1.04]" style="font-size:${hSize};color:${fg};">${escapeHtml(post.headline)}</h3>
-              ${!compact ? `<p class="mt-1 line-clamp-2 leading-snug m-layer-sub" style="font-size:${sSize};color:${mutedFg};">${escapeHtml(post.subheadline)}</p>` : ''}
+            <div class="relative col-span-7 flex flex-col justify-center pr-1 m-layer-head" style="border-right:1px solid ${subtleBorder};${headExtra}">
+              ${dragHandle}
+              <h3 ${edAttr('headline')} class="break-words line-clamp-3 font-black uppercase leading-[1.04] ${edCls}" style="font-size:${hSize};color:${fg};${hOverride}">${escapeHtml(post.headline)}</h3>
+              ${!compact ? `<p ${edAttr('subheadline')} class="mt-1 line-clamp-2 leading-snug m-layer-sub ${edCls}" style="font-size:${sSize};color:${mutedFg};${subColorOverride}">${escapeHtml(post.subheadline)}</p>` : ''}
             </div>
             <div class="col-span-5 relative overflow-hidden rounded" style="border:${skin.borderCss};">
               <img src="${imgSrc}" alt="" class="w-full h-full object-cover m-layer-bg" />
@@ -381,9 +415,10 @@
             <span class="truncate rounded-full bg-black/45 px-2 py-0.5 text-[7px] font-bold uppercase text-white backdrop-blur-sm">${escapeHtml(brandUpper)}</span>
             ${badgePill}
           </div>
-          <div class="relative z-10 my-auto rounded-2xl p-2.5 backdrop-blur-md m-layer-head" style="background:${skin.cardBg};border:${skin.borderCss};box-shadow:${skin.shadowCss};color:${skin.bgMode === 'light' ? '#1C1917' : '#FFFFFF'};">
-            <h3 class="break-words line-clamp-2 font-black uppercase leading-[1.06]" style="font-size:${hSize};">${escapeHtml(post.headline)}</h3>
-            ${!compact ? `<p class="mt-1 line-clamp-2 leading-snug opacity-85 m-layer-sub" style="font-size:${sSize};">${escapeHtml(post.subheadline)}</p>` : ''}
+          <div class="relative z-10 my-auto rounded-2xl p-2.5 backdrop-blur-md m-layer-head" style="background:${skin.cardBg};border:${skin.borderCss};box-shadow:${skin.shadowCss};color:${skin.bgMode === 'light' ? '#1C1917' : '#FFFFFF'};${headExtra}">
+            ${dragHandle}
+            <h3 ${edAttr('headline')} class="break-words line-clamp-2 font-black uppercase leading-[1.06] ${edCls}" style="font-size:${hSize};${hOverride}">${escapeHtml(post.headline)}</h3>
+            ${!compact ? `<p ${edAttr('subheadline')} class="mt-1 line-clamp-2 leading-snug opacity-85 m-layer-sub ${edCls}" style="font-size:${sSize};${subColorOverride}">${escapeHtml(post.subheadline)}</p>` : ''}
             ${!compact ? `<div class="mt-2">${ctaPill}</div>` : ''}
           </div>
           ${footer}
@@ -398,15 +433,16 @@
           <div class="flex-1 min-h-0 flex flex-col justify-between p-2" style="border:${skin.borderCss};box-shadow:${skin.shadowCss};background:${skin.cardBg};color:${skin.bgMode === 'light' ? '#111827' : '#FFFFFF'};">
             <div class="flex items-center justify-between gap-1 m-layer-badge">
               <span class="font-mono text-[7px] font-black uppercase tracking-widest">${styleDef.code}</span>
-              <span class="inline-block -rotate-2 px-1.5 py-0.5 text-[7px] font-black uppercase" style="background:${accent};color:${accentText};">${escapeHtml(post.badge || 'HOT')}</span>
+              <span ${edAttr('badge')} class="inline-block -rotate-2 px-1.5 py-0.5 text-[7px] font-black uppercase ${edCls}" style="background:${accent};color:${accentText};">${escapeHtml(post.badge || 'HOT')}</span>
             </div>
-            <div class="my-1 m-layer-head">
-              <h3 class="break-words line-clamp-2 font-black uppercase leading-[1.02] tracking-tight" style="font-size:${hBig};">${escapeHtml(post.headline)}</h3>
+            <div class="relative my-1 m-layer-head" style="${headExtra}">
+              ${dragHandle}
+              <h3 ${edAttr('headline')} class="break-words line-clamp-2 font-black uppercase leading-[1.02] tracking-tight ${edCls}" style="font-size:${hBig};${hOverride}">${escapeHtml(post.headline)}</h3>
             </div>
             <div class="relative h-[44%] min-h-[38px] overflow-hidden" style="border:${skin.borderCss};">
               <img src="${imgSrc}" alt="" class="w-full h-full object-cover m-layer-bg" />
             </div>
-            ${!compact ? `<div class="mt-1 flex items-center justify-between gap-1"><p class="min-w-0 flex-1 truncate text-[7.5px] opacity-80 m-layer-sub">${escapeHtml(post.subheadline)}</p>${ctaPill}</div>` : ''}
+            ${!compact ? `<div class="mt-1 flex items-center justify-between gap-1"><p ${edAttr('subheadline')} class="min-w-0 flex-1 truncate text-[7.5px] opacity-80 m-layer-sub ${edCls}" style="${subColorOverride}">${escapeHtml(post.subheadline)}</p>${ctaPill}</div>` : ''}
           </div>
         </div>
       `;
@@ -423,14 +459,15 @@
           <div class="relative flex-1 min-h-0 overflow-hidden" style="border-top:1px solid ${accent};border-bottom:1px solid ${accent};">
             <img src="${imgSrc}" alt="" class="w-full h-full object-cover m-layer-bg" />
             <div class="absolute inset-0" style="background:linear-gradient(180deg, rgba(0,0,0,0.2) 0%, rgba(0,0,0,${Math.min(0.92, Number(overlayAlpha) + 0.2)}) 100%);"></div>
-            <div class="absolute inset-x-2 bottom-2 text-center m-layer-head">
-              <h3 class="break-words line-clamp-2 font-extrabold uppercase leading-[1.06] text-white drop-shadow" style="font-size:${hSize};">${escapeHtml(post.headline)}</h3>
-              ${!compact ? `<p class="mt-0.5 line-clamp-1 text-amber-200/95 m-layer-sub" style="font-size:${sSize};">${escapeHtml(post.subheadline)}</p>` : ''}
+            <div class="relative inset-x-2 bottom-2 text-center m-layer-head" style="position:absolute;${headExtra}">
+              ${dragHandle}
+              <h3 ${edAttr('headline')} class="break-words line-clamp-2 font-extrabold uppercase leading-[1.06] text-white drop-shadow ${edCls}" style="font-size:${hSize};${hOverride}">${escapeHtml(post.headline)}</h3>
+              ${!compact ? `<p ${edAttr('subheadline')} class="mt-0.5 line-clamp-1 text-amber-200/95 m-layer-sub ${edCls}" style="font-size:${sSize};${subColorOverride}">${escapeHtml(post.subheadline)}</p>` : ''}
             </div>
           </div>
           <div class="flex items-center justify-between px-2.5 py-1.5 text-[6.5px] font-mono uppercase text-white/70">
             <span>${escapeHtml(handleStr)}</span>
-            <span style="color:${accent};">${escapeHtml(post.cta || styleDef.code)}</span>
+            <span ${edAttr('cta')} class="${edCls}" style="color:${accent};">${escapeHtml(post.cta || styleDef.code)}</span>
           </div>
         </div>
       `;
@@ -447,8 +484,9 @@
             ${badgePill}
             <span class="font-mono text-[7px] font-bold uppercase" style="color:${mutedFg};">${escapeHtml(brandUpper)}</span>
           </div>
-          <div class="relative z-10 my-auto space-y-1.5 m-layer-head">
-            <h3 class="break-words line-clamp-2 font-black uppercase leading-[1.05]" style="font-size:${hSize};color:${fg};">${escapeHtml(post.headline)}</h3>
+          <div class="relative z-10 my-auto space-y-1.5 m-layer-head" style="${headExtra}">
+            ${dragHandle}
+            <h3 ${edAttr('headline')} class="break-words line-clamp-2 font-black uppercase leading-[1.05] ${edCls}" style="font-size:${hSize};color:${fg};${hOverride}">${escapeHtml(post.headline)}</h3>
             ${isDuel
               ? `<div class="grid grid-cols-2 gap-1.5 text-[7.5px]">
                    <div class="rounded-lg p-1.5" style="background:${skin.cardBg};border:${skin.borderCss};color:${skin.bgMode === 'light' ? '#1C1917' : '#E2E8F0'};"><div class="font-mono text-[6.5px] font-bold uppercase opacity-60">SEBELUM</div><p class="mt-0.5 line-clamp-2 font-semibold">${escapeHtml(chunks[0].trim())}</p></div>
@@ -456,7 +494,7 @@
                  </div>`
               : `<div class="rounded-xl p-2" style="background:${skin.cardBg};border:${skin.borderCss};box-shadow:${skin.shadowCss};color:${skin.bgMode === 'light' ? '#1C1917' : '#FFFFFF'};">
                    <div class="mb-0.5 font-mono text-[7px] font-extrabold uppercase" style="color:${accent};">VERIFIED INSIGHT · ${slideNum}</div>
-                   <p class="line-clamp-3 leading-snug font-semibold m-layer-sub" style="font-size:${sSize};">${escapeHtml(post.subheadline)}</p>
+                   <p ${edAttr('subheadline')} class="line-clamp-3 leading-snug font-semibold m-layer-sub ${edCls}" style="font-size:${sSize};${subColorOverride}">${escapeHtml(post.subheadline)}</p>
                  </div>`
             }
           </div>
@@ -469,9 +507,10 @@
     if (arch === 'arch_portal') {
       return `
         <div class="w-full h-full ${pad} flex flex-col justify-between text-center overflow-hidden ${fontCls} ${motionCls}" style="background:${bg};color:${fg};${motionStyle}">
-          <div class="space-y-0.5 z-10 shrink-0 m-layer-head">
+          <div class="relative space-y-0.5 z-10 shrink-0 m-layer-head" style="${headExtra}">
+            ${dragHandle}
             <div class="flex justify-center m-layer-badge">${badgePill}</div>
-            <h3 class="break-words line-clamp-2 font-black uppercase leading-[1.05]" style="font-size:${hSize};color:${fg};">${escapeHtml(post.headline)}</h3>
+            <h3 ${edAttr('headline')} class="break-words line-clamp-2 font-black uppercase leading-[1.05] ${edCls}" style="font-size:${hSize};color:${fg};${hOverride}">${escapeHtml(post.headline)}</h3>
           </div>
           <div class="mx-auto my-1 w-[82%] flex-1 min-h-[50px] relative overflow-hidden" style="border-radius:999px 999px 10px 10px;border:1.5px solid ${accent};">
             <img src="${imgSrc}" alt="" class="w-full h-full object-cover m-layer-bg" />
@@ -494,9 +533,10 @@
           <div class="relative mx-auto my-1.5 w-[88%] flex-1 min-h-[48px] overflow-hidden">
             <img src="${imgSrc}" alt="" class="w-full h-full object-cover m-layer-bg" />
           </div>
-          <div class="space-y-0.5 m-layer-head">
-            <h3 class="break-words line-clamp-2 font-bold uppercase tracking-wide leading-[1.1]" style="font-size:${hSize};color:${fg};">${escapeHtml(post.headline)}</h3>
-            ${!compact ? `<div class="flex items-center justify-between gap-1 pt-0.5"><p class="min-w-0 flex-1 truncate opacity-75 m-layer-sub" style="font-size:${sSize};">${escapeHtml(post.subheadline)}</p><span class="shrink-0 font-mono text-[7px] font-bold uppercase" style="color:${accent};">${escapeHtml(post.cta || 'VIEW')}</span></div>` : ''}
+          <div class="relative space-y-0.5 m-layer-head" style="${headExtra}">
+            ${dragHandle}
+            <h3 ${edAttr('headline')} class="break-words line-clamp-2 font-bold uppercase tracking-wide leading-[1.1] ${edCls}" style="font-size:${hSize};color:${fg};${hOverride}">${escapeHtml(post.headline)}</h3>
+            ${!compact ? `<div class="flex items-center justify-between gap-1 pt-0.5"><p ${edAttr('subheadline')} class="min-w-0 flex-1 truncate opacity-75 m-layer-sub ${edCls}" style="font-size:${sSize};${subColorOverride}">${escapeHtml(post.subheadline)}</p><span ${edAttr('cta')} class="shrink-0 font-mono text-[7px] font-bold uppercase ${edCls}" style="color:${accent};">${escapeHtml(post.cta || 'VIEW')}</span></div>` : ''}
           </div>
         </div>
       </div>

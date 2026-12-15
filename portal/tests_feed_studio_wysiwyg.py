@@ -1,0 +1,155 @@
+"""
+Unit tests untuk upgrade WYSIWYG pada AI Feed Studio (/dashboard/feed-studio/):
+- Render halaman /dashboard/feed-studio/ (HTTP 200, #wysiwygFormatBar, html-to-image,
+  kontrol Undo/Redo/Inline/Pan, zero emoji)
+- Isolasi RBAC multi-tenant (HTTP 403 lintas tenant)
+- Persistensi semua field WYSIWYG & Visual Grading via POST /api/v1/feed-studio/save/
+"""
+
+import json
+import re
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+
+from portal.models import FeedStudioProject, Tenant, UsageQuota, UserProfile
+from portal.seed_data_packages import seed_subscription_packages
+from portal.services.feed_studio_service import get_or_create_feed_project
+
+
+EMOJI_RE = re.compile(
+    '[\U0001F300-\U0001FAFF\U00002702-\U000027B0\U000024C2-\U0001F251]+',
+    flags=re.UNICODE,
+)
+
+
+def _create_studio_tenant(slug: str, name: str, owner_username: str):
+    packages = seed_subscription_packages()
+    tenant, _ = Tenant.objects.get_or_create(
+        slug=slug,
+        defaults={
+            'company_name': name,
+            'package': packages['PILOT'],
+            'spoc_name': 'SPOC MDT',
+            'industry_type': 'Pendidikan Kesehatan',
+        },
+    )
+    UsageQuota.objects.get_or_create(
+        tenant=tenant,
+        is_current=True,
+        defaults={'period_month': 'Desember 2026', 'poster_total': 20},
+    )
+    owner, _ = User.objects.get_or_create(
+        username=owner_username,
+        defaults={'email': f'{owner_username}@uji.id'},
+    )
+    UserProfile.objects.update_or_create(
+        user=owner,
+        defaults={'role': 'OWNER', 'tenant': tenant},
+    )
+    return tenant, owner
+
+
+class FeedStudioWysiwygTests(TestCase):
+    def setUp(self):
+        self.tenant, self.owner = _create_studio_tenant(
+            slug='stiksam-wysiwyg',
+            name='STIKSAM WYSIWYG Test',
+            owner_username='owner_wysiwyg_1',
+        )
+        self.other_tenant, self.other_owner = _create_studio_tenant(
+            slug='klinik-wysiwyg-other',
+            name='Klinik Other WYSIWYG',
+            owner_username='owner_wysiwyg_2',
+        )
+
+    def test_feed_studio_renders_wysiwyg_bar_and_is_emoji_free(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(f'/dashboard/feed-studio/?tenant={self.tenant.slug}')
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+
+        for marker in (
+            'id="wysiwygFormatBar"',
+            'html-to-image.min.js',
+            'feed_studio_styles.js',
+            'toggleWysiwygEditMode()',
+            'togglePhotoPanMode()',
+            'wysiwygUndo()',
+            'wysiwygRedo()',
+            'resetSelectedSlidePosition()',
+        ):
+            self.assertIn(marker, html)
+
+        self.assertIsNone(
+            EMOJI_RE.search(html),
+            'Halaman AI Feed Studio tidak boleh mengandung emoji.',
+        )
+
+    def test_save_api_persists_all_wysiwyg_and_visual_grading_fields(self):
+        self.client.force_login(self.owner)
+        project = get_or_create_feed_project(self.tenant)
+        posts = list(project.slides_json)
+        self.assertEqual(len(posts), 9)
+
+        posts[0].update({
+            'headline': 'Kuliah Farmasi Unggul di Kaltim',
+            'layoutType': 45,
+            'fontScale': 115,
+            'textItalic': True,
+            'textWeight': 'normal',
+            'textUppercase': False,
+            'textColor': '#FACC15',
+            'textAlign': 'center',
+            'headOffsetX': 18,
+            'headOffsetY': -12,
+            'imageFilter': 'warm',
+            'imageBrightness': 112,
+            'imageContrast': 108,
+            'imageBlur': 2,
+            'imageZoom': 120,
+            'imagePosition': '35% 25%',
+            'imageSource': 'pollinations_ai',
+            'imageUrl': 'https://image.pollinations.ai/prompt/editorial-test?width=768&height=960',
+        })
+
+        resp = self.client.post(
+            '/api/v1/feed-studio/save/',
+            data=json.dumps({'posts': posts}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json().get('ok'))
+
+        refreshed = FeedStudioProject.objects.get(tenant=self.tenant)
+        s0 = refreshed.slides_json[0]
+        self.assertEqual(s0['headline'], 'Kuliah Farmasi Unggul di Kaltim')
+        self.assertEqual(s0['layoutType'], 45)
+        self.assertEqual(s0['fontScale'], 115)
+        self.assertTrue(s0['textItalic'])
+        self.assertEqual(s0['textWeight'], 'normal')
+        self.assertFalse(s0['textUppercase'])
+        self.assertEqual(s0['textColor'], '#FACC15')
+        self.assertEqual(s0['textAlign'], 'center')
+        self.assertEqual(s0['headOffsetX'], 18)
+        self.assertEqual(s0['headOffsetY'], -12)
+        self.assertEqual(s0['imageFilter'], 'warm')
+        self.assertEqual(s0['imageBrightness'], 112)
+        self.assertEqual(s0['imageContrast'], 108)
+        self.assertEqual(s0['imageBlur'], 2)
+        self.assertEqual(s0['imageZoom'], 120)
+        self.assertEqual(s0['imagePosition'], '35% 25%')
+        self.assertEqual(s0['imageSource'], 'pollinations_ai')
+        self.assertTrue(s0['imageUrl'].startswith('https://image.pollinations.ai/'))
+
+    def test_rbac_blocks_cross_tenant_owner_403(self):
+        self.client.force_login(self.other_owner)
+        resp_view = self.client.get(f'/dashboard/feed-studio/?tenant={self.tenant.slug}')
+        self.assertEqual(resp_view.status_code, 403)
+
+        resp_save = self.client.post(
+            '/api/v1/feed-studio/save/',
+            data=json.dumps({'tenant_slug': self.tenant.slug, 'posts': []}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp_save.status_code, 403)
