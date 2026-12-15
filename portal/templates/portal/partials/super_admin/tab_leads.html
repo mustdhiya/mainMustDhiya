@@ -1,0 +1,184 @@
+<!-- TAB 3: CRM PROSPEK WA + LEAD MASUK WEBSITE -->
+<div data-sa-tab="leads" class="space-y-5 {% if active_tab != 'leads' %}hidden{% endif %}">
+    <!-- 100 prospek terbaru lintas tenant + Filter + Export CSV + Modal Balas WA -->
+    <section class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="card-body gap-3 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-extrabold text-charcoal">100 Prospek Terbaru (Semua Tenant)</h2>
+                    <p class="text-[11px] text-charcoal-subtle">Baca transkrip chat, balas WA langsung via WAHA, jeda/aktifkan bot, atau verifikasi closing dari satu layar.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{% url 'portal:super_admin_leads_csv' %}?tenant={{ selected_tenant_slug }}&amp;lead_status={{ lead_status_filter }}&amp;q={{ lead_search_q|urlencode }}"
+                       class="btn btn-sm rounded-xl border border-sand-300 bg-white gap-1.5 text-xs font-bold text-charcoal hover:bg-sand-100">
+                        <i data-lucide="download" class="h-3.5 w-3.5 text-sage"></i>Export CSV
+                    </a>
+                    <a href="{% url 'portal:cs_wa_funnel' %}{% if selected_tenant %}?tenant={{ selected_tenant.slug }}{% endif %}" class="btn btn-sm btn-ghost gap-1.5 text-xs">
+                        <i data-lucide="filter" class="h-3.5 w-3.5"></i>CS WA Funnel
+                    </a>
+                </div>
+            </div>
+
+            <form method="get" action="{% url 'portal:super_admin_dashboard' %}" class="flex flex-wrap items-center gap-2 rounded-2xl border border-sand-200 bg-white/75 p-3">
+                <input type="hidden" name="tab" value="leads" />
+                <select name="tenant" class="select field-luxury select-xs h-8 rounded-xl text-xs">
+                    <option value="all" {% if selected_tenant_slug == 'all' %}selected{% endif %}>Semua Tenant</option>
+                    {% for t in tenants %}
+                    <option value="{{ t.slug }}" {% if selected_tenant_slug == t.slug %}selected{% endif %}>{{ t.company_name }}</option>
+                    {% endfor %}
+                </select>
+                <select name="lead_status" class="select field-luxury select-xs h-8 rounded-xl text-xs">
+                    <option value="ALL" {% if lead_status_filter == 'ALL' %}selected{% endif %}>Semua Status</option>
+                    <option value="ADMIN_CONFIRMED" {% if lead_status_filter == 'ADMIN_CONFIRMED' %}selected{% endif %}>Minta Chat Admin</option>
+                    <option value="PERLU_DI_UP" {% if lead_status_filter == 'PERLU_DI_UP' %}selected{% endif %}>Perlu Di-Up</option>
+                    <option value="BOT_PAUSED" {% if lead_status_filter == 'BOT_PAUSED' %}selected{% endif %}>Bot Dijeda</option>
+                    <option value="MENJAWAB" {% if lead_status_filter == 'MENJAWAB' %}selected{% endif %}>Menjawab</option>
+                    <option value="TERTARIK" {% if lead_status_filter == 'TERTARIK' %}selected{% endif %}>Tertarik</option>
+                    <option value="SANGAT_TERTARIK" {% if lead_status_filter == 'SANGAT_TERTARIK' %}selected{% endif %}>Sangat Tertarik</option>
+                    <option value="CLOSING" {% if lead_status_filter == 'CLOSING' %}selected{% endif %}>Closing</option>
+                </select>
+                <input type="text" name="q" value="{{ lead_search_q }}" placeholder="Cari nama atau nomor WA..." class="input field-luxury input-xs h-8 min-w-[180px] flex-1 rounded-xl text-xs" />
+                <button type="submit" class="btn btn-xs h-8 btn-charcoal-luxury rounded-xl px-4 text-xs">Filter</button>
+            </form>
+
+            {% if recent_leads %}
+            <div class="overflow-x-auto">
+                <table class="table table-sm w-full">
+                    <thead>
+                        <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                            <th>Tenant</th>
+                            <th>Nama / WA</th>
+                            <th>Sumber</th>
+                            <th>Funnel</th>
+                            <th>Conf</th>
+                            <th>Handoff</th>
+                            <th>Updated</th>
+                            <th class="text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs">
+                        {% for lead in recent_leads %}
+                        <tr class="border-sand-200/70 hover:bg-white/70">
+                            <td class="max-w-[140px]">
+                                <p class="truncate font-bold text-charcoal">{{ lead.tenant.company_name|default:"-" }}</p>
+                                <p class="truncate font-mono text-[10px] text-charcoal-subtle">{{ lead.tenant.slug|default:"-" }}</p>
+                            </td>
+                            <td>
+                                <p class="font-bold text-charcoal">{{ lead.display_name|default:"-" }}</p>
+                                <p class="font-mono text-[11px] text-charcoal-subtle">{{ lead.phone_number }}</p>
+                            </td>
+                            <td><span class="badge badge-sm border border-sand-300 bg-white font-mono text-[11px]">{{ lead.source_channel_display }}</span></td>
+                            <td>
+                                <span class="badge badge-sm border-0 font-bold
+                                    {% if lead.funnel_status == 'CLOSING' %}bg-sage-light text-sage
+                                    {% elif lead.funnel_status == 'SANGAT_TERTARIK' %}bg-amber-100 text-amber-900
+                                    {% elif lead.funnel_status == 'TERTARIK' %}bg-champagne-light text-sand-900
+                                    {% else %}bg-sand-200 text-sand-900{% endif %}">
+                                    {{ lead.get_funnel_status_display }}
+                                </span>
+                            </td>
+                            <td class="font-mono text-charcoal">{{ lead.confidence_score|floatformat:2 }}</td>
+                            <td>
+                                <span class="badge badge-sm border-0
+                                    {% if lead.handoff_status == 'PERLU_DI_UP' %}bg-amber-100 text-amber-900
+                                    {% elif lead.handoff_status == 'RESOLVED' %}bg-sage-light text-sage
+                                    {% else %}bg-white text-charcoal-subtle{% endif %}">
+                                    {{ lead.get_handoff_status_display }}
+                                </span>
+                            </td>
+                            <td class="font-mono text-[11px] text-charcoal-subtle">{{ lead.updated_at|date:"d M Y H:i" }}</td>
+                            <td class="text-right">
+                                <div class="inline-flex items-center justify-end gap-1">
+                                    <button type="button" onclick="openSaLeadChatModal({{ lead.id }})"
+                                            class="btn btn-xs btn-charcoal-luxury rounded-lg font-semibold">
+                                        Chat &amp; Balas
+                                    </button>
+                                    {% if lead.tenant %}
+                                    <a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ lead.tenant.slug }}&amp;q={{ lead.phone_number }}" class="btn btn-xs rounded-lg border border-sand-300 bg-white font-semibold text-charcoal hover:bg-sand-100">
+                                        Buka Chat
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="py-8 text-center text-sm text-charcoal-subtle">Belum ada prospek sesuai filter saat ini.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- LEAD MASUK WEBSITE + PIPELINE STATUS + 1-KLIK JADIKAN TENANT -->
+    <section id="website-leads-section" class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="card-body gap-3 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-extrabold text-charcoal">Lead Masuk Website ({{ website_leads_total }})</h2>
+                    <p class="text-[11px] text-charcoal-subtle">Permintaan Free Audit CS WA &amp; pendaftaran Paid Pilot dari landing page mustdhiya.com dengan tracking pipeline tindak lanjut.</p>
+                </div>
+                <span class="badge badge-sm border border-sand-300 bg-white font-mono">40 Terbaru</span>
+            </div>
+            {% if website_leads %}
+            <div class="overflow-x-auto">
+                <table class="table table-sm w-full">
+                    <thead>
+                        <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                            <th>Waktu</th>
+                            <th>Owner &amp; Bisnis</th>
+                            <th>Jenis / Paket</th>
+                            <th>WA Owner</th>
+                            <th>Pipeline Follow-up</th>
+                            <th class="text-right">Tindak Lanjut</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs">
+                        {% for wl in website_leads %}
+                        <tr class="border-sand-200/70 hover:bg-white/70">
+                            <td class="font-mono text-[11px] text-charcoal-subtle">{{ wl.created_at|date:"d M Y H:i" }}</td>
+                            <td>
+                                <p class="font-bold text-charcoal">{{ wl.owner_name }} &middot; {{ wl.business_name }}</p>
+                                <p class="text-[11px] text-charcoal-subtle">{{ wl.industry }}</p>
+                            </td>
+                            <td>
+                                <span class="badge badge-sm border border-sand-300 bg-white font-mono text-[10px]">{{ wl.selected_package_code }}</span>
+                                <span class="ml-1 badge badge-sm border-0 bg-sage-light font-mono text-[10px] text-sage">{{ wl.ctv_keyword }}</span>
+                            </td>
+                            <td class="font-mono text-[11px] text-charcoal">{{ wl.whatsapp_number }}</td>
+                            <td>
+                                <form method="post" action="{% url 'portal:super_admin_web_lead_status' wl.id %}" class="inline-flex items-center gap-1">
+                                    {% csrf_token %}
+                                    <select name="followup_status" onchange="this.form.submit()" class="select field-luxury select-xs h-7 rounded-lg text-[11px] font-semibold">
+                                        {% for code, label in website_followup_choices %}
+                                        <option value="{{ code }}" {% if wl.followup_status == code %}selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </form>
+                            </td>
+                            <td class="text-right">
+                                <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                    <button type="button"
+                                            onclick="openWhatsAppLead('{{ wl.whatsapp_number|escapejs }}', '{{ wl.owner_name|escapejs }}', '{{ wl.business_name|escapejs }}')"
+                                            class="btn btn-xs rounded-lg border border-sand-300 bg-white font-semibold text-charcoal hover:bg-sand-100">
+                                        Hubungi WA
+                                    </button>
+                                    <button type="button"
+                                            onclick="openCreateTenantFromLead('{{ wl.business_name|escapejs }}', '{{ wl.industry|escapejs }}', '{{ wl.whatsapp_number|escapejs }}', '{{ wl.selected_package_code|escapejs }}', '{{ wl.owner_name|escapejs }}')"
+                                            class="btn btn-xs btn-charcoal-luxury rounded-lg font-semibold">
+                                        Jadikan Tenant
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="py-6 text-center text-xs text-charcoal-subtle">Belum ada lead masuk dari form website.</p>
+            {% endif %}
+        </div>
+    </section>
+</div>

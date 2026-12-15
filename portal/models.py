@@ -809,6 +809,13 @@ class AuditLeadRequest(models.Model):
         ('PAID_PILOT', 'Daftar Paid Pilot 14-Hari (Rp 1,5 Jt - Rp 2,5 Jt)'),
         ('RETAINER_CONSULT', 'Konsultasi Paket Retainer DDaaS'),
     ]
+    FOLLOWUP_STATUS_CHOICES = [
+        ('NEW', 'Baru'),
+        ('CONTACTED', 'Dihubungi'),
+        ('AUDIT_SENT', 'Audit Terkirim'),
+        ('CONVERTED', 'Jadi Tenant'),
+        ('ARCHIVED', 'Arsip'),
+    ]
 
     request_type = models.CharField(max_length=25, choices=REQUEST_TYPE_CHOICES, default='FREE_AUDIT')
     owner_name = models.CharField(max_length=120)
@@ -829,6 +836,13 @@ class AuditLeadRequest(models.Model):
         help_text="Keyword CTV: SYSTEM, SOLUSI, PARTNER, AUDIT, HEMAT, CHECK, AIDA",
     )
     notes = models.TextField(blank=True, default='')
+    followup_status = models.CharField(
+        max_length=20,
+        choices=FOLLOWUP_STATUS_CHOICES,
+        default='NEW',
+        db_index=True,
+    )
+    followup_notes = models.CharField(max_length=300, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -1982,3 +1996,29 @@ class LandingPageConfig(models.Model):
 
     def __str__(self):
         return f"LandingPageConfig ({self.slug})"
+
+
+class SuperAdminAuditLog(models.Model):
+    """Jejak audit aktivitas sensitif yang dieksekusi dari Konsol Super Admin."""
+    actor = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='super_admin_audit_logs',
+    )
+    action = models.CharField(max_length=60, db_index=True)
+    target_type = models.CharField(max_length=40, default='')
+    target_label = models.CharField(max_length=180, default='')
+    detail = models.CharField(max_length=400, blank=True, default='')
+    ip_address = models.CharField(max_length=64, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        verbose_name = 'Super Admin Audit Log'
+        verbose_name_plural = 'Super Admin Audit Logs'
+
+    def __str__(self):
+        actor_name = self.actor.username if self.actor else 'system'
+        return f"[{self.action}] {actor_name} -> {self.target_label}"

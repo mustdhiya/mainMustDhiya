@@ -1,0 +1,522 @@
+<!-- SEMUA MODAL SUPER ADMIN (SCROLLABLE & RESPONSIF) -->
+
+<!-- 1. MODAL TAMBAH TENANT & AKUN OWNER BARU -->
+<dialog id="createTenantModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury modal-scroll-shell max-w-2xl rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-5 py-4">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">Onboarding Klien Multi-Tenant</p>
+                <h3 class="text-base font-extrabold text-charcoal sm:text-lg">Tambah Tenant &amp; Akun Owner Baru</h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300 bg-white" aria-label="Tutup modal">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+
+        <form method="post" action="{% url 'portal:super_admin_create_tenant' %}" class="flex min-h-0 flex-1 flex-col">
+            {% csrf_token %}
+            <div class="modal-scroll-body space-y-4 px-5 py-4 text-xs">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Nama Perusahaan / Klinik</span>
+                        <input type="text" id="id_ct_company" name="company_name" required placeholder="Klinik Prima Samarinda" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Slug URL (opsional)</span>
+                        <input type="text" id="id_ct_slug" name="slug" placeholder="klinik-prima (auto jika kosong)" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Bidang Industri</span>
+                        <input type="text" id="id_ct_industry" name="industry_type" value="Klinik Kesehatan &amp; Kecantikan" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Nomor WhatsApp Bisnis</span>
+                        <input type="text" id="id_ct_wa" name="whatsapp_business_number" placeholder="+62 812-xxxx-xxxx" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Paket Retainer</span>
+                        <select id="id_ct_pkg" name="package_code" class="select field-luxury select-sm rounded-xl text-xs">
+                            {% for pkg in packages %}
+                            <option value="{{ pkg.code }}">{{ pkg.name }} ({{ pkg.monthly_price_display }})</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Dedicated SPOC</span>
+                        <input type="text" name="spoc_name" value="Fitri Nur Andriyani" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                </div>
+
+                <div class="border-t border-sand-200 pt-3">
+                    <p class="mb-2 font-mono text-[10px] font-bold uppercase tracking-wider text-sage">Akun Login Owner Tenant</p>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="form-control">
+                            <span class="label-text mb-1 text-[11px] font-bold">Username Login Owner</span>
+                            <input type="text" id="id_ct_owner_user" name="owner_username" required placeholder="owner_klinik_prima" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                        </label>
+                        <label class="form-control">
+                            <span class="label-text mb-1 text-[11px] font-bold">Nama Lengkap Owner</span>
+                            <input type="text" id="id_ct_owner_name" name="owner_full_name" placeholder="dr. Ahmad Fauzi" class="input field-luxury input-sm rounded-xl text-xs" />
+                        </label>
+                        <label class="form-control">
+                            <span class="label-text mb-1 text-[11px] font-bold">Email Owner</span>
+                            <input type="email" name="owner_email" placeholder="owner@klinikprima.id" class="input field-luxury input-sm rounded-xl text-xs" />
+                        </label>
+                        <label class="form-control">
+                            <span class="label-text mb-1 flex items-center justify-between text-[11px] font-bold">
+                                <span>Password Awal</span>
+                                <button type="button" onclick="fillGeneratedPassword('id_ct_owner_pwd')" class="font-mono text-[10px] text-sage hover:underline">Generate</button>
+                            </span>
+                            <input type="text" id="id_ct_owner_pwd" name="owner_password" required placeholder="Minimal 8 karakter" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer-luxury flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-3">
+                <button type="button" onclick="document.getElementById('createTenantModal').close()" class="btn btn-sm btn-ghost rounded-xl border border-sand-300 bg-white px-4 text-xs">Batal</button>
+                <button type="submit" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-xl px-5 text-xs">
+                    <i data-lucide="check-circle-2" class="h-3.5 w-3.5 text-sage"></i>
+                    <span>Buat Tenant &amp; Owner</span>
+                </button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- 2. MODAL EDIT PROFIL, PAKET & STATUS TENANT -->
+<dialog id="editTenantModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury modal-scroll-shell max-w-xl rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-5 py-4">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">Siklus Hidup Tenant</p>
+                <h3 class="text-base font-extrabold text-charcoal sm:text-lg">Edit Bisnis &amp; Paket Langganan</h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300 bg-white" aria-label="Tutup modal">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+
+        <form id="editTenantForm" method="post" action="" class="flex min-h-0 flex-1 flex-col">
+            {% csrf_token %}
+            <div class="modal-scroll-body space-y-3.5 px-5 py-4 text-xs">
+                <label class="form-control">
+                    <span class="label-text mb-1 text-[11px] font-bold">Nama Perusahaan / Klinik</span>
+                    <input type="text" id="id_et_company" name="company_name" required class="input field-luxury input-sm rounded-xl text-xs" />
+                </label>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Bidang Industri</span>
+                        <input type="text" id="id_et_industry" name="industry_type" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Nomor WhatsApp Bisnis</span>
+                        <input type="text" id="id_et_wa" name="whatsapp_business_number" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Paket Retainer</span>
+                        <select id="id_et_pkg" name="package_code" class="select field-luxury select-sm rounded-xl text-xs">
+                            {% for pkg in packages %}
+                            <option value="{{ pkg.code }}">{{ pkg.name }} ({{ pkg.monthly_price_display }})</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Dedicated SPOC</span>
+                        <input type="text" id="id_et_spoc" name="spoc_name" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                </div>
+                <div class="space-y-2 rounded-2xl border border-sand-200 bg-white/80 p-3">
+                    <label class="flex cursor-pointer items-center gap-2">
+                        <input type="checkbox" id="id_et_sync_quota" name="sync_quota" checked class="checkbox checkbox-xs" />
+                        <span class="font-semibold text-charcoal">Sinkronkan kuota bulanan aktif sesuai paket baru</span>
+                    </label>
+                    <label class="flex cursor-pointer items-center gap-2">
+                        <input type="checkbox" id="id_et_active" name="is_active" checked class="toggle toggle-xs toggle-sage" />
+                        <span class="font-semibold text-charcoal">Tenant Aktif (matikan untuk arsip sementara)</span>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer-luxury flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-3">
+                <button type="button" onclick="document.getElementById('editTenantModal').close()" class="btn btn-sm btn-ghost rounded-xl border border-sand-300 bg-white px-4 text-xs">Batal</button>
+                <button type="submit" class="btn btn-sm btn-charcoal-luxury rounded-xl px-5 text-xs">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- 3. MODAL TAMBAH AKUN BARU -->
+<dialog id="createAccountModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury modal-scroll-shell max-w-xl rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-5 py-4">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">Akses Login Client Portal</p>
+                <h3 class="text-base font-extrabold text-charcoal sm:text-lg">Tambah Akun Owner / Tim Baru</h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300 bg-white" aria-label="Tutup modal">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+
+        <form method="post" action="{% url 'portal:super_admin_account_create' %}" class="flex min-h-0 flex-1 flex-col">
+            {% csrf_token %}
+            <div class="modal-scroll-body space-y-3.5 px-5 py-4 text-xs">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Role Akses</span>
+                        <select id="id_acc_role" name="role" onchange="toggleAccountTenantRequirement('id_acc_role', 'id_acc_tenant')" class="select field-luxury select-sm rounded-xl text-xs">
+                            {% for code, label in role_choices %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Hubungkan ke Bisnis (Wajib utk Owner)</span>
+                        <select id="id_acc_tenant" name="tenant_id" class="select field-luxury select-sm rounded-xl text-xs">
+                            <option value="">-- Lintas Tenant / Internal MDT --</option>
+                            {% for t in tenants %}
+                            <option value="{{ t.id }}">{{ t.company_name }} ({{ t.slug }})</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Username Login</span>
+                        <input type="text" name="username" required placeholder="mis. owner_apotek_1" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Nama Lengkap</span>
+                        <input type="text" name="full_name" placeholder="Nama Pemilik / PIC" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Email</span>
+                        <input type="email" name="email" placeholder="email@bisnis.id" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">No. WhatsApp</span>
+                        <input type="text" name="phone_whatsapp" placeholder="0812xxxxxxxx" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                </div>
+
+                <label class="form-control">
+                    <span class="label-text mb-1 text-[11px] font-bold">Jabatan</span>
+                    <input type="text" name="job_title" placeholder="Owner / Pimpinan Bisnis" class="input field-luxury input-sm rounded-xl text-xs" />
+                </label>
+
+                <label class="form-control">
+                    <span class="label-text mb-1 flex items-center justify-between text-[11px] font-bold">
+                        <span>Password Awal (min. 6 karakter)</span>
+                        <button type="button" onclick="fillGeneratedPassword('id_acc_password')" class="font-mono text-[10px] text-sage hover:underline">Generate Password</button>
+                    </span>
+                    <input type="text" id="id_acc_password" name="password" required minlength="6" placeholder="Password aman untuk login" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                </label>
+            </div>
+
+            <div class="modal-footer-luxury flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-3">
+                <button type="button" onclick="document.getElementById('createAccountModal').close()" class="btn btn-sm btn-ghost rounded-xl border border-sand-300 bg-white px-4 text-xs">Batal</button>
+                <button type="submit" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-xl px-5 text-xs">
+                    <i data-lucide="user-plus" class="h-3.5 w-3.5 text-sage"></i>
+                    <span>Simpan Akun Baru</span>
+                </button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- 4. MODAL EDIT PROFIL, ROLE & BISNIS AKUN -->
+<dialog id="editAccountModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury modal-scroll-shell max-w-xl rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-5 py-4">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">Pengaturan Akses Pengguna</p>
+                <h3 class="text-base font-extrabold text-charcoal sm:text-lg">Edit Akun: <span id="editAccUsername" class="font-mono">-</span></h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300 bg-white" aria-label="Tutup modal">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+
+        <form id="editAccountForm" method="post" action="" class="flex min-h-0 flex-1 flex-col">
+            {% csrf_token %}
+            <div class="modal-scroll-body space-y-3.5 px-5 py-4 text-xs">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Role Akses</span>
+                        <select id="id_ea_role" name="role" onchange="toggleAccountTenantRequirement('id_ea_role', 'id_ea_tenant')" class="select field-luxury select-sm rounded-xl text-xs">
+                            {% for code, label in role_choices %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Bisnis / Tenant</span>
+                        <select id="id_ea_tenant" name="tenant_id" class="select field-luxury select-sm rounded-xl text-xs">
+                            <option value="">-- Lintas Tenant / Internal MDT --</option>
+                            {% for t in tenants %}
+                            <option value="{{ t.id }}">{{ t.company_name }} ({{ t.slug }})</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Nama Lengkap</span>
+                        <input type="text" id="id_ea_full_name" name="full_name" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Email</span>
+                        <input type="email" id="id_ea_email" name="email" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">No. WhatsApp</span>
+                        <input type="text" id="id_ea_wa" name="phone_whatsapp" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Jabatan</span>
+                        <input type="text" id="id_ea_job" name="job_title" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer-luxury flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-3">
+                <button type="button" onclick="document.getElementById('editAccountModal').close()" class="btn btn-sm btn-ghost rounded-xl border border-sand-300 bg-white px-4 text-xs">Batal</button>
+                <button type="submit" class="btn btn-sm btn-charcoal-luxury rounded-xl px-5 text-xs">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- 5. MODAL RESET PASSWORD AKUN -->
+<dialog id="resetPasswordModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury modal-scroll-shell max-w-md rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-5 py-4">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">Keamanan Akun</p>
+                <h3 class="text-base font-extrabold text-charcoal">Reset Kata Sandi: <span id="resetPwdUsername" class="font-mono">-</span></h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300 bg-white" aria-label="Tutup modal">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+        <form id="resetPasswordForm" method="post" action="" class="flex min-h-0 flex-1 flex-col">
+            {% csrf_token %}
+            <div class="modal-scroll-body space-y-3 px-5 py-4 text-xs">
+                <label class="form-control">
+                    <span class="label-text mb-1 flex items-center justify-between text-[11px] font-bold">
+                        <span>Kata Sandi Baru (min. 6 karakter)</span>
+                        <button type="button" onclick="fillGeneratedPassword('id_reset_password_input')" class="font-mono text-[10px] text-sage hover:underline">Generate Password</button>
+                    </span>
+                    <input type="text" id="id_reset_password_input" name="new_password" required minlength="6" placeholder="Masukkan kata sandi baru..." class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                </label>
+            </div>
+            <div class="modal-footer-luxury flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-3">
+                <button type="button" onclick="document.getElementById('resetPasswordModal').close()" class="btn btn-sm btn-ghost rounded-xl border border-sand-300 bg-white px-4 text-xs">Batal</button>
+                <button type="submit" class="btn btn-sm btn-charcoal-luxury rounded-xl px-5 text-xs">Simpan Kata Sandi</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- 6. MODAL ROLLOVER KUOTA BULANAN -->
+<dialog id="rolloverQuotaModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury modal-scroll-shell max-w-md rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-5 py-4">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">Siklus Kuota Bulanan</p>
+                <h3 class="text-base font-extrabold text-charcoal">Rollover Kuota Bulan Baru</h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300 bg-white" aria-label="Tutup modal">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+        <form method="post" action="{% url 'portal:super_admin_quota_rollover' %}" class="flex min-h-0 flex-1 flex-col">
+            {% csrf_token %}
+            <div class="modal-scroll-body space-y-3.5 px-5 py-4 text-xs">
+                <p class="text-[11px] leading-relaxed text-charcoal-muted">Membuat record kuota baru (terpakai = 0) sesuai paket langganan masing-masing tenant dan menonaktifkan flag aktif bulan lama.</p>
+                <label class="form-control">
+                    <span class="label-text mb-1 text-[11px] font-bold">Cakupan Tenant</span>
+                    <select name="target_scope" class="select field-luxury select-sm rounded-xl text-xs">
+                        <option value="all">Semua Tenant Aktif ({{ tenants|length }})</option>
+                        {% for t in tenants %}
+                        <option value="{{ t.id }}">{{ t.company_name }} ({{ t.package.code }})</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label class="form-control">
+                    <span class="label-text mb-1 text-[11px] font-bold">Label Periode Bulan Baru</span>
+                    <input type="text" name="period_month" required value="{{ next_period_label }}" class="input field-luxury input-sm rounded-xl text-xs" />
+                </label>
+            </div>
+            <div class="modal-footer-luxury flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-3">
+                <button type="button" onclick="document.getElementById('rolloverQuotaModal').close()" class="btn btn-sm btn-ghost rounded-xl border border-sand-300 bg-white px-4 text-xs">Batal</button>
+                <button type="submit" class="btn btn-sm btn-charcoal-luxury rounded-xl px-5 text-xs">Jalankan Rollover</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- 7. MODAL EDIT PAKET LANGGANAN -->
+<dialog id="editPackageModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury modal-scroll-shell max-w-lg rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-5 py-4">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">Katalog Paket DDaaS</p>
+                <h3 class="text-base font-extrabold text-charcoal">Edit Paket <span id="editPkgCode" class="font-mono">-</span></h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300 bg-white" aria-label="Tutup modal">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+        <form id="editPackageForm" method="post" action="" class="flex min-h-0 flex-1 flex-col">
+            {% csrf_token %}
+            <div class="modal-scroll-body space-y-3 px-5 py-4 text-xs">
+                <label class="form-control">
+                    <span class="label-text mb-1 text-[11px] font-bold">Nama Paket</span>
+                    <input type="text" id="id_ep_name" name="name" required class="input field-luxury input-sm rounded-xl text-xs" />
+                </label>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Harga Bulanan (Rp)</span>
+                        <input type="number" id="id_ep_monthly" name="monthly_price" min="0" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Teks Harga Bulanan</span>
+                        <input type="text" id="id_ep_monthly_disp" name="monthly_price_display" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Setup Fee (Rp)</span>
+                        <input type="number" id="id_ep_setup" name="setup_fee" min="0" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Teks Setup Fee</span>
+                        <input type="text" id="id_ep_setup_disp" name="setup_fee_display" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Kuota Poster</span>
+                        <input type="number" id="id_ep_poster" name="poster_quota" min="0" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Kuota Video</span>
+                        <input type="number" id="id_ep_video" name="video_quota" min="0" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Automation</span>
+                        <input type="number" id="id_ep_auto" name="automation_quota" min="0" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                </div>
+                <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-sand-200 bg-white/80 p-3">
+                    <input type="checkbox" id="id_ep_popular" name="is_popular" class="checkbox checkbox-xs" />
+                    <span class="font-semibold text-charcoal">Tandai sebagai Paket Populer di Landing Page</span>
+                </label>
+            </div>
+            <div class="modal-footer-luxury flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-3">
+                <button type="button" onclick="document.getElementById('editPackageModal').close()" class="btn btn-sm btn-ghost rounded-xl border border-sand-300 bg-white px-4 text-xs">Batal</button>
+                <button type="submit" class="btn btn-sm btn-charcoal-luxury rounded-xl px-5 text-xs">Simpan Paket</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- 8. MODAL TRANSKRIP CHAT & BALAS WA LANGSUNG DI SUPER ADMIN -->
+<dialog id="saLeadChatModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury modal-scroll-shell max-w-2xl rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-5 py-4">
+            <div class="min-w-0">
+                <p id="saChatSubtitle" class="eyebrow text-[10px] text-sage">CRM Prospek WhatsApp</p>
+                <h3 id="saChatTitle" class="truncate text-base font-extrabold text-charcoal sm:text-lg">Detail Percakapan</h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300 bg-white" aria-label="Tutup modal">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+
+        <div class="modal-scroll-body space-y-4 px-5 py-4 text-xs">
+            <div class="grid grid-cols-2 gap-2 rounded-2xl p-3 glass-recessed sm:grid-cols-4">
+                <div><span class="text-charcoal-subtle">Funnel</span><p id="saChatFunnel" class="font-bold text-charcoal">-</p></div>
+                <div><span class="text-charcoal-subtle">Handoff</span><p id="saChatHandoff" class="font-bold text-charcoal">-</p></div>
+                <div><span class="text-charcoal-subtle">Confidence</span><p id="saChatConf" class="font-mono font-bold text-charcoal">-</p></div>
+                <div><span class="text-charcoal-subtle">Status AI</span><p id="saChatAiBadge" class="font-mono font-bold text-sage">-</p></div>
+            </div>
+
+            <div id="saChatMessages" class="max-h-64 space-y-2 overflow-y-auto rounded-2xl border border-sand-200 bg-white/80 p-3.5"></div>
+
+            <div class="rounded-2xl border border-sage/35 bg-sage-light/25 p-3.5">
+                <p class="eyebrow mb-2 text-[10px] text-sage">Balas Langsung ke WhatsApp (via WAHA)</p>
+                <textarea id="saChatReplyInput" rows="2" placeholder="Ketik balasan langsung untuk prospek..." class="textarea field-luxury w-full rounded-xl text-xs"></textarea>
+                <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-3 text-[11px] text-charcoal-muted">
+                        <label class="inline-flex cursor-pointer items-center gap-1.5">
+                            <input type="checkbox" id="saChatAutoPause" checked class="checkbox checkbox-xs" />
+                            <span>Jeda AI otomatis</span>
+                        </label>
+                        <label class="inline-flex cursor-pointer items-center gap-1.5">
+                            <input type="checkbox" id="saChatResolveHandoff" class="checkbox checkbox-xs" />
+                            <span>Handoff Resolved</span>
+                        </label>
+                    </div>
+                    <button type="button" id="saChatSendBtn" onclick="sendSaManualReply()" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-xl px-4 text-xs">
+                        <i data-lucide="send" class="h-3.5 w-3.5 text-sage"></i>
+                        <span>Kirim ke WhatsApp</span>
+                    </button>
+                </div>
+                <p id="saChatReplyStatus" class="mt-2 hidden text-[11px] font-semibold"></p>
+            </div>
+        </div>
+
+        <div class="modal-footer-luxury flex shrink-0 flex-wrap items-center justify-between gap-2 px-5 py-3">
+            <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="toggleSaLeadAi()" id="saChatToggleAiBtn" class="btn btn-sm rounded-xl border border-sand-300 bg-white text-xs font-semibold text-charcoal">
+                    Jeda / Aktifkan Bot
+                </button>
+                <button type="button" onclick="verifySaLeadClosing()" id="saChatClosingBtn" class="btn btn-sm rounded-xl border border-emerald-300 bg-emerald-50 text-xs font-bold text-emerald-900">
+                    Verifikasi Closing
+                </button>
+            </div>
+            <button type="button" onclick="document.getElementById('saLeadChatModal').close()" class="btn btn-sm btn-ghost rounded-xl border border-sand-300 bg-white px-4 text-xs">Tutup</button>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- 9. COMMAND PALETTE QUICK SEARCH (CTRL+K) -->
+<dialog id="saCommandModal" class="modal modal-middle">
+    <div class="modal-box modal-luxury modal-scroll-shell max-w-xl rounded-3xl p-0">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="flex shrink-0 items-center gap-2 border-b border-sand-200 px-4 py-3">
+            <i data-lucide="search" class="h-4 w-4 text-sage"></i>
+            <input type="text" id="saCommandInput" oninput="renderCommandPaletteResults(this.value)" placeholder="Cari tab, bisnis/tenant, akun owner, prospek WA, atau tiket..." class="min-w-0 flex-1 bg-transparent text-sm text-charcoal outline-none" />
+            <span class="rounded bg-sand-100 px-1.5 py-0.5 font-mono text-[10px] text-charcoal-subtle">ESC</span>
+        </div>
+        <div id="saCommandResults" class="modal-scroll-body divide-y divide-sand-200/70 p-2 text-xs"></div>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>

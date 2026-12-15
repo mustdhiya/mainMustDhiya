@@ -1,0 +1,243 @@
+<!-- TAB 4: OPERASIONAL, SLA PRODUKSI, HEATMAP KUOTA & LAPORAN KLIEN -->
+<div data-sa-tab="ops" class="space-y-5 {% if active_tab != 'ops' %}hidden{% endif %}">
+    <!-- Heatmap Utilisasi Kuota Lintas Tenant -->
+    <section class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="champagne-ribbon h-1 w-full"></div>
+        <div class="card-body gap-4 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <p class="eyebrow text-[10px] text-sage">Monitoring Kapasitas Produksi</p>
+                    <h2 class="text-base font-extrabold text-charcoal">Heatmap Utilisasi Kuota &amp; Sinyal Upsell</h2>
+                </div>
+                <div class="flex flex-wrap gap-2 text-xs">
+                    <span class="badge badge-md border border-sand-300 bg-white font-mono">Tiket Aktif: <strong class="ml-1 text-charcoal">{{ active_tickets_count }}</strong></span>
+                    <span class="badge badge-md border-0 {% if change_order_count > 0 %}bg-amber-100 text-amber-900{% else %}bg-sage-light text-sage{% endif %} font-mono">
+                        Change Order (&gt;2x Revisi): <strong class="ml-1">{{ change_order_count }}</strong>
+                    </span>
+                </div>
+            </div>
+
+            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {% for item in quota_heatmap %}
+                <div class="rounded-2xl border border-sand-200 bg-white/80 p-4 text-xs">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="truncate font-extrabold text-charcoal">{{ item.tenant.company_name }}</p>
+                            <p class="font-mono text-[10px] text-charcoal-subtle">{{ item.tenant.package.code|default:"-" }} &middot; {{ item.quota.period_month|default:"-" }}</p>
+                        </div>
+                        {% if item.max_pct >= 80 %}
+                        <span class="badge badge-xs border-0 bg-amber-100 font-mono font-bold text-amber-900">Upsell Ready</span>
+                        {% else %}
+                        <span class="badge badge-xs border-0 bg-sage-light font-mono font-bold text-sage">Aman</span>
+                        {% endif %}
+                    </div>
+                    <div class="mt-3 space-y-2">
+                        <div>
+                            <div class="mb-0.5 flex justify-between text-[10px]">
+                                <span>Poster ({{ item.quota.poster_used|default:0 }}/{{ item.quota.poster_total|default:0 }})</span>
+                                <span class="font-mono font-bold">{{ item.poster_pct }}%</span>
+                            </div>
+                            <progress class="progress {% if item.poster_pct >= 85 %}progress-warning{% else %}progress-success{% endif %} h-1.5 w-full" value="{{ item.poster_pct }}" max="100"></progress>
+                        </div>
+                        <div>
+                            <div class="mb-0.5 flex justify-between text-[10px]">
+                                <span>Video / Reels ({{ item.quota.video_used|default:0 }}/{{ item.quota.video_total|default:0 }})</span>
+                                <span class="font-mono font-bold">{{ item.video_pct }}%</span>
+                            </div>
+                            <progress class="progress {% if item.video_pct >= 85 %}progress-warning{% else %}progress-success{% endif %} h-1.5 w-full" value="{{ item.video_pct }}" max="100"></progress>
+                        </div>
+                        <div>
+                            <div class="mb-0.5 flex justify-between text-[10px]">
+                                <span>Automation ({{ item.quota.automation_used|default:0 }}/{{ item.quota.automation_total|default:0 }})</span>
+                                <span class="font-mono font-bold">{{ item.automation_pct }}%</span>
+                            </div>
+                            <progress class="progress {% if item.automation_pct >= 85 %}progress-warning{% else %}progress-success{% endif %} h-1.5 w-full" value="{{ item.automation_pct }}" max="100"></progress>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <!-- Radar Tiket Lintas Tenant + Ubah Status Cepat -->
+    <section class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="card-body gap-3 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-extrabold text-charcoal">Papan Tiket &amp; SLA Produksi Lintas Tenant ({{ recent_tickets|length }})</h2>
+                    <p class="text-[11px] text-charcoal-subtle">Pantau brief klien lintas divisi, deteksi Change Order (&gt;2x revisi minor), dan perbarui progres secara langsung.</p>
+                </div>
+            </div>
+
+            <form method="get" action="{% url 'portal:super_admin_dashboard' %}" class="flex flex-wrap items-center gap-2 rounded-2xl border border-sand-200 bg-white/75 p-3">
+                <input type="hidden" name="tab" value="ops" />
+                <input type="hidden" name="tenant" value="{{ selected_tenant_slug }}" />
+                <select name="ticket_division" class="select field-luxury select-xs h-8 rounded-xl text-xs">
+                    <option value="ALL" {% if ticket_division_filter == 'ALL' %}selected{% endif %}>Semua Divisi</option>
+                    {% for code, label in ticket_division_choices %}
+                    <option value="{{ code }}" {% if ticket_division_filter == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <select name="ticket_status" class="select field-luxury select-xs h-8 rounded-xl text-xs">
+                    <option value="ALL" {% if ticket_status_filter == 'ALL' %}selected{% endif %}>Semua Status</option>
+                    {% for code, label in ticket_status_choices %}
+                    <option value="{{ code }}" {% if ticket_status_filter == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-xs h-8 btn-charcoal-luxury rounded-xl px-4 text-xs">Filter Tiket</button>
+            </form>
+
+            {% if recent_tickets %}
+            <div class="overflow-x-auto">
+                <table class="table table-sm w-full">
+                    <thead>
+                        <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                            <th>Tiket &amp; Judul</th>
+                            <th>Tenant</th>
+                            <th>Divisi &amp; Slot</th>
+                            <th>Revisi / SOP</th>
+                            <th>Status</th>
+                            <th class="text-right">Ubah Progres</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs">
+                        {% for tk in recent_tickets %}
+                        <tr class="border-sand-200/70 hover:bg-white/70">
+                            <td class="max-w-[240px]">
+                                <p class="font-mono text-[10px] font-bold text-sage">{{ tk.ticket_number }}</p>
+                                <p class="truncate font-bold text-charcoal">{{ tk.title }}</p>
+                            </td>
+                            <td class="font-semibold text-charcoal">{{ tk.tenant.company_name }}</td>
+                            <td>
+                                <p class="text-[11px] text-charcoal">{{ tk.get_division_display }}</p>
+                                <p class="font-mono text-[10px] text-charcoal-subtle">{{ tk.quota_category }} &middot; {{ tk.priority }}</p>
+                            </td>
+                            <td>
+                                <span class="font-mono">{{ tk.revision_count }}/{{ tk.max_allowed_revisions }}</span>
+                                {% if tk.is_change_order %}
+                                <span class="ml-1 badge badge-xs border-0 bg-amber-100 font-bold text-amber-900">Change Order</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge badge-sm border-0 font-bold
+                                    {% if tk.status == 'DONE' %}bg-sage-light text-sage
+                                    {% elif tk.status == 'CLIENT_APPROVAL' %}bg-amber-100 text-amber-900
+                                    {% else %}bg-sand-200 text-charcoal{% endif %}">
+                                    {{ tk.get_status_display }}
+                                </span>
+                            </td>
+                            <td class="text-right">
+                                <form method="post" action="{% url 'portal:super_admin_ticket_status' tk.id %}" class="inline-flex items-center gap-1">
+                                    {% csrf_token %}
+                                    <select name="status" class="select field-luxury select-xs h-7 rounded-lg text-[11px]">
+                                        {% for code, label in ticket_status_choices %}
+                                        <option value="{{ code }}" {% if tk.status == code %}selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="btn btn-xs btn-charcoal-luxury rounded-lg">Simpan</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="py-6 text-center text-xs text-charcoal-subtle">Belum ada tiket pada filter saat ini.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Terbitkan Laporan Resmi ke Client Portal (ReportDocument) -->
+    <section class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="card-body gap-4 p-4 sm:p-6">
+            <div>
+                <p class="eyebrow text-[10px] text-sage">Client Reporting Engine</p>
+                <h2 class="text-base font-extrabold text-charcoal">Terbitkan Laporan Kinerja ke Portal Klien</h2>
+                <p class="text-[11px] text-charcoal-subtle">Laporan yang diterbitkan langsung muncul di tab Laporan pada workspace Owner tenant terkait.</p>
+            </div>
+
+            <form method="post" action="{% url 'portal:super_admin_report_publish' %}" class="grid gap-3 rounded-2xl border border-sand-200 bg-white/75 p-4 md:grid-cols-12">
+                {% csrf_token %}
+                <div class="md:col-span-3">
+                    <label class="mb-1 block text-[11px] font-bold text-charcoal-muted">Tenant</label>
+                    <select name="tenant_id" class="select field-luxury select-sm w-full text-xs" required>
+                        {% for t in tenants %}
+                        <option value="{{ t.id }}">{{ t.company_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="mb-1 block text-[11px] font-bold text-charcoal-muted">Tipe</label>
+                    <select name="report_type" class="select field-luxury select-sm w-full text-xs">
+                        {% for code, label in report_type_choices %}
+                        <option value="{{ code }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="md:col-span-4">
+                    <label class="mb-1 block text-[11px] font-bold text-charcoal-muted">Judul Laporan</label>
+                    <input type="text" name="title" required placeholder="Ringkasan Kinerja PMB &amp; AI CS Desember" class="input field-luxury input-sm w-full text-xs" />
+                </div>
+                <div class="md:col-span-3">
+                    <label class="mb-1 block text-[11px] font-bold text-charcoal-muted">Periode</label>
+                    <input type="text" name="period_label" required value="{{ default_billing_period }}" class="input field-luxury input-sm w-full text-xs" />
+                </div>
+                <div class="md:col-span-2">
+                    <label class="mb-1 block text-[11px] font-bold text-charcoal-muted">Total Chat WA</label>
+                    <input type="number" name="wa_chats_total" min="0" value="0" class="input field-luxury input-sm w-full font-mono text-xs" />
+                </div>
+                <div class="md:col-span-2">
+                    <label class="mb-1 block text-[11px] font-bold text-charcoal-muted">Konversi / Closing</label>
+                    <input type="number" name="sales_conversions_count" min="0" value="0" class="input field-luxury input-sm w-full font-mono text-xs" />
+                </div>
+                <div class="md:col-span-2">
+                    <label class="mb-1 block text-[11px] font-bold text-charcoal-muted">Konten Terbit</label>
+                    <input type="number" name="published_contents_count" min="0" value="0" class="input field-luxury input-sm w-full font-mono text-xs" />
+                </div>
+                <div class="md:col-span-6">
+                    <label class="mb-1 block text-[11px] font-bold text-charcoal-muted">Ringkasan Eksekutif</label>
+                    <input type="text" name="executive_summary" placeholder="Sorotan pencapaian utama bulan ini..." class="input field-luxury input-sm w-full text-xs" />
+                </div>
+                <div class="md:col-span-12 flex justify-end">
+                    <button type="submit" class="btn btn-sm btn-charcoal-luxury rounded-xl px-5 text-xs">Terbitkan ke Portal Klien</button>
+                </div>
+            </form>
+
+            {% if recent_reports %}
+            <div class="overflow-x-auto">
+                <table class="table table-sm w-full">
+                    <thead>
+                        <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                            <th>No. Dokumen</th>
+                            <th>Tenant</th>
+                            <th>Judul &amp; Periode</th>
+                            <th>Metrik (WA / Closing / Konten)</th>
+                            <th class="text-right">Cetak</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs">
+                        {% for rpt in recent_reports %}
+                        <tr class="border-sand-200/70 hover:bg-white/70">
+                            <td class="font-mono text-[11px] font-bold text-charcoal">{{ rpt.document_number }}</td>
+                            <td class="font-semibold text-charcoal">{{ rpt.tenant.company_name }}</td>
+                            <td>
+                                <p class="font-bold text-charcoal">{{ rpt.title }}</p>
+                                <p class="text-[11px] text-charcoal-subtle">{{ rpt.report_type_short }} &middot; {{ rpt.period_label }}</p>
+                            </td>
+                            <td class="font-mono text-charcoal">{{ rpt.wa_chats_total }} / {{ rpt.sales_conversions_count }} / {{ rpt.published_contents_count }}</td>
+                            <td class="text-right">
+                                <a href="{% url 'portal:download_report' rpt.id %}" target="_blank" rel="noopener" class="btn btn-xs rounded-lg border border-sand-300 bg-white font-semibold text-charcoal hover:bg-sand-100">
+                                    Buka Laporan
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+</div>

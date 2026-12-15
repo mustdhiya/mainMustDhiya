@@ -1,0 +1,176 @@
+<!-- TAB 6: KESEHATAN SISTEM, KONTROL AI CS, WYSIWYG, & AUDIT LOG -->
+<div data-sa-tab="system" class="space-y-5 {% if active_tab != 'system' %}hidden{% endif %}">
+    <!-- System Health Monitor (Read-Only) -->
+    <section class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="champagne-ribbon h-1 w-full"></div>
+        <div class="card-body gap-4 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <p class="eyebrow text-[10px] text-sage">Infrastruktur &amp; AI Gateway</p>
+                    <h2 class="text-base font-extrabold text-charcoal">System Health Monitor (Read-Only)</h2>
+                    <p class="text-[11px] text-charcoal-subtle">Terakhir dicek: <span class="font-mono">{{ system_health.checked_at }}</span> (cache 60 dtk, aman tanpa restart container).</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="?tab=system&amp;refresh_health=1" class="btn btn-xs h-8 rounded-xl border border-sand-300 bg-white px-3 text-xs font-bold text-charcoal hover:bg-sand-100">
+                        <i data-lucide="refresh-cw" class="h-3.5 w-3.5 text-sage"></i>
+                        <span>Refresh Status</span>
+                    </a>
+                    <a href="/?wysiwyg=1" class="btn btn-xs h-8 btn-charcoal-luxury rounded-xl px-3 text-xs">
+                        <i data-lucide="pen-tool" class="h-3.5 w-3.5 text-amber-300"></i>
+                        <span>Edit WYSIWYG Landing</span>
+                    </a>
+                    <a href="{% url 'portal:super_admin_tokens' %}" class="btn btn-xs h-8 rounded-xl border border-sand-300 bg-white px-3 text-xs font-bold text-charcoal hover:bg-sand-100">
+                        <i data-lucide="key" class="h-3.5 w-3.5 text-sand-700"></i>
+                        <span>API Tokens ({{ active_tokens|length }})</span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                <div class="rounded-2xl border border-sand-200 bg-white/85 p-4">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-charcoal">Database</span>
+                        <span class="badge badge-xs border-0 {% if system_health.database.ok %}bg-sage-light text-sage{% else %}bg-red-100 text-red-800{% endif %} font-mono font-bold">
+                            {% if system_health.database.ok %}OK{% else %}ERR{% endif %}
+                        </span>
+                    </div>
+                    <p class="mt-1 font-mono text-sm font-extrabold text-charcoal">{{ system_health.database.latency_ms }} ms</p>
+                    <p class="text-[10px] text-charcoal-subtle">{{ system_health.database.error|default:"Koneksi SELECT 1 normal" }}</p>
+                </div>
+
+                <div class="rounded-2xl border border-sand-200 bg-white/85 p-4">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-charcoal">WAHA Gateway</span>
+                        <span class="badge badge-xs border-0 {% if system_health.waha.reachable %}bg-sage-light text-sage{% else %}bg-amber-100 text-amber-900{% endif %} font-mono font-bold">
+                            {% if system_health.waha.reachable %}ONLINE{% elif system_health.waha.configured %}OFFLINE{% else %}UNSET{% endif %}
+                        </span>
+                    </div>
+                    <p class="mt-1 font-mono text-sm font-extrabold text-charcoal">{{ system_health.waha.sessions|length }} sesi</p>
+                    <p class="truncate text-[10px] text-charcoal-subtle">
+                        {% for s in system_health.waha.sessions %}{{ s.name }}={{ s.status }} {% empty %}{{ system_health.waha.error|default:"Read-only status check" }}{% endfor %}
+                    </p>
+                </div>
+
+                <div class="rounded-2xl border border-sand-200 bg-white/85 p-4">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-charcoal">Flowise RAG</span>
+                        <span class="badge badge-xs border-0 {% if system_health.flowise.reachable %}bg-sage-light text-sage{% else %}bg-amber-100 text-amber-900{% endif %} font-mono font-bold">
+                            {% if system_health.flowise.reachable %}ONLINE{% else %}CHECK{% endif %}
+                        </span>
+                    </div>
+                    <p class="mt-1 truncate font-mono text-xs font-bold text-charcoal">{{ system_health.flowise.url }}</p>
+                    <p class="text-[10px] text-charcoal-subtle">{{ system_health.flowise.error|default:"Endpoint prediction siap" }}</p>
+                </div>
+
+                <div class="rounded-2xl border border-sand-200 bg-white/85 p-4">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-charcoal">Gemini Failover Keys</span>
+                        <span class="badge badge-xs border-0 {% if system_health.gemini.count > 0 %}bg-sage-light text-sage{% else %}bg-amber-100 text-amber-900{% endif %} font-mono font-bold">
+                            {{ system_health.gemini.count }} Key
+                        </span>
+                    </div>
+                    <p class="mt-1 truncate font-mono text-[11px] font-bold text-charcoal">
+                        {% for mk in system_health.gemini.masked_keys %}{{ mk }} {% empty %}Belum diset{% endfor %}
+                    </p>
+                    <p class="text-[10px] text-charcoal-subtle">
+                        Alert WA: {% if system_health.alerts.wa_configured %}Aktif{% else %}Nonaktif{% endif %} &middot;
+                        Email: {% if system_health.alerts.email_configured %}Aktif{% else %}Nonaktif{% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Kontrol Cepat AI CS & Knowledge Base per Tenant -->
+    <section class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="card-body gap-3 p-4 sm:p-6">
+            <div>
+                <h2 class="text-base font-extrabold text-charcoal">Kontrol Saluran WhatsApp AI &amp; Knowledge Base</h2>
+                <p class="text-[11px] text-charcoal-subtle">Saklar darurat untuk menjeda atau mengaktifkan bot AI CS di tiap bisnis tanpa perlu membuka terminal VPS.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="table table-sm w-full">
+                    <thead>
+                        <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                            <th>Tenant</th>
+                            <th>No. WA CS &amp; Sesi</th>
+                            <th>Flowise Chatflow</th>
+                            <th>KB Docs</th>
+                            <th>Status Bot AI</th>
+                            <th class="text-right">Saklar</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs">
+                        {% for row in channel_rows %}
+                        <tr class="border-sand-200/70 hover:bg-white/70">
+                            <td class="font-bold text-charcoal">{{ row.tenant.company_name }}</td>
+                            <td>
+                                <p class="font-mono text-[11px] text-charcoal">{{ row.wa_number|default:"-" }}</p>
+                                <p class="font-mono text-[10px] text-charcoal-subtle">sesi: {{ row.session_name }}</p>
+                            </td>
+                            <td class="max-w-[180px] truncate font-mono text-[11px] text-charcoal-muted">{{ row.chatflow_id|default:"Belum diisi" }}</td>
+                            <td class="font-mono text-charcoal">{{ row.kb_count }}</td>
+                            <td>
+                                {% if row.is_ai_active %}
+                                <span class="badge badge-sm border-0 bg-sage-light font-bold text-sage">AI AKTIF</span>
+                                {% else %}
+                                <span class="badge badge-sm border-0 bg-amber-100 font-bold text-amber-900">AI DIJEDA</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-right">
+                                <form method="post" action="{% url 'portal:super_admin_tenant_toggle_ai' row.tenant.id %}" class="inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-xs rounded-lg border {% if row.is_ai_active %}border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-600 hover:text-white{% else %}border-sage/40 bg-sage-light text-sage hover:bg-sage hover:text-white{% endif %} font-semibold">
+                                        {% if row.is_ai_active %}Jeda Bot AI{% else %}Aktifkan AI{% endif %}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Audit Log Aktivitas Super Admin (SuperAdminAuditLog) -->
+    <section class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="card-body gap-3 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-extrabold text-charcoal">Audit Log Aktivitas Super Admin ({{ audit_logs|length }})</h2>
+                    <p class="text-[11px] text-charcoal-subtle">Catatan otomatis perubahan bisnis, akun Owner, rollover kuota, harga paket, billing, dan token API.</p>
+                </div>
+                <span class="badge badge-sm border border-sand-300 bg-white font-mono">50 Terbaru</span>
+            </div>
+            {% if audit_logs %}
+            <div class="overflow-x-auto">
+                <table class="table table-sm w-full">
+                    <thead>
+                        <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                            <th>Waktu</th>
+                            <th>Aktor</th>
+                            <th>Aksi</th>
+                            <th>Target</th>
+                            <th>Detail</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs">
+                        {% for log in audit_logs %}
+                        <tr class="border-sand-200/70 hover:bg-white/70">
+                            <td class="font-mono text-[11px] text-charcoal-subtle">{{ log.created_at|date:"d M Y H:i" }}</td>
+                            <td class="font-mono font-bold text-charcoal">{{ log.actor.username|default:"system" }}</td>
+                            <td><span class="badge badge-xs border border-sand-300 bg-white font-mono text-[10px]">{{ log.action }}</span></td>
+                            <td class="font-semibold text-charcoal">{{ log.target_label }}</td>
+                            <td class="max-w-[260px] truncate text-[11px] text-charcoal-muted">{{ log.detail|default:"-" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="py-6 text-center text-xs text-charcoal-subtle">Belum ada aktivitas tercatat di audit log.</p>
+            {% endif %}
+        </div>
+    </section>
+</div>

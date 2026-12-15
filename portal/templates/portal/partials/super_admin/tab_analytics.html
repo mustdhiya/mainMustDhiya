@@ -1,0 +1,159 @@
+<!-- TAB 1: ANALITIK VISUAL EKSEKUTIF -->
+<div data-sa-tab="analytics" class="space-y-5 {% if active_tab != 'analytics' %}hidden{% endif %}">
+    <section id="analytics-suite" aria-label="Analisis Visual Prospek dan Performa" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <p class="eyebrow text-[10px] text-sage">Executive Visual Intelligence</p>
+                <h2 class="text-base font-extrabold text-charcoal">
+                    Analisis Visual Prospek &amp; SLA — {% if selected_tenant %}{{ selected_tenant.company_name }}{% else %}Semua Bisnis{% endif %}
+                </h2>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Range Selector (7H / 14H / 30H / 90H / Semua) -->
+                <div class="join rounded-xl border border-sand-300 bg-white/85 p-0.5 text-xs">
+                    <a href="?tab=analytics&amp;tenant={{ selected_tenant_slug }}&amp;range=7" class="btn btn-xs join-item rounded-lg {% if range_param == '7' %}btn-charcoal-luxury{% else %}btn-ghost text-charcoal-muted{% endif %}">7H</a>
+                    <a href="?tab=analytics&amp;tenant={{ selected_tenant_slug }}&amp;range=14" class="btn btn-xs join-item rounded-lg {% if range_param == '14' %}btn-charcoal-luxury{% else %}btn-ghost text-charcoal-muted{% endif %}">14H</a>
+                    <a href="?tab=analytics&amp;tenant={{ selected_tenant_slug }}&amp;range=30" class="btn btn-xs join-item rounded-lg {% if range_param == '30' %}btn-charcoal-luxury{% else %}btn-ghost text-charcoal-muted{% endif %}">30H</a>
+                    <a href="?tab=analytics&amp;tenant={{ selected_tenant_slug }}&amp;range=90" class="btn btn-xs join-item rounded-lg {% if range_param == '90' %}btn-charcoal-luxury{% else %}btn-ghost text-charcoal-muted{% endif %}">90H</a>
+                    <a href="?tab=analytics&amp;tenant={{ selected_tenant_slug }}&amp;range=all" class="btn btn-xs join-item rounded-lg {% if range_param == 'all' %}btn-charcoal-luxury{% else %}btn-ghost text-charcoal-muted{% endif %}">Semua</a>
+                </div>
+
+                <a href="{% url 'portal:super_admin_executive_report' %}?range={{ range_param }}" target="_blank" rel="noopener"
+                   class="btn btn-xs h-8 rounded-xl border border-sand-300 bg-white px-3 text-xs font-bold text-charcoal hover:bg-sand-100">
+                    <i data-lucide="printer" class="h-3.5 w-3.5 text-sage"></i>
+                    <span>Cetak Laporan Eksekutif</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="badge badge-md border border-sand-300 bg-white font-mono">Rentang: <strong class="ml-1 text-charcoal">{{ analytics_payload.range_label }}</strong></span>
+            {% if range_days > 0 %}
+            <span class="badge badge-md border-0 {% if lead_counts.leads_delta_pct >= 0 %}bg-sage-light text-sage{% else %}bg-amber-100 text-amber-900{% endif %} font-mono">
+                Tren: {% if lead_counts.leads_delta_pct >= 0 %}+{% endif %}{{ lead_counts.leads_delta_pct }}%
+            </span>
+            {% endif %}
+            <span class="badge badge-md border border-sand-300 bg-white font-mono">Avg FRT: <strong class="ml-1 text-sage">{{ analytics_payload.funnel.avg_frt_display }}</strong></span>
+            <span class="badge badge-md border border-sand-300 bg-white font-mono">SLA &lt;2m: <strong class="ml-1 text-charcoal">{{ analytics_payload.funnel.sla_compliance_pct }}%</strong></span>
+            <span class="badge badge-md border border-sand-300 bg-white font-mono">Closing Rate: <strong class="ml-1 text-sage">{{ analytics_payload.funnel.closing_rate_pct }}%</strong></span>
+            <span class="badge badge-md border border-amber-300/80 bg-amber-50 font-mono text-amber-900">Minta Admin: <strong class="ml-1">{{ analytics_payload.funnel.admin_confirmed_count }}</strong></span>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-12">
+            <div class="card rounded-2xl glass-elevated lg:col-span-7">
+                <div class="card-body gap-2 p-4 sm:p-5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-charcoal">Tren Prospek &amp; Chat Masuk ({{ analytics_payload.range_label }})</h3>
+                            <p class="text-[11px] text-charcoal-subtle">Perbandingan prospek baru vs volume pesan pelanggan per hari</p>
+                        </div>
+                        <span class="badge badge-sm border-0 bg-sage-light font-mono text-sage">Live SQL</span>
+                    </div>
+                    <div class="relative h-60 w-full">
+                        <canvas id="chartLeadTrend"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card rounded-2xl glass-elevated lg:col-span-5">
+                <div class="card-body gap-2 p-4 sm:p-5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-charcoal">Funnel Konversi 4-Tahap</h3>
+                            <p class="text-[11px] text-charcoal-subtle">Distribusi posisi tahap ketertarikan prospek</p>
+                        </div>
+                        <span class="badge badge-sm border border-sand-300 bg-white font-mono">Bot Pause: {{ analytics_payload.funnel.bot_paused_count }}</span>
+                    </div>
+                    <div class="relative h-60 w-full">
+                        <canvas id="chartFunnelStage"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card rounded-2xl glass-elevated lg:col-span-7">
+                <div class="card-body gap-2 p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-charcoal">Jam Ramai Chat Masuk 24 Jam (Bukti Jam Malam)</h3>
+                            <p class="text-[11px] text-charcoal-subtle">
+                                <strong class="font-mono text-charcoal">{{ analytics_payload.hourly.night_share_pct }}%</strong> pesan masuk di luar jam kerja (18:00-06:00) &middot; Puncak pukul <strong class="font-mono">{{ analytics_payload.hourly.peak_hour_label }}</strong>
+                            </p>
+                        </div>
+                        <span class="badge badge-sm border-0 bg-amber-100 font-mono text-amber-900">24H Traffic</span>
+                    </div>
+                    <div class="relative h-56 w-full">
+                        <canvas id="chartHourlyTraffic"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card rounded-2xl glass-elevated lg:col-span-5">
+                <div class="card-body gap-2 p-4 sm:p-5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-charcoal">Sumber Channel &amp; Status Handoff</h3>
+                            <p class="text-[11px] text-charcoal-subtle">Proporsi akuisisi channel vs status penanganan AI/Admin</p>
+                        </div>
+                        <span class="badge badge-sm border border-sand-300 bg-white font-mono">{{ analytics_payload.hourly.total_user_msgs }} msg</span>
+                    </div>
+                    <div class="relative h-44 w-full">
+                        <canvas id="chartSourceChannel"></canvas>
+                    </div>
+                    <div class="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                        <span class="badge badge-sm border border-sand-300 bg-white font-mono">AI Handled: {{ analytics_payload.handoffs.values.0 }}</span>
+                        <span class="badge badge-sm border-0 bg-amber-100 font-mono text-amber-900">Perlu Di-Up: {{ analytics_payload.handoffs.values.1 }}</span>
+                        <span class="badge badge-sm border-0 bg-sage-light font-mono text-sage">Resolved: {{ analytics_payload.handoffs.values.2 }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Perbandingan Antar-Tenant & Radar Konten AI Studio -->
+            <div class="card rounded-2xl glass-elevated lg:col-span-7">
+                <div class="card-body gap-2 p-4 sm:p-5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-charcoal">Perbandingan Performa Antar-Bisnis</h3>
+                            <p class="text-[11px] text-charcoal-subtle">Total Prospek vs Closing vs Perlu Di-Up tiap tenant aktif</p>
+                        </div>
+                        <span class="badge badge-sm border border-sand-300 bg-white font-mono">{{ tenants|length }} Bisnis</span>
+                    </div>
+                    <div class="relative h-52 w-full">
+                        <canvas id="chartTenantCompare"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card rounded-2xl glass-elevated lg:col-span-5">
+                <div class="card-body gap-3 p-4 sm:p-5">
+                    <div>
+                        <p class="eyebrow text-[10px] text-sage">Socify, Feed Studio &amp; Toolkit</p>
+                        <h3 class="text-sm font-extrabold text-charcoal">Radar Konten &amp; AI Studio Lintas Tenant</h3>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5 text-xs">
+                        <div class="rounded-2xl border border-sand-200 bg-white/80 p-3">
+                            <p class="text-[10px] font-bold uppercase text-charcoal-subtle">Konten Socify</p>
+                            <p class="mt-0.5 font-mono text-lg font-extrabold text-charcoal">{{ analytics_payload.content_radar.content_total }}</p>
+                            <p class="text-[10px] text-sage">{{ analytics_payload.content_radar.content_published }} published</p>
+                        </div>
+                        <div class="rounded-2xl border border-sand-200 bg-white/80 p-3">
+                            <p class="text-[10px] font-bold uppercase text-charcoal-subtle">Total Views</p>
+                            <p class="mt-0.5 font-mono text-lg font-extrabold text-charcoal">{{ analytics_payload.content_radar.total_views }}</p>
+                            <p class="text-[10px] text-charcoal-subtle">Retensi avg {{ analytics_payload.content_radar.avg_retention_pct }}%</p>
+                        </div>
+                        <div class="rounded-2xl border border-sand-200 bg-white/80 p-3">
+                            <p class="text-[10px] font-bold uppercase text-charcoal-subtle">Konversi Atribusi</p>
+                            <p class="mt-0.5 font-mono text-lg font-extrabold text-sage">{{ analytics_payload.content_radar.attr_conversions }}</p>
+                            <p class="text-[10px] text-charcoal-subtle">Lead WA &amp; Closed</p>
+                        </div>
+                        <div class="rounded-2xl border border-sand-200 bg-white/80 p-3">
+                            <p class="text-[10px] font-bold uppercase text-charcoal-subtle">AI Studio &amp; Plan</p>
+                            <p class="mt-0.5 font-mono text-lg font-extrabold text-charcoal">{{ analytics_payload.content_radar.feed_studio_projects }} / {{ analytics_payload.content_radar.toolkit_plans }}</p>
+                            <p class="text-[10px] text-charcoal-subtle">Proyek / Rencana</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>

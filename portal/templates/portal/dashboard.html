@@ -106,6 +106,19 @@
 
         <main class="mx-auto w-full max-w-7xl flex-1 space-y-6 px-3 py-6 sm:px-6">
 
+            {% if user_role == 'SUPER_ADMIN' or user.is_superuser %}
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-charcoal/15 bg-charcoal px-4 py-2.5 text-xs text-sand-50 shadow-sm">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="eye" class="h-4 w-4 text-amber-300"></i>
+                    <span>Mode Tinjau Owner: Anda sedang melihat workspace <strong>{{ active_tenant.company_name }}</strong>.</span>
+                </div>
+                <a href="{% url 'portal:super_admin_dashboard' %}" class="btn btn-xs rounded-lg border-0 bg-white/15 text-sand-50 hover:bg-white/25">
+                    <i data-lucide="shield-check" class="h-3.5 w-3.5 text-amber-300"></i>
+                    <span>Kembali ke Super Admin</span>
+                </a>
+            </div>
+            {% endif %}
+
             <!-- ============================================================ -->
             <!-- VIRTUAL OFFICE CANVAS (Claude-Office Interactive 2D Engine)  -->
             <!-- ============================================================ -->

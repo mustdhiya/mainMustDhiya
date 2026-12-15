@@ -1,0 +1,109 @@
+{% extends "portal/base.html" %}
+{% load humanize static %}
+
+{% block title %}Laporan Eksekutif Lintas Tenant — PT Mustdhiya Teknologi Indonesia{% endblock %}
+
+{% block extra_head %}
+<style>
+    @media print {
+        .no-print { display: none !important; }
+        body { background: #FFFFFF !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+    <div class="no-print mb-5 flex flex-wrap items-center justify-between gap-2">
+        <a href="{% url 'portal:super_admin_dashboard' %}" class="btn btn-sm rounded-full border border-sand-300 bg-white text-xs font-semibold text-charcoal">
+            <i data-lucide="arrow-left" class="h-3.5 w-3.5"></i>
+            <span>Kembali ke Super Admin</span>
+        </a>
+        <button type="button" onclick="window.print()" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-full px-4 text-xs">
+            <i data-lucide="printer" class="h-3.5 w-3.5 text-amber-300"></i>
+            <span>Cetak / Simpan PDF</span>
+        </button>
+    </div>
+
+    <article class="card overflow-hidden rounded-3xl border border-sand-300 bg-white shadow-lg">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="card-body gap-6 p-6 sm:p-10">
+            <div class="flex flex-wrap items-start justify-between gap-4 border-b border-sand-200 pb-5">
+                <div class="flex items-center gap-3">
+                    <span class="flex h-12 w-12 items-center justify-center rounded-2xl border border-sand-300 bg-sand-50 p-1.5">
+                        <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
+                    </span>
+                    <div>
+                        <p class="text-base font-extrabold text-charcoal">PT Mustdhiya Teknologi Indonesia</p>
+                        <p class="font-mono text-[11px] text-charcoal-subtle">NIB 1609260063203 &middot; Rekomendasi BRIDA Kaltim &middot; Inkubasi FST UMKT</p>
+                    </div>
+                </div>
+                <div class="text-left sm:text-right">
+                    <span class="badge badge-sm border-0 bg-sage-light font-mono text-[11px] font-bold text-sage">LAPORAN EKSEKUTIF</span>
+                    <p class="mt-1 text-sm font-extrabold text-charcoal">Periode {{ analytics_payload.range_label }}</p>
+                    <p class="text-[11px] text-charcoal-subtle">Dicetak: {{ generated_at|date:"d M Y H:i" }} WITA</p>
+                </div>
+            </div>
+
+            <section class="grid gap-3 sm:grid-cols-4 text-xs">
+                <div class="rounded-2xl border border-sand-200 bg-sand-50/70 p-3.5">
+                    <p class="text-[10px] font-bold uppercase text-charcoal-subtle">Bisnis Aktif &amp; Prospek</p>
+                    <p class="mt-1 font-mono text-lg font-extrabold text-charcoal">{{ tenants|length }} / {{ lead_counts.total }}</p>
+                    <p class="text-[11px] text-charcoal-muted">Tenant / Prospek WA</p>
+                </div>
+                <div class="rounded-2xl border border-sand-200 bg-sand-50/70 p-3.5">
+                    <p class="text-[10px] font-bold uppercase text-charcoal-subtle">Kecepatan Respon (SLA)</p>
+                    <p class="mt-1 font-mono text-lg font-extrabold text-sage">{{ analytics_payload.funnel.avg_frt_display }}</p>
+                    <p class="text-[11px] text-charcoal-muted">SLA &lt;2m: {{ analytics_payload.funnel.sla_compliance_pct }}%</p>
+                </div>
+                <div class="rounded-2xl border border-sand-200 bg-sand-50/70 p-3.5">
+                    <p class="text-[10px] font-bold uppercase text-charcoal-subtle">Traffic Jam Malam</p>
+                    <p class="mt-1 font-mono text-lg font-extrabold text-amber-900">{{ analytics_payload.hourly.night_share_pct }}%</p>
+                    <p class="text-[11px] text-charcoal-muted">Puncak {{ analytics_payload.hourly.peak_hour_label }}</p>
+                </div>
+                <div class="rounded-2xl border border-sage/35 bg-sage-light/45 p-3.5">
+                    <p class="text-[10px] font-bold uppercase text-sage">Basis Omzet ({{ finance_summary.revenue_basis_label }})</p>
+                    <p class="mt-1 font-mono text-lg font-extrabold text-sage">Rp {{ finance_summary.basis_revenue|intcomma }}</p>
+                    <p class="text-[11px] text-charcoal-muted">Platform {{ finance_summary.platform_share_pct }}% / Owner {{ finance_summary.owner_share_pct }}%</p>
+                </div>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="text-sm font-extrabold text-charcoal">Ringkasan Performa per Bisnis</h2>
+                <div class="overflow-x-auto">
+                    <table class="table table-sm w-full">
+                        <thead>
+                            <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                <th>Nama Bisnis</th>
+                                <th>Slug</th>
+                                <th>Total Prospek</th>
+                                <th>Closing</th>
+                                <th>Perlu Di-Up</th>
+                                <th>Tiket Aktif</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-xs">
+                            {% for row in tenant_perf %}
+                            <tr class="border-sand-200">
+                                <td class="font-bold text-charcoal">{{ row.company_name }}</td>
+                                <td class="font-mono text-charcoal-subtle">{{ row.slug }}</td>
+                                <td class="font-mono font-bold">{{ row.leads_total }}</td>
+                                <td class="font-mono font-bold text-sage">{{ row.closing_count }}</td>
+                                <td class="font-mono">{{ row.perlu_di_up }}</td>
+                                <td class="font-mono">{{ row.active_tickets }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="grid gap-3 rounded-2xl border border-sand-200 bg-sand-50/70 p-4 text-xs sm:grid-cols-3">
+                <div><span class="text-charcoal-subtle">Lead Website Masuk</span><p class="font-mono text-sm font-bold text-charcoal">{{ website_leads_total }} permintaan</p></div>
+                <div><span class="text-charcoal-subtle">Konten &amp; Views Socify</span><p class="font-mono text-sm font-bold text-charcoal">{{ analytics_payload.content_radar.content_total }} konten &middot; {{ analytics_payload.content_radar.total_views }} views</p></div>
+                <div><span class="text-charcoal-subtle">Laba Bersih Estimasi</span><p class="font-mono text-sm font-bold text-sage">Rp {{ finance_summary.net_profit|intcomma }}</p></div>
+            </section>
+        </div>
+    </article>
+</div>
+{% endblock %}

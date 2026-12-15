@@ -369,3 +369,223 @@ class SuperAdminOptimizedConsoleTests(TestCase):
         csv_body = resp_csv.content.decode('utf-8-sig')
         self.assertIn('Prospek CSV Uji', csv_body)
         self.assertIn('6281234567890', csv_body)
+
+
+class SuperAdminFullOSFase1Fase2Tests(TestCase):
+    def test_6_tabs_command_palette_executive_report_and_owner_banner(self):
+        import re
+        from unittest.mock import patch
+
+        sa, _ = _make_users()
+        tenant = Tenant.objects.first()
+        fake_health = {
+            'checked_at': '15 Des 2026 15:00:00',
+            'database': {'ok': True, 'latency_ms': 1.2, 'error': ''},
+            'gemini': {'count': 1, 'masked_keys': ['AIzaSy...9999']},
+            'waha': {'configured': True, 'reachable': True, 'sessions': [{'name': 'stiksam', 'status': 'WORKING'}], 'error': ''},
+            'flowise': {'url': 'https://flowise.mustdhiya.com', 'reachable': True, 'error': ''},
+            'alerts': {'wa_configured': True, 'email_configured': False},
+        }
+        self.client.force_login(sa)
+        with patch('portal.super_admin_views.get_system_health_snapshot', return_value=fake_health):
+            resp = self.client.get('/dashboard/super-admin/?tab=system&range=30')
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        for marker in (
+            'data-sa-tab="analytics"',
+            'data-sa-tab="tenants"',
+            'data-sa-tab="leads"',
+            'data-sa-tab="ops"',
+            'data-sa-tab="finance"',
+            'data-sa-tab="system"',
+            'id="saCommandModal"',
+            'id="saCommandPaletteItems"',
+            'id="saLeadChatModal"',
+            'id="rolloverQuotaModal"',
+            'id="editPackageModal"',
+            'id="chartTenantCompare"',
+            'id="chartBillingTrend"',
+            'System Health Monitor',
+            'Audit Log Aktivitas Super Admin',
+        ):
+            self.assertIn(marker, html)
+
+        emoji_re = re.compile(
+            '[\U0001F300-\U0001FAFF\U00002702-\U000027B0\U000024C2-\U0001F251]+',
+            flags=re.UNICODE,
+        )
+        self.assertIsNone(emoji_re.search(html))
+
+        # Executive Report PDF print view
+        resp_rep = self.client.get('/dashboard/super-admin/executive-report/print/?range=30')
+        self.assertEqual(resp_rep.status_code, 200)
+        rep_html = resp_rep.content.decode('utf-8')
+        self.assertIn('LAPORAN EKSEKUTIF', rep_html)
+        self.assertIsNone(emoji_re.search(rep_html))
+
+        # Owner Mode banner visible for SUPER_ADMIN on /dashboard/?tenant=...
+        resp_dash = self.client.get(f'/dashboard/?tenant={tenant.slug}')
+        self.assertEqual(resp_dash.status_code, 200)
+        self.assertIn('Mode Tinjau Owner', resp_dash.content.decode('utf-8'))
+
+    def test_fase1_and_fase2_mutations_audit_logs_and_rbac_403(self):
+        from portal.models import (
+            AuditLeadRequest,
+            InstructionTicket,
+            ReportDocument,
+            SubscriptionPackage,
+            SuperAdminAuditLog,
+            WhatsAppChannelConfig,
+        )
+        from portal.seed_data_packages import seed_subscription_packages
+
+        seed_subscription_packages()
+        sa, owner = _make_users()
+        tenant = owner.profile.tenant
+        UsageQuota.objects.get_or_create(
+            tenant=tenant, is_current=True, defaults={'period_month': 'Desember 2026', 'poster_total': 10}
+        )
+        web_lead = AuditLeadRequest.objects.create(
+            owner_name='Budi', business_name='Klinik Uji Pipeline', whatsapp_number='081234567891',
+        )
+        ticket = InstructionTicket.objects.create(
+            tenant=tenant, title='Brief Uji Ops', description='Detail brief uji',
+        )
+        pkg = SubscriptionPackage.objects.filter(code='STARTER').first()
+
+        # OWNER blocked (403) on all new endpoints
+        self.client.force_login(owner)
+        for method, url in (
+            ('get', '/dashboard/super-admin/executive-report/print/'),
+            ('post', f'/dashboard/super-admin/accounts/{owner.id}/update/'),
+            ('post', '/dashboard/super-admin/quotas/rollover/'),
+            ('post', f'/dashboard/super-admin/website-leads/{web_lead.id}/status/'),
+            ('post', f'/dashboard/super-admin/tickets/{ticket.id}/status/'),
+            ('post', '/dashboard/super-admin/reports/publish/'),
+            ('post', f'/dashboard/super-admin/packages/{pkg.id}/update/'),
+            ('post', f'/dashboard/super-admin/tenants/{tenant.id}/toggle-ai/'),
+        ):
+            r = getattr(self.client, method)(url, {})
+            self.assertEqual(r.status_code, 403, f'Expected 403 for {url}')
+
+        # SUPER_ADMIN executes all mutations and creates audit logs
+        self.client.force_login(sa)
+
+        self.assertEqual(
+            self.client.post(
+                f'/dashboard/super-admin/accounts/{owner.id}/update/',
+                {
+                    'full_name': 'Hendra Updated',
+                    'email': 'hendra@uji.id',
+                    'role': 'OWNER',
+                    'tenant_id': str(tenant.id),
+                    'job_title': 'Direktur Klinik',
+                    'phone_whatsapp': '081233344455',
+                },
+            ).status_code,
+            302,
+        )
+        owner.refresh_from_db()
+        self.assertEqual(owner.first_name, 'Hendra')
+        self.assertEqual(owner.profile.job_title, 'Direktur Klinik')
+
+        self.assertEqual(
+            self.client.post(
+                '/dashboard/super-admin/quotas/rollover/',
+                {'target_scope': 'all', 'period_month': 'Januari 2027'},
+            ).status_code,
+            302,
+        )
+        self.assertTrue(UsageQuota.objects.filter(tenant=tenant, period_month='Januari 2027', is_current=True).exists())
+
+        self.assertEqual(
+            self.client.post(
+                f'/dashboard/super-admin/website-leads/{web_lead.id}/status/',
+                {'followup_status': 'CONTACTED', 'followup_notes': 'Sudah dikirim deck'},
+            ).status_code,
+            302,
+        )
+        web_lead.refresh_from_db()
+        self.assertEqual(web_lead.followup_status, 'CONTACTED')
+
+        self.assertEqual(
+            self.client.post(
+                f'/dashboard/super-admin/tickets/{ticket.id}/status/',
+                {'status': 'IN_PROGRESS'},
+            ).status_code,
+            302,
+        )
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.status, 'IN_PROGRESS')
+
+        self.assertEqual(
+            self.client.post(
+                '/dashboard/super-admin/reports/publish/',
+                {
+                    'tenant_id': str(tenant.id),
+                    'report_type': 'MONTHLY',
+                    'title': 'Laporan Bulanan Desember',
+                    'period_label': 'Desember 2026',
+                    'wa_chats_total': '210',
+                    'sales_conversions_count': '18',
+                    'published_contents_count': '12',
+                },
+            ).status_code,
+            302,
+        )
+        self.assertTrue(ReportDocument.objects.filter(tenant=tenant, title='Laporan Bulanan Desember').exists())
+
+        self.assertEqual(
+            self.client.post(
+                f'/dashboard/super-admin/packages/{pkg.id}/update/',
+                {
+                    'name': pkg.name,
+                    'monthly_price': '5900000',
+                    'monthly_price_display': 'Rp 5.900.000/bln',
+                    'setup_fee': '3500000',
+                    'setup_fee_display': 'Setup Rp 3.500.000',
+                    'poster_quota': '24',
+                    'video_quota': '8',
+                    'automation_quota': '5',
+                    'is_popular': 'on',
+                },
+            ).status_code,
+            302,
+        )
+        pkg.refresh_from_db()
+        self.assertEqual(int(pkg.monthly_price), 5900000)
+        self.assertEqual(pkg.poster_quota, 24)
+
+        self.assertEqual(
+            self.client.post(f'/dashboard/super-admin/tenants/{tenant.id}/toggle-ai/').status_code,
+            302,
+        )
+        wa_cfg = WhatsAppChannelConfig.objects.get(tenant=tenant)
+        self.assertFalse(wa_cfg.is_ai_active)
+
+        logged_actions = set(SuperAdminAuditLog.objects.values_list('action', flat=True))
+        for expected in (
+            'UPDATE_ACCOUNT',
+            'ROLLOVER_QUOTA',
+            'UPDATE_WEB_LEAD',
+            'UPDATE_TICKET',
+            'PUBLISH_REPORT',
+            'UPDATE_PACKAGE',
+            'TOGGLE_TENANT_AI',
+        ):
+            self.assertIn(expected, logged_actions)
+
+    def test_system_health_never_exposes_raw_gemini_keys(self):
+        import os
+        from unittest.mock import patch
+        from django.core.cache import cache
+        from portal.services.super_admin_analytics import get_system_health_snapshot
+
+        cache.clear()
+        secret_key = 'AIzaSySecretUnitTestKey9876543210'
+        with patch.dict(os.environ, {'GEMINI_API_KEYS': secret_key, 'WAHA_API_KEY': ''}), \
+             patch('portal.services.super_admin_analytics._fetch_json_get', return_value=(False, None, None, 'offline')):
+            snap = get_system_health_snapshot([], force_refresh=True)
+        self.assertEqual(snap['gemini']['count'], 1)
+        self.assertEqual(snap['gemini']['masked_keys'], ['AIzaSy...3210'])
+        self.assertNotIn(secret_key, str(snap))

@@ -1,0 +1,279 @@
+{% load humanize %}
+<!-- TAB 5: KEUANGAN, BILLING, EDITOR PAKET & 5 DIVISI -->
+<div data-sa-tab="finance" class="space-y-5 {% if active_tab != 'finance' %}hidden{% endif %}">
+    <!-- Analitik Keuangan & Bagi Hasil (RevenueConfig) + Tren Omzet Bulanan -->
+    <section class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="champagne-ribbon h-1 w-full"></div>
+        <div class="card-body gap-4 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <p class="eyebrow text-[10px] text-sage">Analitik Keuangan &amp; Bagi Hasil</p>
+                    <h2 class="text-base font-extrabold text-charcoal">Distribusi Omzet, COGS &amp; Tren Pendapatan Bulanan</h2>
+                </div>
+                <span class="badge badge-sm border border-sand-300 bg-white font-mono">{{ finance_summary.revenue_basis_label }}</span>
+            </div>
+
+            <div class="grid gap-4 lg:grid-cols-12 lg:items-center">
+                <div class="lg:col-span-4">
+                    <div class="relative h-52 w-full">
+                        <canvas id="chartFinanceSplit"></canvas>
+                    </div>
+                </div>
+                <div class="lg:col-span-4">
+                    <div class="relative h-52 w-full">
+                        <canvas id="chartBillingTrend"></canvas>
+                    </div>
+                </div>
+                <div class="space-y-3 lg:col-span-4">
+                    <div class="grid gap-2 sm:grid-cols-2 text-xs">
+                        <div class="rounded-2xl border border-sand-200 bg-white/80 p-3">
+                            <p class="text-[10px] font-bold uppercase text-charcoal-subtle">Basis Omzet</p>
+                            <p class="mt-0.5 font-mono text-sm font-extrabold text-charcoal">Rp {{ finance_summary.basis_revenue|intcomma }}</p>
+                        </div>
+                        <div class="rounded-2xl border border-sand-200 bg-white/80 p-3">
+                            <p class="text-[10px] font-bold uppercase text-charcoal-subtle">COGS ({{ finance_summary.co_cost_pct }}%)</p>
+                            <p class="mt-0.5 font-mono text-sm font-extrabold text-amber-900">Rp {{ finance_summary.cogs_amount|intcomma }}</p>
+                        </div>
+                        <div class="rounded-2xl border border-sage/35 bg-sage-light/45 p-3">
+                            <p class="text-[10px] font-bold uppercase text-sage">Porsi PT MDT ({{ finance_summary.platform_share_pct }}%)</p>
+                            <p class="mt-0.5 font-mono text-sm font-extrabold text-sage">Rp {{ finance_summary.platform_amount|intcomma }}</p>
+                        </div>
+                        <div class="rounded-2xl border border-sand-200 bg-white/80 p-3">
+                            <p class="text-[10px] font-bold uppercase text-charcoal-subtle">Porsi Owner ({{ finance_summary.owner_share_pct }}%)</p>
+                            <p class="mt-0.5 font-mono text-sm font-extrabold text-charcoal">Rp {{ finance_summary.owner_amount|intcomma }}</p>
+                        </div>
+                    </div>
+
+                    <form method="post" action="{% url 'portal:super_admin_revenue_config' %}" class="grid gap-2 rounded-2xl border border-sand-200 bg-white/75 p-3">
+                        {% csrf_token %}
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label for="id_rev_platform" class="mb-1 block text-[10px] font-bold text-charcoal-muted">Platform (%, maks 50)</label>
+                                <input type="number" id="id_rev_platform" name="platform_share_pct" min="0" max="50" value="{{ rev_cfg.platform_share_pct }}" class="input field-luxury input-xs h-8 w-full font-mono text-xs" />
+                            </div>
+                            <div>
+                                <label for="id_rev_cogs" class="mb-1 block text-[10px] font-bold text-charcoal-muted">COGS (%)</label>
+                                <input type="number" id="id_rev_cogs" name="co_cost_pct" min="0" max="90" value="{{ rev_cfg.co_cost_pct }}" class="input field-luxury input-xs h-8 w-full font-mono text-xs" />
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="id_rev_notes" name="notes" value="{{ rev_cfg.notes|default:'' }}" placeholder="Catatan skema..." class="input field-luxury input-xs h-8 flex-1 text-xs" />
+                            <button type="submit" class="btn btn-xs h-8 btn-charcoal-luxury px-3 text-xs">Simpan</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pencatatan Billing & Invoice Retainer per Tenant -->
+    <section class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="champagne-ribbon h-1 w-full"></div>
+        <div class="card-body gap-4 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-extrabold text-charcoal">Billing, Omzet Retainer &amp; Cetak Invoice</h2>
+                    <p class="text-[11px] text-charcoal-subtle">Catat pembayaran retainer bulanan &amp; setup fee per tenant, lalu cetak invoice resmi PDF.</p>
+                </div>
+                <div class="flex flex-wrap gap-2 text-xs">
+                    <span class="badge badge-lg border border-sand-300 bg-white font-mono">Retainer: Rp {{ billing_totals.total_monthly|intcomma }}</span>
+                    <span class="badge badge-lg border border-sand-300 bg-white font-mono">Setup: Rp {{ billing_totals.total_setup|intcomma }}</span>
+                    <span class="badge badge-lg border-0 bg-sage-light font-mono font-bold text-sage">Total: Rp {{ billing_totals.total_combined|intcomma }}</span>
+                </div>
+            </div>
+
+            <form method="post" action="{% url 'portal:super_admin_billing_save' %}" class="grid gap-3 rounded-2xl border border-sand-200 bg-white/75 p-4 md:grid-cols-12 md:items-end">
+                {% csrf_token %}
+                <div class="md:col-span-3">
+                    <label for="id_bill_tenant" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Tenant</label>
+                    <select id="id_bill_tenant" name="tenant_id" class="select field-luxury select-sm w-full text-xs" required>
+                        {% for t in tenants %}
+                        <option value="{{ t.id }}">{{ t.company_name }} ({{ t.package.code }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="md:col-span-2">
+                    <label for="id_bill_period" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Periode</label>
+                    <input type="text" id="id_bill_period" name="billing_period" value="{{ default_billing_period }}" required class="input field-luxury input-sm w-full text-xs" />
+                </div>
+                <div class="md:col-span-2">
+                    <label for="id_bill_monthly" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Retainer (Rp)</label>
+                    <input type="number" id="id_bill_monthly" name="monthly_revenue" min="0" value="0" class="input field-luxury input-sm w-full font-mono text-xs" />
+                </div>
+                <div class="md:col-span-2">
+                    <label for="id_bill_setup" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Setup Fee (Rp)</label>
+                    <input type="number" id="id_bill_setup" name="setup_fee_paid" min="0" value="0" class="input field-luxury input-sm w-full font-mono text-xs" />
+                </div>
+                <div class="md:col-span-2">
+                    <label for="id_bill_notes" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Catatan</label>
+                    <input type="text" id="id_bill_notes" name="notes" placeholder="Lunas / Termin 1" class="input field-luxury input-sm w-full text-xs" />
+                </div>
+                <div class="md:col-span-1">
+                    <button type="submit" class="btn btn-sm btn-charcoal-luxury w-full text-xs">Simpan</button>
+                </div>
+            </form>
+
+            {% if billing_records %}
+            <div class="overflow-x-auto">
+                <table class="table table-sm w-full">
+                    <thead>
+                        <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                            <th>Tenant</th>
+                            <th>Periode</th>
+                            <th>Retainer</th>
+                            <th>Setup Fee</th>
+                            <th>Catatan</th>
+                            <th class="text-right">Invoice</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs">
+                        {% for rec in billing_records %}
+                        <tr class="border-sand-200/70 hover:bg-white/70">
+                            <td class="font-bold text-charcoal">{{ rec.tenant.company_name }}</td>
+                            <td class="font-mono">{{ rec.billing_period }}</td>
+                            <td class="font-mono">Rp {{ rec.monthly_revenue|intcomma }}</td>
+                            <td class="font-mono">Rp {{ rec.setup_fee_paid|intcomma }}</td>
+                            <td class="text-charcoal-muted">{{ rec.notes|default:"-" }}</td>
+                            <td class="text-right">
+                                <a href="{% url 'portal:super_admin_billing_invoice' rec.id %}" target="_blank" rel="noopener" class="btn btn-xs rounded-lg border border-sand-300 bg-white font-semibold text-charcoal hover:bg-sand-100">
+                                    <i data-lucide="printer" class="h-3 w-3 text-sage"></i>Cetak Invoice
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="py-4 text-center text-xs text-charcoal-subtle">Belum ada catatan billing tersimpan.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- EDITOR PAKET LANGGANAN (SubscriptionPackage) -->
+    <section class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="card-body gap-3 p-4 sm:p-6">
+            <div>
+                <p class="eyebrow text-[10px] text-sage">Katalog Penawaran DDaaS</p>
+                <h2 class="text-base font-extrabold text-charcoal">Editor Harga &amp; Kuota Paket Langganan</h2>
+                <p class="text-[11px] text-charcoal-subtle">Perubahan harga dan kuota langsung memengaruhi kalkulator landing page &amp; onboarding tenant baru.</p>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                {% for pkg in packages %}
+                <div class="flex flex-col justify-between rounded-2xl border border-sand-200 bg-white/80 p-4">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-mono text-[11px] font-bold text-sage">{{ pkg.code }}</span>
+                            {% if pkg.is_popular %}
+                            <span class="badge badge-xs border-0 bg-amber-100 font-bold text-amber-900">Populer</span>
+                            {% endif %}
+                        </div>
+                        <p class="mt-1 text-sm font-extrabold text-charcoal">{{ pkg.name }}</p>
+                        <p class="mt-0.5 font-mono text-xs font-bold text-charcoal">{{ pkg.monthly_price_display }}</p>
+                        <p class="text-[11px] text-charcoal-subtle">Setup: {{ pkg.setup_fee_display }}</p>
+                        <p class="mt-2 font-mono text-[11px] text-charcoal-muted">Kuota: {{ pkg.poster_quota }}P / {{ pkg.video_quota }}V / {{ pkg.automation_quota }}A</p>
+                    </div>
+                    <button type="button"
+                            onclick="openEditPackageModal('{{ pkg.id }}', '{{ pkg.code|escapejs }}', '{{ pkg.name|escapejs }}', '{{ pkg.monthly_price|default:0 }}', '{{ pkg.monthly_price_display|escapejs }}', '{{ pkg.setup_fee|default:0 }}', '{{ pkg.setup_fee_display|escapejs }}', '{{ pkg.poster_quota }}', '{{ pkg.video_quota }}', '{{ pkg.automation_quota }}', {{ pkg.is_popular|yesno:'true,false' }})"
+                            class="btn btn-xs mt-3 w-full rounded-lg border border-sand-300 bg-white font-semibold text-charcoal hover:bg-sand-100">
+                        Edit Paket
+                    </button>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <!-- TIM & 5 DIVISI OPERASIONAL (DivisionAssignment + Beban Tiket) -->
+    <section class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="card-body gap-4 p-4 sm:p-6">
+            <div>
+                <p class="eyebrow text-[10px] text-sage">Organisasi Pelaksana DDaaS</p>
+                <h2 class="text-base font-extrabold text-charcoal">Tim &amp; 5 Divisi Operasional</h2>
+                <p class="text-[11px] text-charcoal-subtle">Kelola penempatan personel internal ke lima divisi eksekusi beserta beban tiket aktif tiap divisi.</p>
+            </div>
+
+            <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5 text-xs">
+                {% for div_item in division_summary %}
+                <div class="rounded-2xl border border-sand-200 bg-white/80 p-3">
+                    <p class="font-mono text-[10px] font-bold uppercase text-sage">{{ div_item.code }}</p>
+                    <p class="mt-0.5 line-clamp-2 font-bold text-charcoal">{{ div_item.label }}</p>
+                    <div class="mt-1.5 flex items-baseline justify-between">
+                        <p class="font-mono text-sm font-extrabold text-charcoal">{{ div_item.active_count }} <span class="text-[11px] font-normal text-charcoal-subtle">aktif</span></p>
+                        <span class="font-mono text-[10px] text-amber-900">{{ div_item.open_tickets }} tiket</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <form method="post" action="{% url 'portal:super_admin_division_assign' %}" class="grid gap-3 rounded-2xl border border-sand-200 bg-white/75 p-4 md:grid-cols-12 md:items-end">
+                {% csrf_token %}
+                <div class="md:col-span-3">
+                    <label for="id_div_user" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Personel</label>
+                    <select id="id_div_user" name="user_id" class="select field-luxury select-sm w-full text-xs" required>
+                        {% for u in all_users %}
+                        <option value="{{ u.id }}">{{ u.username }}{% if u.get_full_name %} ({{ u.get_full_name }}){% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="md:col-span-4">
+                    <label for="id_div_code" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Divisi</label>
+                    <select id="id_div_code" name="division" class="select field-luxury select-sm w-full text-xs" required>
+                        {% for code, label in division_choices %}
+                        <option value="{{ code }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="md:col-span-3">
+                    <label for="id_div_role" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Peran / Spesialisasi</label>
+                    <input type="text" id="id_div_role" name="role_label" placeholder="mis. Flowise RAG Engineer" class="input field-luxury input-sm w-full text-xs" />
+                </div>
+                <div class="md:col-span-2">
+                    <button type="submit" class="btn btn-sm btn-charcoal-luxury w-full text-xs">Tugaskan</button>
+                </div>
+            </form>
+
+            {% if division_assignments %}
+            <div class="overflow-x-auto">
+                <table class="table table-sm w-full">
+                    <thead>
+                        <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                            <th>Personel</th>
+                            <th>Divisi</th>
+                            <th>Peran</th>
+                            <th>Status</th>
+                            <th class="text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs">
+                        {% for asg in division_assignments %}
+                        <tr class="border-sand-200/70 hover:bg-white/70">
+                            <td class="font-mono font-bold text-charcoal">{{ asg.user.username }}</td>
+                            <td>{{ asg.get_division_display }}</td>
+                            <td class="text-charcoal-muted">{{ asg.role_label|default:"-" }}</td>
+                            <td>
+                                {% if asg.active %}
+                                <span class="badge badge-sm border-0 bg-sage-light font-bold text-sage">AKTIF</span>
+                                {% else %}
+                                <span class="badge badge-sm border-0 bg-sand-200 font-bold text-charcoal-subtle">NONAKTIF</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-right">
+                                <form method="post" action="{% url 'portal:super_admin_division_toggle' asg.id %}" class="inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-xs rounded-lg border border-sand-300 bg-white font-semibold text-charcoal hover:bg-sand-100">
+                                        {% if asg.active %}Nonaktifkan{% else %}Aktifkan{% endif %}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="py-4 text-center text-xs text-charcoal-subtle">Belum ada penempatan personel divisi tercatat.</p>
+            {% endif %}
+        </div>
+    </section>
+</div>
