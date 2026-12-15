@@ -28,11 +28,16 @@
             <ul class="menu w-full gap-0.5 p-0 text-sm">
                 <li class="menu-title px-3 pt-1 text-[10px] uppercase text-charcoal-subtle">Super Admin</li>
                 <li><a href="{% url 'portal:super_admin_dashboard' %}" class="active rounded-xl !bg-charcoal !text-sand-50"><i data-lucide="shield-check" class="h-4 w-4 text-amber-300"></i>Dashboard Lintas Tenant</a></li>
+                <li><a href="#analytics-suite" class="rounded-xl"><i data-lucide="bar-chart-3" class="h-4 w-4 text-sage"></i>Analisis Visual Prospek</a></li>
+                <li><a href="#accounts-section" class="rounded-xl"><i data-lucide="user-plus" class="h-4 w-4 text-sand-700"></i>Akun &amp; Owner Bisnis</a></li>
+                <li><a href="#website-leads-section" class="rounded-xl"><i data-lucide="inbox" class="h-4 w-4 text-sand-700"></i>Lead Masuk Website</a></li>
                 <li><a href="{% url 'portal:super_admin_tokens' %}" class="rounded-xl"><i data-lucide="key" class="h-4 w-4 text-sand-700"></i>API Token Manager</a></li>
-                <li class="menu-title px-3 pt-3 text-[10px] uppercase text-charcoal-subtle">Navigasi</li>
+                <li class="menu-title px-3 pt-3 text-[10px] uppercase text-charcoal-subtle">Workspace Owner</li>
                 <li><a href="{% url 'portal:dashboard' %}" class="rounded-xl"><i data-lucide="layout-dashboard" class="h-4 w-4"></i>Dashboard Reguler</a></li>
                 <li><a href="{% url 'portal:cs_wa_funnel' %}" class="rounded-xl"><i data-lucide="filter" class="h-4 w-4"></i>CS WA Funnel</a></li>
                 <li><a href="{% url 'portal:socify_dashboard' %}" class="rounded-xl"><i data-lucide="sparkles" class="h-4 w-4 text-amber-700"></i>Socify SPOC</a></li>
+                <li><a href="{% url 'portal:feed_studio' %}" class="rounded-xl"><i data-lucide="layout-grid" class="h-4 w-4 text-sage"></i>AI Feed Studio</a></li>
+                <li><a href="{% url 'portal:toolkit_dashboard' %}" class="rounded-xl"><i data-lucide="radar" class="h-4 w-4 text-indigo-700"></i>Content Toolkit</a></li>
             </ul>
 
             <div class="mt-auto border-t border-sand-200/80 pt-3">
@@ -55,17 +60,31 @@
                         <i data-lucide="menu" class="h-5 w-5"></i>
                     </label>
                     <div class="min-w-0">
-                        <h1 class="truncate text-sm font-bold sm:text-base">Super Admin — Semua Prospek & Kuota Lintas Tenant</h1>
+                        <h1 class="truncate text-sm font-bold sm:text-base">
+                            Super Admin — {% if selected_tenant %}{{ selected_tenant.company_name }}{% else %}Semua Prospek &amp; Kuota Lintas Tenant{% endif %}
+                        </h1>
                         <p class="truncate text-[11px] text-charcoal-subtle">
-                            Total <strong class="font-mono text-charcoal">{{ lead_counts.total }}</strong> prospek
-                            · {{ tenants|length }} tenant aktif
+                            Total <strong class="font-mono text-charcoal">{{ lead_counts.total }}</strong> prospek WA
+                            &middot; {{ accounts|length }} akun &middot; {{ tenants|length }} tenant aktif
                         </p>
                     </div>
                 </div>
-                <div class="flex shrink-0 items-center gap-1.5">
+                <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+                    <form method="get" action="{% url 'portal:super_admin_dashboard' %}" class="hidden md:block">
+                        <select name="tenant" onchange="this.form.submit()" aria-label="Filter bisnis" class="select field-luxury select-xs h-8 rounded-xl text-xs font-semibold">
+                            <option value="all" {% if selected_tenant_slug == 'all' %}selected{% endif %}>Semua Bisnis ({{ tenants|length }})</option>
+                            {% for t in tenants %}
+                            <option value="{{ t.slug }}" {% if selected_tenant_slug == t.slug %}selected{% endif %}>{{ t.company_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                    <button type="button" onclick="openCreateAccountModal('OWNER')" class="btn btn-sm rounded-xl border border-sand-300 bg-white/95 gap-1.5 text-xs font-bold text-charcoal hover:bg-white">
+                        <i data-lucide="user-plus" class="h-3.5 w-3.5 text-sage"></i>
+                        <span class="hidden sm:inline">Akun Baru</span>
+                    </button>
                     <a href="{% url 'portal:super_admin_tokens' %}" class="btn btn-sm btn-charcoal-luxury gap-1.5">
                         <i data-lucide="key" class="h-3.5 w-3.5 text-amber-300"></i>
-                        <span class="hidden sm:inline">API Token Manager</span>
+                        <span class="hidden sm:inline">Token</span>
                     </a>
                     <div class="dropdown dropdown-end">
                         <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-circle" aria-label="menu akun">
@@ -98,6 +117,30 @@
                 </div>
                 {% endfor %}
             </div>
+            {% endif %}
+
+            {% if new_account_creds %}
+            <section class="card overflow-hidden rounded-2xl border border-sage/45 bg-sage-light/65 shadow-sm">
+                <div class="card-body gap-3 p-4 sm:p-5">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <span class="badge badge-sm border-0 bg-sage font-mono text-[10px] font-bold text-white">{{ new_account_creds.action }}</span>
+                            <h2 class="mt-1 text-sm font-extrabold text-charcoal">Kredensial Siap Dikirim ke Pemilik Bisnis</h2>
+                            <p class="text-[11px] text-charcoal-muted">Salin rincian login berikut lalu kirim via WhatsApp ke pemilik bisnis agar dapat langsung masuk.</p>
+                        </div>
+                        <button type="button" onclick="copyNewCredsMessage()" id="copyNewCredsBtn" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-xl text-xs">
+                            <i data-lucide="copy" class="h-3.5 w-3.5 text-amber-300"></i>
+                            <span>Salin Pesan Login WA</span>
+                        </button>
+                    </div>
+                    <div class="grid gap-2 rounded-xl border border-sand-300/70 bg-white/90 p-3 text-xs sm:grid-cols-4">
+                        <div><span class="text-[10px] font-bold uppercase text-charcoal-subtle">Bisnis</span><p class="font-bold text-charcoal">{{ new_account_creds.tenant_name }}</p></div>
+                        <div><span class="text-[10px] font-bold uppercase text-charcoal-subtle">Username</span><p id="credsUsernameVal" class="font-mono font-bold text-charcoal">{{ new_account_creds.username }}</p></div>
+                        <div><span class="text-[10px] font-bold uppercase text-charcoal-subtle">Password</span><p id="credsPasswordVal" class="font-mono font-bold text-sage">{{ new_account_creds.password }}</p></div>
+                        <div><span class="text-[10px] font-bold uppercase text-charcoal-subtle">Portal Login</span><p id="credsUrlVal" class="truncate font-mono text-charcoal">https://mustdhiya.com/login/</p></div>
+                    </div>
+                </div>
+            </section>
             {% endif %}
 
             {% if granted %}
@@ -183,14 +226,103 @@
                 </div>
             </section>
 
-            <!-- Tabel Tenant + Grant Bonus Limit -->
+            <!-- ================================================================== -->
+            <!-- VISUAL ANALYTICS SUITE (Chart.js 4.4.7)                            -->
+            <!-- ================================================================== -->
+            <section id="analytics-suite" aria-label="Analisis Visual Prospek dan Performa" class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <p class="eyebrow text-[10px] text-sage">Executive Visual Intelligence</p>
+                        <h2 class="text-base font-extrabold text-charcoal">
+                            Analisis Visual Prospek &amp; SLA — {% if selected_tenant %}{{ selected_tenant.company_name }}{% else %}Semua Bisnis{% endif %}
+                        </h2>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="badge badge-md border border-sand-300 bg-white font-mono">Avg FRT: <strong class="ml-1 text-sage">{{ analytics_payload.funnel.avg_frt_display }}</strong></span>
+                        <span class="badge badge-md border border-sand-300 bg-white font-mono">SLA &lt;2m: <strong class="ml-1 text-charcoal">{{ analytics_payload.funnel.sla_compliance_pct }}%</strong></span>
+                        <span class="badge badge-md border border-sand-300 bg-white font-mono">Closing Rate: <strong class="ml-1 text-sage">{{ analytics_payload.funnel.closing_rate_pct }}%</strong></span>
+                        <span class="badge badge-md border border-amber-300/80 bg-amber-50 font-mono text-amber-900">Minta Admin: <strong class="ml-1">{{ analytics_payload.funnel.admin_confirmed_count }}</strong></span>
+                    </div>
+                </div>
+
+                <div class="grid gap-4 lg:grid-cols-12">
+                    <div class="card rounded-2xl glass-elevated lg:col-span-7">
+                        <div class="card-body gap-2 p-4 sm:p-5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <h3 class="text-sm font-extrabold text-charcoal">Tren Prospek &amp; Chat Masuk (14 Hari)</h3>
+                                    <p class="text-[11px] text-charcoal-subtle">Perbandingan prospek baru vs volume pesan pelanggan per hari</p>
+                                </div>
+                                <span class="badge badge-sm border-0 bg-sage-light font-mono text-sage">14D Live</span>
+                            </div>
+                            <div class="relative h-60 w-full">
+                                <canvas id="chartLeadTrend"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card rounded-2xl glass-elevated lg:col-span-5">
+                        <div class="card-body gap-2 p-4 sm:p-5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <h3 class="text-sm font-extrabold text-charcoal">Funnel Konversi 4-Tahap</h3>
+                                    <p class="text-[11px] text-charcoal-subtle">Distribusi posisi &amp; kumulatif tahap ketertarikan prospek</p>
+                                </div>
+                                <span class="badge badge-sm border border-sand-300 bg-white font-mono">Bot Pause: {{ analytics_payload.funnel.bot_paused_count }}</span>
+                            </div>
+                            <div class="relative h-60 w-full">
+                                <canvas id="chartFunnelStage"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card rounded-2xl glass-elevated lg:col-span-7">
+                        <div class="card-body gap-2 p-4 sm:p-5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h3 class="text-sm font-extrabold text-charcoal">Jam Ramai Chat Masuk 24 Jam (Bukti Jam Malam)</h3>
+                                    <p class="text-[11px] text-charcoal-subtle">
+                                        <strong class="font-mono text-charcoal">{{ analytics_payload.hourly.night_share_pct }}%</strong> pesan masuk di luar jam kerja (18:00-06:00) &middot; Puncak pukul <strong class="font-mono">{{ analytics_payload.hourly.peak_hour_label }}</strong>
+                                    </p>
+                                </div>
+                                <span class="badge badge-sm border-0 bg-amber-100 font-mono text-amber-900">24H Traffic</span>
+                            </div>
+                            <div class="relative h-56 w-full">
+                                <canvas id="chartHourlyTraffic"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card rounded-2xl glass-elevated lg:col-span-5">
+                        <div class="card-body gap-2 p-4 sm:p-5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <h3 class="text-sm font-extrabold text-charcoal">Sumber Channel &amp; Status Handoff</h3>
+                                    <p class="text-[11px] text-charcoal-subtle">Proporsi akuisisi channel vs status penanganan AI/Admin</p>
+                                </div>
+                                <span class="badge badge-sm border border-sand-300 bg-white font-mono">{{ analytics_payload.hourly.total_user_msgs }} msg</span>
+                            </div>
+                            <div class="relative h-44 w-full">
+                                <canvas id="chartSourceChannel"></canvas>
+                            </div>
+                            <div class="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                                <span class="badge badge-sm border border-sand-300 bg-white font-mono">AI Handled: {{ analytics_payload.handoffs.values.0 }}</span>
+                                <span class="badge badge-sm border-0 bg-amber-100 font-mono text-amber-900">Perlu Di-Up: {{ analytics_payload.handoffs.values.1 }}</span>
+                                <span class="badge badge-sm border-0 bg-sage-light font-mono text-sage">Resolved: {{ analytics_payload.handoffs.values.2 }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tabel Tenant + Workspace Owner + Grant Bonus Limit -->
             <section class="card overflow-hidden rounded-2xl glass-elevated">
                 <div class="champagne-ribbon h-1 w-full"></div>
                 <div class="card-body gap-3 p-4 sm:p-6">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h2 class="text-base font-extrabold text-charcoal">Kuota &amp; Bonus Limit per Tenant</h2>
-                            <p class="text-[11px] text-charcoal-subtle">Hanya Super Admin yang dapat menambah tenant baru &amp; memberikan bonus limit.</p>
+                            <p class="text-[11px] text-charcoal-subtle">Pantau performa tiap bisnis, buka tampilan workspace seperti yang dilihat Owner, atau berikan bonus limit.</p>
                         </div>
                         <button type="button" onclick="document.getElementById('createTenantModal').showModal()" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-xl px-4 text-xs">
                             <i data-lucide="building-2" class="h-3.5 w-3.5 text-amber-300"></i>
@@ -201,27 +333,43 @@
                         <table class="table table-sm w-full">
                             <thead>
                                 <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
-                                    <th>Tenant</th>
+                                    <th>Tenant &amp; Tampilan Owner</th>
                                     <th>Paket</th>
-                                    <th>Poster</th>
-                                    <th>Video</th>
-                                    <th>Automation</th>
-                                    <th>Bonus Limit</th>
+                                    <th>Prospek / Closing</th>
+                                    <th>Kuota (P / V / A)</th>
+                                    <th>Bonus</th>
                                     <th>AI CS</th>
-                                    <th class="text-right">Aksi</th>
+                                    <th class="text-right">Aksi Bonus</th>
                                 </tr>
                             </thead>
                             <tbody class="text-xs">
                                 {% for t in tenants %}
                                 <tr class="border-sand-200/70 hover:bg-white/70">
-                                    <td>
+                                    <td class="min-w-[230px]">
                                         <p class="font-bold text-charcoal">{{ t.company_name }}</p>
-                                        <p class="font-mono text-[11px] text-charcoal-subtle">{{ t.slug }}</p>
+                                        <p class="font-mono text-[11px] text-charcoal-subtle">{{ t.slug }} &middot; {{ t.sa_perf.owners_count|default:0 }} owner &middot; {{ t.sa_perf.active_tickets|default:0 }} tiket aktif</p>
+                                        <div class="mt-1.5 flex flex-wrap gap-1 text-[10px] font-semibold">
+                                            <a href="{% url 'portal:dashboard' %}?tenant={{ t.slug }}" class="rounded-md border border-sand-300 bg-white px-2 py-0.5 text-charcoal hover:bg-sand-100">Dashboard</a>
+                                            <a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ t.slug }}" class="rounded-md border border-sand-300 bg-white px-2 py-0.5 text-charcoal hover:bg-sand-100">CS WA</a>
+                                            <a href="{% url 'portal:feed_studio' %}?tenant={{ t.slug }}" class="rounded-md border border-sand-300 bg-white px-2 py-0.5 text-charcoal hover:bg-sand-100">Feed Studio</a>
+                                            <a href="{% url 'portal:socify_dashboard' %}?tenant={{ t.slug }}" class="rounded-md border border-sand-300 bg-white px-2 py-0.5 text-charcoal hover:bg-sand-100">Socify</a>
+                                            <a href="{% url 'portal:toolkit_dashboard' %}?tenant={{ t.slug }}" class="rounded-md border border-sand-300 bg-white px-2 py-0.5 text-charcoal hover:bg-sand-100">Toolkit</a>
+                                        </div>
                                     </td>
                                     <td><span class="badge badge-sm border border-sand-300 bg-white font-mono text-[11px]">{{ t.package.code|default:"-" }}</span></td>
-                                    <td class="font-mono text-charcoal">{{ t.quotas.first.poster_used|default:0 }}/{{ t.quotas.first.poster_total|default:0 }}</td>
-                                    <td class="font-mono text-charcoal">{{ t.quotas.first.video_used|default:0 }}/{{ t.quotas.first.video_total|default:0 }}</td>
-                                    <td class="font-mono text-charcoal">{{ t.quotas.first.automation_used|default:0 }}/{{ t.quotas.first.automation_total|default:0 }}</td>
+                                    <td class="font-mono">
+                                        <span class="font-bold text-charcoal">{{ t.sa_perf.leads_total|default:0 }}</span>
+                                        <span class="text-charcoal-subtle">/</span>
+                                        <span class="font-bold text-sage">{{ t.sa_perf.closing_count|default:0 }}</span>
+                                        {% if t.sa_perf.perlu_di_up %}
+                                        <span class="ml-1 badge badge-xs border-0 bg-amber-100 text-amber-900">{{ t.sa_perf.perlu_di_up }} up</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="font-mono text-charcoal">
+                                        {{ t.quotas.first.poster_used|default:0 }}/{{ t.quotas.first.poster_total|default:0 }}
+                                        &middot; {{ t.quotas.first.video_used|default:0 }}/{{ t.quotas.first.video_total|default:0 }}
+                                        &middot; {{ t.quotas.first.automation_used|default:0 }}/{{ t.quotas.first.automation_total|default:0 }}
+                                    </td>
                                     <td>
                                         {% if t.bonus_limit > 0 %}
                                         <span class="badge badge-sm border-0 bg-sage-light font-mono text-sage">+{{ t.bonus_limit }}</span>
@@ -241,10 +389,10 @@
                                             {% csrf_token %}
                                             <input type="number" name="bonus_limit" min="0" max="999"
                                                    value="{{ t.bonus_limit }}"
-                                                   class="input field-luxury input-sm w-20 rounded-lg font-mono text-xs" />
+                                                   class="input field-luxury input-sm w-16 rounded-lg font-mono text-xs" />
                                             <input type="text" name="note" placeholder="Alasan..."
                                                    value="{{ t.bonus_limit_note|default:'' }}"
-                                                   class="input field-luxury input-sm w-32 rounded-lg text-xs" />
+                                                   class="input field-luxury input-sm w-28 rounded-lg text-xs" />
                                             <button type="submit" class="btn btn-sm btn-charcoal-luxury gap-1">
                                                 <i data-lucide="gift" class="h-3.5 w-3.5 text-sage"></i>
                                                 Grant
@@ -259,15 +407,125 @@
                 </div>
             </section>
 
-            <!-- 100 prospek terbaru lintas tenant -->
+            <!-- ================================================================== -->
+            <!-- MANAJEMEN AKUN & OWNER BISNIS                                      -->
+            <!-- ================================================================== -->
+            <section id="accounts-section" class="card overflow-hidden rounded-2xl glass-elevated">
+                <div class="champagne-ribbon h-1 w-full"></div>
+                <div class="card-body gap-3 p-4 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-extrabold text-charcoal">Manajemen Akun &amp; Owner Bisnis ({{ accounts|length }})</h2>
+                            <p class="text-[11px] text-charcoal-subtle">Tambahkan akun login Owner untuk bisnis yang sudah ada, staf SPOC/Tim internal, reset kata sandi, atau buka workspace Owner.</p>
+                        </div>
+                        <button type="button" onclick="openCreateAccountModal('OWNER')" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-xl px-4 text-xs">
+                            <i data-lucide="user-plus" class="h-3.5 w-3.5 text-sage"></i>
+                            <span>Tambah Akun Baru</span>
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="table table-sm w-full">
+                            <thead>
+                                <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                    <th>Username &amp; Nama</th>
+                                    <th>Role</th>
+                                    <th>Bisnis / Tenant</th>
+                                    <th>Kontak</th>
+                                    <th>Status</th>
+                                    <th class="text-right">Aksi Akun</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-xs">
+                                {% for prof in accounts %}
+                                <tr class="border-sand-200/70 hover:bg-white/70">
+                                    <td>
+                                        <p class="font-mono font-bold text-charcoal">{{ prof.user.username }}</p>
+                                        <p class="text-[11px] text-charcoal-subtle">{{ prof.user.get_full_name|default:prof.job_title }}</p>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-sm border-0 font-mono text-[10px] font-bold
+                                            {% if prof.role == 'SUPER_ADMIN' %}bg-charcoal text-amber-200
+                                            {% elif prof.role == 'OWNER' %}bg-champagne-light text-sand-900
+                                            {% else %}bg-sage-light text-sage{% endif %}">
+                                            {{ prof.role }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if prof.tenant %}
+                                        <p class="font-semibold text-charcoal">{{ prof.tenant.company_name }}</p>
+                                        <a href="{% url 'portal:dashboard' %}?tenant={{ prof.tenant.slug }}" class="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-sage hover:underline">
+                                            <span>Buka Tampilan Owner</span>
+                                            <i data-lucide="arrow-up-right" class="h-3 w-3"></i>
+                                        </a>
+                                        {% else %}
+                                        <span class="text-charcoal-subtle">PT MDT Internal (Lintas Tenant)</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <p class="truncate max-w-[170px] text-[11px] text-charcoal">{{ prof.user.email|default:"-" }}</p>
+                                        {% if prof.phone_whatsapp %}<p class="font-mono text-[10px] text-charcoal-subtle">{{ prof.phone_whatsapp }}</p>{% endif %}
+                                    </td>
+                                    <td>
+                                        {% if prof.user.is_active %}
+                                        <span class="badge badge-sm border-0 bg-sage-light font-bold text-sage">AKTIF</span>
+                                        {% else %}
+                                        <span class="badge badge-sm border-0 bg-red-100 font-bold text-red-800">NONAKTIF</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-right">
+                                        <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                            <button type="button" onclick="openResetPasswordModal('{{ prof.user.id }}', '{{ prof.user.username|escapejs }}')" class="btn btn-xs rounded-lg border border-sand-300 bg-white font-semibold text-charcoal hover:bg-sand-100">
+                                                Reset Sandi
+                                            </button>
+                                            {% if prof.user.id != request.user.id %}
+                                            <form method="post" action="{% url 'portal:super_admin_account_toggle' prof.user.id %}" class="inline">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-xs rounded-lg border {% if prof.user.is_active %}border-red-300 bg-red-50 text-red-800 hover:bg-red-600 hover:text-white{% else %}border-sage/40 bg-sage-light text-sage hover:bg-sage hover:text-white{% endif %} font-semibold">
+                                                    {% if prof.user.is_active %}Nonaktifkan{% else %}Aktifkan{% endif %}
+                                                </button>
+                                            </form>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 100 prospek terbaru lintas tenant + Filter -->
             <section class="card overflow-hidden rounded-2xl glass-elevated">
                 <div class="card-body gap-3 p-4 sm:p-6">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-base font-extrabold text-charcoal">100 Prospek Terbaru (Semua Tenant)</h2>
-                        <a href="{% url 'portal:cs_wa_funnel' %}" class="btn btn-sm btn-ghost gap-1.5 text-xs">
+                        <a href="{% url 'portal:cs_wa_funnel' %}{% if selected_tenant %}?tenant={{ selected_tenant.slug }}{% endif %}" class="btn btn-sm btn-ghost gap-1.5 text-xs">
                             <i data-lucide="filter" class="h-3.5 w-3.5"></i> CS WA Funnel per-tenant
                         </a>
                     </div>
+
+                    <form method="get" action="{% url 'portal:super_admin_dashboard' %}" class="flex flex-wrap items-center gap-2 rounded-2xl border border-sand-200 bg-white/75 p-3">
+                        <select name="tenant" class="select field-luxury select-xs h-8 rounded-xl text-xs">
+                            <option value="all" {% if selected_tenant_slug == 'all' %}selected{% endif %}>Semua Tenant</option>
+                            {% for t in tenants %}
+                            <option value="{{ t.slug }}" {% if selected_tenant_slug == t.slug %}selected{% endif %}>{{ t.company_name }}</option>
+                            {% endfor %}
+                        </select>
+                        <select name="lead_status" class="select field-luxury select-xs h-8 rounded-xl text-xs">
+                            <option value="ALL" {% if lead_status_filter == 'ALL' %}selected{% endif %}>Semua Status</option>
+                            <option value="ADMIN_CONFIRMED" {% if lead_status_filter == 'ADMIN_CONFIRMED' %}selected{% endif %}>Minta Chat Admin</option>
+                            <option value="PERLU_DI_UP" {% if lead_status_filter == 'PERLU_DI_UP' %}selected{% endif %}>Perlu Di-Up</option>
+                            <option value="BOT_PAUSED" {% if lead_status_filter == 'BOT_PAUSED' %}selected{% endif %}>Bot Dijeda</option>
+                            <option value="MENJAWAB" {% if lead_status_filter == 'MENJAWAB' %}selected{% endif %}>Menjawab</option>
+                            <option value="TERTARIK" {% if lead_status_filter == 'TERTARIK' %}selected{% endif %}>Tertarik</option>
+                            <option value="SANGAT_TERTARIK" {% if lead_status_filter == 'SANGAT_TERTARIK' %}selected{% endif %}>Sangat Tertarik</option>
+                            <option value="CLOSING" {% if lead_status_filter == 'CLOSING' %}selected{% endif %}>Closing</option>
+                        </select>
+                        <input type="text" name="q" value="{{ lead_search_q }}" placeholder="Cari nama atau nomor WA..." class="input field-luxury input-xs h-8 min-w-[180px] flex-1 rounded-xl text-xs" />
+                        <button type="submit" class="btn btn-xs h-8 btn-charcoal-luxury rounded-xl px-4 text-xs">Filter</button>
+                    </form>
+
                     {% if recent_leads %}
                     <div class="overflow-x-auto">
                         <table class="table table-sm w-full">
@@ -280,6 +538,7 @@
                                     <th>Conf</th>
                                     <th>Handoff</th>
                                     <th>Updated</th>
+                                    <th class="text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="text-xs">
@@ -313,13 +572,67 @@
                                         </span>
                                     </td>
                                     <td class="font-mono text-[11px] text-charcoal-subtle">{{ lead.updated_at|date:"d M Y H:i" }}</td>
+                                    <td class="text-right">
+                                        <a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ lead.tenant.slug }}&q={{ lead.phone_number }}" class="btn btn-xs rounded-lg border border-sand-300 bg-white font-semibold text-charcoal hover:bg-sand-100">
+                                            Buka Chat
+                                        </a>
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
                     {% else %}
-                    <p class="py-8 text-center text-sm text-charcoal-subtle">Belum ada prospek lintas tenant.</p>
+                    <p class="py-8 text-center text-sm text-charcoal-subtle">Belum ada prospek sesuai filter saat ini.</p>
+                    {% endif %}
+                </div>
+            </section>
+
+            <!-- ================================================================== -->
+            <!-- LEAD MASUK WEBSITE (FREE AUDIT WA & PAID PILOT)                    -->
+            <!-- ================================================================== -->
+            <section id="website-leads-section" class="card overflow-hidden rounded-2xl glass-elevated">
+                <div class="card-body gap-3 p-4 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-extrabold text-charcoal">Lead Masuk Website ({{ website_leads_total }})</h2>
+                            <p class="text-[11px] text-charcoal-subtle">Permintaan Free Audit CS WA &amp; pendaftaran Paid Pilot dari landing page mustdhiya.com.</p>
+                        </div>
+                        <span class="badge badge-sm border border-sand-300 bg-white font-mono">30 Terbaru</span>
+                    </div>
+                    {% if website_leads %}
+                    <div class="overflow-x-auto">
+                        <table class="table table-sm w-full">
+                            <thead>
+                                <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                    <th>Waktu</th>
+                                    <th>Owner &amp; Bisnis</th>
+                                    <th>Jenis / Paket</th>
+                                    <th>WA Owner</th>
+                                    <th>Catatan</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-xs">
+                                {% for wl in website_leads %}
+                                <tr class="border-sand-200/70 hover:bg-white/70">
+                                    <td class="font-mono text-[11px] text-charcoal-subtle">{{ wl.created_at|date:"d M Y H:i" }}</td>
+                                    <td>
+                                        <p class="font-bold text-charcoal">{{ wl.owner_name }} &middot; {{ wl.business_name }}</p>
+                                        <p class="text-[11px] text-charcoal-subtle">{{ wl.industry }}</p>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-sm border border-sand-300 bg-white font-mono text-[10px]">{{ wl.selected_package_code }}</span>
+                                        <span class="ml-1 badge badge-sm border-0 bg-sage-light font-mono text-[10px] text-sage">{{ wl.ctv_keyword }}</span>
+                                    </td>
+                                    <td class="font-mono text-[11px] text-charcoal">{{ wl.whatsapp_number }}</td>
+                                    <td class="max-w-[220px] truncate text-[11px] text-charcoal-muted">{{ wl.notes|default:"-" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="py-6 text-center text-xs text-charcoal-subtle">Belum ada lead masuk dari form website.</p>
                     {% endif %}
                 </div>
             </section>
@@ -500,4 +813,316 @@
     </div>
     <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
 </dialog>
+
+<!-- MODAL TAMBAH AKUN BARU (OWNER BISNIS / STAF) -->
+<dialog id="createAccountModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury modal-scroll-shell max-w-xl rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-5 py-4">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">Akses Login Client Portal</p>
+                <h3 class="text-base font-extrabold text-charcoal sm:text-lg">Tambah Akun Owner / Tim Baru</h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300 bg-white" aria-label="Tutup modal">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+
+        <form method="post" action="{% url 'portal:super_admin_account_create' %}" class="flex min-h-0 flex-1 flex-col">
+            {% csrf_token %}
+            <div class="modal-scroll-body space-y-3.5 px-5 py-4 text-xs">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Role Akses</span>
+                        <select id="id_acc_role" name="role" onchange="toggleAccountTenantRequirement()" class="select field-luxury select-sm rounded-xl text-xs">
+                            {% for code, label in role_choices %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Hubungkan ke Bisnis (Wajib utk Owner)</span>
+                        <select id="id_acc_tenant" name="tenant_id" class="select field-luxury select-sm rounded-xl text-xs">
+                            <option value="">-- Lintas Tenant / Internal MDT --</option>
+                            {% for t in tenants %}
+                            <option value="{{ t.id }}">{{ t.company_name }} ({{ t.slug }})</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Username Login</span>
+                        <input type="text" name="username" required placeholder="mis. owner_apotek_1" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Nama Lengkap</span>
+                        <input type="text" name="full_name" placeholder="Nama Pemilik / PIC" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">Email</span>
+                        <input type="email" name="email" placeholder="email@bisnis.id" class="input field-luxury input-sm rounded-xl text-xs" />
+                    </label>
+                    <label class="form-control">
+                        <span class="label-text mb-1 text-[11px] font-bold">No. WhatsApp</span>
+                        <input type="text" name="phone_whatsapp" placeholder="0812xxxxxxxx" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                    </label>
+                </div>
+
+                <label class="form-control">
+                    <span class="label-text mb-1 text-[11px] font-bold">Jabatan</span>
+                    <input type="text" name="job_title" placeholder="Owner / Pimpinan Bisnis" class="input field-luxury input-sm rounded-xl text-xs" />
+                </label>
+
+                <label class="form-control">
+                    <span class="label-text mb-1 flex items-center justify-between text-[11px] font-bold">
+                        <span>Password Awal (min. 6 karakter)</span>
+                        <button type="button" onclick="fillGeneratedPassword('id_acc_password')" class="font-mono text-[10px] text-sage hover:underline">Generate Password</button>
+                    </span>
+                    <input type="text" id="id_acc_password" name="password" required minlength="6" placeholder="Password aman untuk login" class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                </label>
+            </div>
+
+            <div class="modal-footer-luxury flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-3">
+                <button type="button" onclick="document.getElementById('createAccountModal').close()" class="btn btn-sm btn-ghost rounded-xl border border-sand-300 bg-white px-4 text-xs">Batal</button>
+                <button type="submit" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-xl px-5 text-xs">
+                    <i data-lucide="user-plus" class="h-3.5 w-3.5 text-sage"></i>
+                    <span>Simpan Akun Baru</span>
+                </button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+<!-- MODAL RESET PASSWORD AKUN -->
+<dialog id="resetPasswordModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box modal-luxury modal-scroll-shell max-w-md rounded-t-3xl p-0 sm:rounded-3xl">
+        <div class="champagne-ribbon h-1.5 w-full shrink-0"></div>
+        <div class="modal-header-luxury flex shrink-0 items-start justify-between gap-3 px-5 py-4">
+            <div class="min-w-0">
+                <p class="eyebrow text-[10px] text-sage">Keamanan Akun</p>
+                <h3 class="text-base font-extrabold text-charcoal">Reset Kata Sandi: <span id="resetPwdUsername" class="font-mono">-</span></h3>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-circle border border-sand-300 bg-white" aria-label="Tutup modal">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </form>
+        </div>
+        <form id="resetPasswordForm" method="post" action="" class="flex min-h-0 flex-1 flex-col">
+            {% csrf_token %}
+            <div class="modal-scroll-body space-y-3 px-5 py-4 text-xs">
+                <label class="form-control">
+                    <span class="label-text mb-1 flex items-center justify-between text-[11px] font-bold">
+                        <span>Kata Sandi Baru (min. 6 karakter)</span>
+                        <button type="button" onclick="fillGeneratedPassword('id_reset_password_input')" class="font-mono text-[10px] text-sage hover:underline">Generate Password</button>
+                    </span>
+                    <input type="text" id="id_reset_password_input" name="new_password" required minlength="6" placeholder="Masukkan kata sandi baru..." class="input field-luxury input-sm rounded-xl font-mono text-xs" />
+                </label>
+            </div>
+            <div class="modal-footer-luxury flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-3">
+                <button type="button" onclick="document.getElementById('resetPasswordModal').close()" class="btn btn-sm btn-ghost rounded-xl border border-sand-300 bg-white px-4 text-xs">Batal</button>
+                <button type="submit" class="btn btn-sm btn-charcoal-luxury rounded-xl px-5 text-xs">Simpan Kata Sandi</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>
+
+{{ analytics_payload|json_script:"saAnalyticsPayload" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+    function generateStrongPassword() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+        let out = 'Mdt-';
+        for (let i = 0; i < 8; i++) {
+            out += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return out;
+    }
+
+    function fillGeneratedPassword(inputId) {
+        const el = document.getElementById(inputId);
+        if (el) el.value = generateStrongPassword();
+    }
+
+    function toggleAccountTenantRequirement() {
+        const roleEl = document.getElementById('id_acc_role');
+        const tenantEl = document.getElementById('id_acc_tenant');
+        if (!roleEl || !tenantEl) return;
+        const isOwner = roleEl.value === 'OWNER';
+        tenantEl.required = isOwner;
+        if (isOwner && !tenantEl.value && tenantEl.options.length > 1) {
+            tenantEl.selectedIndex = 1;
+        }
+    }
+
+    function openCreateAccountModal(defaultRole) {
+        const roleEl = document.getElementById('id_acc_role');
+        if (roleEl && defaultRole) roleEl.value = defaultRole;
+        toggleAccountTenantRequirement();
+        const modal = document.getElementById('createAccountModal');
+        if (modal) modal.showModal();
+    }
+
+    function openResetPasswordModal(userId, username) {
+        const form = document.getElementById('resetPasswordForm');
+        const label = document.getElementById('resetPwdUsername');
+        const input = document.getElementById('id_reset_password_input');
+        if (form) form.action = `/dashboard/super-admin/accounts/${userId}/reset-password/`;
+        if (label) label.textContent = username || '-';
+        if (input) input.value = generateStrongPassword();
+        const modal = document.getElementById('resetPasswordModal');
+        if (modal) modal.showModal();
+    }
+
+    async function copyNewCredsMessage() {
+        const u = document.getElementById('credsUsernameVal')?.textContent || '';
+        const p = document.getElementById('credsPasswordVal')?.textContent || '';
+        const url = document.getElementById('credsUrlVal')?.textContent || 'https://mustdhiya.com/login/';
+        const msg = `Akses Client Portal Must Dhiya Technology:\nURL: ${url}\nUsername: ${u}\nPassword: ${p}`;
+        try {
+            await navigator.clipboard.writeText(msg);
+            const btn = document.getElementById('copyNewCredsBtn');
+            if (btn) btn.querySelector('span').textContent = 'Tersalin!';
+        } catch (err) {
+            window.prompt('Salin pesan login berikut:', msg);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const payloadEl = document.getElementById('saAnalyticsPayload');
+        if (!payloadEl || typeof Chart === 'undefined') return;
+        const data = JSON.parse(payloadEl.textContent || '{}');
+
+        Chart.defaults.font.family = '"Plus Jakarta Sans", system-ui, sans-serif';
+        Chart.defaults.color = '#57534E';
+        const gridColor = 'rgba(221, 209, 192, 0.55)';
+
+        const trendCtx = document.getElementById('chartLeadTrend');
+        if (trendCtx && data.trend_14d) {
+            new Chart(trendCtx, {
+                type: 'line',
+                data: {
+                    labels: data.trend_14d.labels,
+                    datasets: [
+                        {
+                            label: 'Prospek Baru',
+                            data: data.trend_14d.leads,
+                            borderColor: '#2E6F56',
+                            backgroundColor: 'rgba(46, 111, 86, 0.14)',
+                            borderWidth: 2.5,
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: 3,
+                        },
+                        {
+                            label: 'Chat Masuk User',
+                            data: data.trend_14d.messages,
+                            borderColor: '#C59B76',
+                            backgroundColor: 'rgba(197, 155, 118, 0.12)',
+                            borderWidth: 2,
+                            fill: false,
+                            tension: 0.35,
+                            pointRadius: 2.5,
+                        },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+                        y: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0, font: { size: 10 } } },
+                    },
+                },
+            });
+        }
+
+        const funnelCtx = document.getElementById('chartFunnelStage');
+        if (funnelCtx && data.funnel) {
+            new Chart(funnelCtx, {
+                type: 'bar',
+                data: {
+                    labels: data.funnel.labels,
+                    datasets: [
+                        {
+                            label: 'Posisi Saat Ini',
+                            data: data.funnel.counts,
+                            backgroundColor: ['#5C5650', '#C59B76', '#D97706', '#2E6F56'],
+                            borderRadius: 8,
+                        },
+                    ],
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0, font: { size: 10 } } },
+                        y: { grid: { display: false }, ticks: { font: { size: 11, weight: 'bold' } } },
+                    },
+                },
+            });
+        }
+
+        const hourlyCtx = document.getElementById('chartHourlyTraffic');
+        if (hourlyCtx && data.hourly) {
+            const barColors = data.hourly.labels.map((_, hr) => (hr >= 18 || hr < 6 ? '#C59B76' : '#1C1917'));
+            new Chart(hourlyCtx, {
+                type: 'bar',
+                data: {
+                    labels: data.hourly.labels,
+                    datasets: [
+                        {
+                            label: 'Pesan Masuk',
+                            data: data.hourly.counts,
+                            backgroundColor: barColors,
+                            borderRadius: 4,
+                        },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12, font: { size: 10 } } },
+                        y: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0, font: { size: 10 } } },
+                    },
+                },
+            });
+        }
+
+        const srcCtx = document.getElementById('chartSourceChannel');
+        if (srcCtx && data.sources) {
+            new Chart(srcCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: data.sources.labels,
+                    datasets: [
+                        {
+                            data: data.sources.values,
+                            backgroundColor: ['#2E6F56', '#C59B76', '#1C1917', '#D97706', '#7D6349', '#94A3B8'],
+                            borderWidth: 2,
+                            borderColor: '#FAF8F5',
+                        },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '62%',
+                    plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 11 } } } },
+                },
+            });
+        }
+    });
+</script>
 {% endblock %}

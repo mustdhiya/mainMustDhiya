@@ -105,6 +105,9 @@ urlpatterns = [
     # 10. Super Admin Dashboard (cross-tenant prospek + bonus limit + onboarding + billing + API token manager)
     path('dashboard/super-admin/', super_admin_views.super_admin_dashboard_view, name='super_admin_dashboard'),
     path('dashboard/super-admin/tenants/create/', super_admin_views.create_tenant_with_owner_view, name='super_admin_create_tenant'),
+    path('dashboard/super-admin/accounts/create/', super_admin_views.create_account_view, name='super_admin_account_create'),
+    path('dashboard/super-admin/accounts/<int:user_id>/reset-password/', super_admin_views.reset_account_password_view, name='super_admin_account_reset_password'),
+    path('dashboard/super-admin/accounts/<int:user_id>/toggle/', super_admin_views.toggle_account_active_view, name='super_admin_account_toggle'),
     path('dashboard/super-admin/billing/save/', super_admin_views.save_tenant_billing_view, name='super_admin_billing_save'),
     path('dashboard/super-admin/billing/<int:record_id>/invoice/', super_admin_views.print_billing_invoice_view, name='super_admin_billing_invoice'),
     path('dashboard/super-admin/bonus/<uuid:tenant_id>/', super_admin_views.grant_bonus_limit_view, name='super_admin_grant_bonus'),

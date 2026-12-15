@@ -163,3 +163,105 @@ class ApiTokenManagerTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b'spoc n8n', resp.content)
         self.assertIn(b'owner full', resp.content)
+
+
+class SuperAdminAccountAndVisualAnalyticsTests(TestCase):
+    def test_visual_analytics_charts_and_website_leads_render_without_emoji(self):
+        import re
+        from portal.models import AuditLeadRequest
+
+        sa, _ = _make_users()
+        tenant = Tenant.objects.first()
+        AuditLeadRequest.objects.create(
+            request_type='FREE_AUDIT',
+            owner_name='Owner Uji Website',
+            business_name='Klinik Website Uji',
+            whatsapp_number='081299988877',
+            selected_package_code='PILOT',
+        )
+        self.client.force_login(sa)
+        resp = self.client.get(f'/dashboard/super-admin/?tenant={tenant.slug}')
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        for marker in (
+            'id="saAnalyticsPayload"',
+            'id="chartLeadTrend"',
+            'id="chartFunnelStage"',
+            'id="chartHourlyTraffic"',
+            'id="chartSourceChannel"',
+            'Manajemen Akun &amp; Owner Bisnis',
+            'Lead Masuk Website',
+            'Klinik Website Uji',
+            'id="createAccountModal"',
+            'id="resetPasswordModal"',
+        ):
+            self.assertIn(marker, html)
+
+        emoji_re = re.compile(
+            '[\U0001F300-\U0001FAFF\U00002702-\U000027B0\U000024C2-\U0001F251]+',
+            flags=re.UNICODE,
+        )
+        self.assertIsNone(emoji_re.search(html))
+
+    def test_super_admin_account_create_reset_password_and_toggle_rbac(self):
+        sa, owner = _make_users()
+        tenant = owner.profile.tenant
+
+        # Non-SUPER_ADMIN blocked (403)
+        self.client.force_login(owner)
+        self.assertEqual(
+            self.client.post('/dashboard/super-admin/accounts/create/', {'username': 'bad_try'}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(f'/dashboard/super-admin/accounts/{owner.id}/reset-password/', {'new_password': 'Hack-123'}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(f'/dashboard/super-admin/accounts/{owner.id}/toggle/').status_code,
+            403,
+        )
+
+        # SUPER_ADMIN creates new OWNER for existing tenant
+        self.client.force_login(sa)
+        resp_create = self.client.post(
+            '/dashboard/super-admin/accounts/create/',
+            {
+                'username': 'owner_kedua_klinik',
+                'full_name': 'Siti Rahma',
+                'email': 'siti@klinik.id',
+                'password': 'Initial-Password-2026',
+                'role': 'OWNER',
+                'tenant_id': str(tenant.id),
+                'job_title': 'Co-Owner',
+                'phone_whatsapp': '081234567800',
+            },
+        )
+        self.assertEqual(resp_create.status_code, 302)
+        created_user = User.objects.get(username='owner_kedua_klinik')
+        self.assertEqual(created_user.profile.role, 'OWNER')
+        self.assertEqual(created_user.profile.tenant, tenant)
+        self.assertIn('sa_new_account_creds', self.client.session)
+
+        # Reset password -> user can authenticate with new password
+        resp_reset = self.client.post(
+            f'/dashboard/super-admin/accounts/{created_user.id}/reset-password/',
+            {'new_password': 'Updated-Password-2026'},
+        )
+        self.assertEqual(resp_reset.status_code, 302)
+        created_user.refresh_from_db()
+        self.assertTrue(created_user.check_password('Updated-Password-2026'))
+
+        # Toggle active off and back on
+        self.client.post(f'/dashboard/super-admin/accounts/{created_user.id}/toggle/')
+        created_user.refresh_from_db()
+        self.assertFalse(created_user.is_active)
+
+        self.client.post(f'/dashboard/super-admin/accounts/{created_user.id}/toggle/')
+        created_user.refresh_from_db()
+        self.assertTrue(created_user.is_active)
+
+        # Super Admin cannot deactivate themselves
+        self.client.post(f'/dashboard/super-admin/accounts/{sa.id}/toggle/')
+        sa.refresh_from_db()
+        self.assertTrue(sa.is_active)

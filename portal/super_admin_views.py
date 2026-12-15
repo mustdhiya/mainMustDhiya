@@ -6,7 +6,8 @@ Super Admin Dashboard & API Token Manager
 - /dashboard/super-admin/tokens/create/ — POST buat token
 """
 import uuid as _uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
+from datetime import timedelta
 
 from django.contrib import messages as _flash
 from django.contrib.auth.models import User as DjangoUser
@@ -22,7 +23,9 @@ from django.views.decorators.http import require_POST
 
 from .models import (
     ApiToken,
+    AuditLeadRequest,
     DivisionAssignment,
+    InstructionTicket,
     RevenueConfig,
     SubscriptionPackage,
     Tenant,
@@ -31,6 +34,7 @@ from .models import (
     UserProfile,
     WhatsAppChannelConfig,
     WhatsAppLead,
+    WhatsAppMessageLog,
     normalize_wa_e164,
 )
 from .permissions import get_user_role, is_super_admin
@@ -44,59 +48,240 @@ def _guard_super_admin(request):
     return True
 
 
+def _build_super_admin_analytics(scope_tenants: list[Tenant], all_tenants: list[Tenant]) -> tuple[dict, dict, list[dict]]:
+    """Menghitung KPI lintas-tenant/per-tenant dan payload visual Chart.js + performa tenant."""
+    scope_ids = [t.id for t in scope_tenants]
+    all_leads = (
+        list(WhatsAppLead.objects.filter(tenant__id__in=scope_ids).order_by('-updated_at', '-id'))
+        if scope_ids else []
+    )
+    total = len(all_leads)
+    cnt_menjawab = sum(1 for l in all_leads if l.funnel_status == 'MENJAWAB')
+    cnt_tertarik = sum(1 for l in all_leads if l.funnel_status == 'TERTARIK')
+    cnt_sangat = sum(1 for l in all_leads if l.funnel_status == 'SANGAT_TERTARIK')
+    cnt_closing = sum(1 for l in all_leads if l.funnel_status == 'CLOSING')
+    cnt_perlu_up = sum(1 for l in all_leads if l.handoff_status == 'PERLU_DI_UP')
+    cnt_resolved = sum(1 for l in all_leads if l.handoff_status == 'RESOLVED')
+    cnt_ai_handled = sum(1 for l in all_leads if l.handoff_status == 'AI_HANDLED')
+    cnt_admin_confirmed = sum(1 for l in all_leads if l.admin_chat_confirmed)
+    cnt_bot_paused = sum(1 for l in all_leads if l.is_ai_paused)
+
+    lead_counts = {
+        'total': total,
+        'menjawab': cnt_menjawab,
+        'tertarik': cnt_tertarik,
+        'sangat_tertarik': cnt_sangat,
+        'closing': cnt_closing,
+        'perlu_di_up': cnt_perlu_up,
+        'admin_confirmed': cnt_admin_confirmed,
+        'bot_paused': cnt_bot_paused,
+    }
+
+    frt_vals = [l.first_response_time_sec for l in all_leads if l.first_response_time_sec is not None]
+    avg_frt_sec = round(sum(frt_vals) / len(frt_vals), 1) if frt_vals else 0.0
+    if avg_frt_sec == 0:
+        avg_frt_display = '-'
+    elif avg_frt_sec < 60:
+        avg_frt_display = f'{int(round(avg_frt_sec))} dtk'
+    else:
+        avg_frt_display = f'{avg_frt_sec / 60.0:.1f} mnt'
+    sla_pct = round((sum(1 for v in frt_vals if v < 120) / len(frt_vals)) * 100, 1) if frt_vals else 0.0
+    closing_rate_pct = round((cnt_closing / total) * 100, 1) if total > 0 else 0.0
+
+    # 1. Tren 14 hari terakhir (prospek baru vs pesan masuk USER)
+    now_local = timezone.localtime(timezone.now())
+    today = now_local.date()
+    days = [today - timedelta(days=offset) for offset in range(13, -1, -1)]
+    day_index = {d: idx for idx, d in enumerate(days)}
+    lead_daily = [0] * 14
+    for l in all_leads:
+        ld = (timezone.localtime(l.created_at) if timezone.is_aware(l.created_at) else l.created_at).date()
+        if ld in day_index:
+            lead_daily[day_index[ld]] += 1
+
+    msg_daily = [0] * 14
+    hour_buckets = [0] * 24
+    night_messages = 0
+    total_user_msgs = 0
+
+    if scope_ids:
+        user_logs = list(
+            WhatsAppMessageLog.objects.filter(lead__tenant__id__in=scope_ids, sender='USER')
+            .values_list('timestamp', flat=True)
+        )
+        for ts in user_logs:
+            lt = timezone.localtime(ts) if timezone.is_aware(ts) else ts
+            total_user_msgs += 1
+            hour_buckets[lt.hour] += 1
+            if lt.hour >= 18 or lt.hour < 6:
+                night_messages += 1
+            d = lt.date()
+            if d in day_index:
+                msg_daily[day_index[d]] += 1
+
+    if total_user_msgs == 0 and all_leads:
+        for l in all_leads:
+            lt = timezone.localtime(l.created_at) if timezone.is_aware(l.created_at) else l.created_at
+            total_user_msgs += 1
+            hour_buckets[lt.hour] += 1
+            if lt.hour >= 18 or lt.hour < 6:
+                night_messages += 1
+
+    night_share_pct = round((night_messages / total_user_msgs) * 100, 1) if total_user_msgs > 0 else 0.0
+    peak_hr = max(range(24), key=lambda h: hour_buckets[h]) if any(hour_buckets) else 0
+    peak_hour_label = f'{peak_hr:02d}:00'
+
+    # 2. Source channel & handoff breakdown
+    source_label_map = dict(WhatsAppLead.SOURCE_CHANNEL_CHOICES)
+    src_counts = Counter(l.source_channel for l in all_leads)
+    source_labels = [source_label_map.get(code, code.replace('_', ' ').title()) for code, _ in src_counts.most_common()]
+    source_values = [cnt for _, cnt in src_counts.most_common()]
+    if not source_labels:
+        source_labels = ['Belum ada prospek']
+        source_values = [0]
+
+    # 3. Per-tenant summary table
+    owner_counts = dict(
+        UserProfile.objects.filter(role='OWNER', tenant__id__in=[t.id for t in all_tenants])
+        .values('tenant_id')
+        .annotate(c=Count('id'))
+        .values_list('tenant_id', 'c')
+    )
+    active_ticket_counts = dict(
+        InstructionTicket.objects.filter(tenant__id__in=[t.id for t in all_tenants])
+        .exclude(status='DONE')
+        .values('tenant_id')
+        .annotate(c=Count('id'))
+        .values_list('tenant_id', 'c')
+    )
+    lead_by_tenant: dict[_uuid.UUID, list[WhatsAppLead]] = defaultdict(list)
+    for l in WhatsAppLead.objects.filter(tenant__id__in=[t.id for t in all_tenants]):
+        lead_by_tenant[l.tenant_id].append(l)
+
+    tenant_perf = []
+    for t in all_tenants:
+        t_leads = lead_by_tenant.get(t.id, [])
+        t_quota = t.quotas.filter(is_current=True).first()
+        poster_pct = (
+            int(round((t_quota.poster_used / max(t_quota.poster_total, 1)) * 100))
+            if t_quota else 0
+        )
+        tenant_perf.append({
+            'id': str(t.id),
+            'slug': t.slug,
+            'company_name': t.company_name,
+            'leads_total': len(t_leads),
+            'closing_count': sum(1 for l in t_leads if l.funnel_status == 'CLOSING'),
+            'perlu_di_up': sum(1 for l in t_leads if l.handoff_status == 'PERLU_DI_UP'),
+            'owners_count': owner_counts.get(t.id, 0),
+            'active_tickets': active_ticket_counts.get(t.id, 0),
+            'poster_pct': min(poster_pct, 100),
+        })
+
+    analytics_payload = {
+        'trend_14d': {
+            'labels': [d.strftime('%d %b') for d in days],
+            'leads': lead_daily,
+            'messages': msg_daily,
+        },
+        'funnel': {
+            'labels': ['Menjawab', 'Tertarik', 'Sangat Tertarik', 'Closing'],
+            'counts': [cnt_menjawab, cnt_tertarik, cnt_sangat, cnt_closing],
+            'cumulative': [
+                total,
+                cnt_tertarik + cnt_sangat + cnt_closing,
+                cnt_sangat + cnt_closing,
+                cnt_closing,
+            ],
+            'avg_frt_display': avg_frt_display,
+            'sla_compliance_pct': sla_pct,
+            'closing_rate_pct': closing_rate_pct,
+            'admin_confirmed_count': cnt_admin_confirmed,
+            'bot_paused_count': cnt_bot_paused,
+        },
+        'sources': {
+            'labels': source_labels,
+            'values': source_values,
+        },
+        'handoffs': {
+            'labels': ['AI Handled', 'Perlu Di-Up', 'Resolved'],
+            'values': [cnt_ai_handled, cnt_perlu_up, cnt_resolved],
+        },
+        'hourly': {
+            'labels': [f'{h:02d}:00' for h in range(24)],
+            'counts': hour_buckets,
+            'night_share_pct': night_share_pct,
+            'peak_hour_label': peak_hour_label,
+            'total_user_msgs': total_user_msgs,
+        },
+    }
+    return lead_counts, analytics_payload, tenant_perf
+
+
 @login_required(login_url='/login/')
 def super_admin_dashboard_view(request):
     """
-    Dashboard Super Admin: semua prospek lintas tenant + kuota + bonus limit aktif.
+    Dashboard Super Admin: semua prospek lintas tenant + analisis visual +
+    manajemen akun & owner bisnis + kuota + bonus limit + billing/invoice.
     """
     _guard_super_admin(request)
 
     granted_id = (request.GET.get('granted') or '').strip()
     granted_amount = (request.GET.get('amount') or '').strip()
+    selected_tenant_slug = (request.GET.get('tenant') or '').strip()
+    lead_status_filter = (request.GET.get('lead_status') or 'ALL').strip().upper()
+    lead_search_q = (request.GET.get('q') or '').strip()
 
     tenants = list(
         Tenant.objects.filter(is_active=True)
+        .select_related('package')
         .prefetch_related('quotas', 'omnichannel_configs')
         .order_by('company_name')
     )
-    tenant_ids = [t.id for t in tenants]
+    selected_tenant = None
+    if selected_tenant_slug and selected_tenant_slug.lower() != 'all':
+        selected_tenant = next((t for t in tenants if t.slug == selected_tenant_slug), None)
+    scope_tenants = [selected_tenant] if selected_tenant else tenants
+    scope_ids = [t.id for t in scope_tenants]
 
-    # Aggregate prospek per tenant (funnel status)
-    lead_counts = {
-        'total': 0,
-        'menjawab': 0,
-        'tertarik': 0,
-        'sangat_tertarik': 0,
-        'closing': 0,
-        'perlu_di_up': 0,
-    }
-    if tenant_ids:
-        total = (
-            WhatsAppLead.objects.filter(tenant__id__in=tenant_ids)
-            .aggregate(total=Count('id'))['total']
-        )
-        lead_counts['total'] = total
-        for code, key in [
-            ('MENJAWAB', 'menjawab'),
-            ('TERTARIK', 'tertarik'),
-            ('SANGAT_TERTARIK', 'sangat_tertarik'),
-            ('CLOSING', 'closing'),
-        ]:
-            lead_counts[key] = (
-                WhatsAppLead.objects.filter(tenant__id__in=tenant_ids, funnel_status=code)
-                .aggregate(c=Count('id'))['c']
+    lead_counts, analytics_payload, tenant_perf = _build_super_admin_analytics(scope_tenants, tenants)
+    perf_by_slug = {item['slug']: item for item in tenant_perf}
+    for t in tenants:
+        t.sa_perf = perf_by_slug.get(t.slug, {})
+
+    # Semua prospek WA (terfilter tenant / status / pencarian, limit 100 terbaru)
+    if scope_ids:
+        leads_qs = WhatsAppLead.objects.filter(
+            Q(tenant__id__in=scope_ids) | (Q(tenant__isnull=True) if not selected_tenant else Q(pk__in=[]))
+        ).select_related('tenant')
+        if lead_status_filter == 'PERLU_DI_UP':
+            leads_qs = leads_qs.filter(handoff_status='PERLU_DI_UP')
+        elif lead_status_filter == 'ADMIN_CONFIRMED':
+            leads_qs = leads_qs.filter(admin_chat_confirmed=True)
+        elif lead_status_filter == 'BOT_PAUSED':
+            leads_qs = leads_qs.filter(is_ai_paused=True)
+        elif lead_status_filter in ('MENJAWAB', 'TERTARIK', 'SANGAT_TERTARIK', 'CLOSING'):
+            leads_qs = leads_qs.filter(funnel_status=lead_status_filter)
+        else:
+            lead_status_filter = 'ALL'
+
+        if lead_search_q:
+            leads_qs = leads_qs.filter(
+                Q(display_name__icontains=lead_search_q)
+                | Q(phone_number__icontains=lead_search_q)
+                | Q(tenant__company_name__icontains=lead_search_q)
             )
-        lead_counts['perlu_di_up'] = (
-            WhatsAppLead.objects.filter(tenant__id__in=tenant_ids, handoff_status='PERLU_DI_UP')
-            .aggregate(c=Count('id'))['c']
-        )
+        recent_leads = list(leads_qs.order_by('-updated_at', '-id')[:100])
+    else:
+        recent_leads = []
 
-    # Semua prospek lintas tenant (limit 100 terbaru untuk dashboard)
-    recent_leads = list(
-        WhatsAppLead.objects.filter(Q(tenant__id__in=tenant_ids) | Q(tenant__isnull=True))
-        .select_related('tenant')
-        .order_by('-updated_at', '-id')[:100]
-    ) if tenant_ids else []
+    # Semua akun & owner bisnis + lead masuk website (Free Audit / Paid Pilot)
+    accounts = list(
+        UserProfile.objects.select_related('user', 'tenant')
+        .order_by('role', '-user__is_active', 'user__username')
+    )
+    website_leads_total = AuditLeadRequest.objects.count()
+    website_leads = list(AuditLeadRequest.objects.order_by('-created_at', '-id')[:30])
 
     # Daftar token aktif
     active_tokens = list(ApiToken.objects.filter(is_active=True).select_related('user', 'tenant')[:50])
@@ -123,16 +308,27 @@ def super_admin_dashboard_view(request):
         'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
     ]
     default_billing_period = f'{id_months[now_local.month - 1]} {now_local.year}'
+    new_account_creds = request.session.pop('sa_new_account_creds', None)
 
     context = {
         'tenants': tenants,
+        'selected_tenant': selected_tenant,
+        'selected_tenant_slug': selected_tenant.slug if selected_tenant else 'all',
+        'lead_status_filter': lead_status_filter,
+        'lead_search_q': lead_search_q,
         'lead_counts': lead_counts,
+        'analytics_payload': analytics_payload,
         'recent_leads': recent_leads,
+        'accounts': accounts,
+        'role_choices': UserProfile.ROLE_CHOICES,
+        'website_leads': website_leads,
+        'website_leads_total': website_leads_total,
         'active_tokens': active_tokens,
         'packages': packages,
         'billing_records': billing_records,
         'billing_totals': billing_totals,
         'default_billing_period': default_billing_period,
+        'new_account_creds': new_account_creds,
         'user_role': get_user_role(request.user),
         'granted': granted_id,
         'granted_amount': granted_amount,
@@ -229,10 +425,133 @@ def create_tenant_with_owner_view(request):
             },
         )
 
+    request.session['sa_new_account_creds'] = {
+        'username': owner_username,
+        'password': owner_password,
+        'role': 'OWNER',
+        'tenant_name': tenant.company_name,
+        'tenant_slug': tenant.slug,
+        'action': 'Akun Owner & Bisnis Baru',
+    }
     _flash.success(
         request,
         f'Tenant "{tenant.company_name}" ({tenant.slug}) dan akun Owner "{owner_username}" berhasil dibuat.',
     )
+    return redirect('portal:super_admin_dashboard')
+
+
+@login_required(login_url='/login/')
+@require_POST
+def create_account_view(request):
+    """POST — Super Admin menambah akun baru (Owner bisnis yang sudah ada atau staf internal)."""
+    _guard_super_admin(request)
+
+    username = (request.POST.get('username') or '').strip()[:150]
+    full_name = (request.POST.get('full_name') or '').strip()[:150]
+    email = (request.POST.get('email') or '').strip()[:254]
+    password = (request.POST.get('password') or '').strip()
+    role = (request.POST.get('role') or 'OWNER').strip().upper()
+    tenant_id = (request.POST.get('tenant_id') or '').strip()
+    job_title = (request.POST.get('job_title') or '').strip()[:120]
+    phone_whatsapp = (request.POST.get('phone_whatsapp') or '').strip()[:30]
+
+    valid_roles = dict(UserProfile.ROLE_CHOICES)
+    if role not in valid_roles:
+        _flash.error(request, 'Role akun tidak valid.')
+        return redirect('portal:super_admin_dashboard')
+
+    if not username or len(password) < 6:
+        _flash.error(request, 'Username wajib diisi dan password minimal 6 karakter.')
+        return redirect('portal:super_admin_dashboard')
+
+    if DjangoUser.objects.filter(username=username).exists():
+        _flash.error(request, f'Username "{username}" sudah digunakan.')
+        return redirect('portal:super_admin_dashboard')
+
+    target_tenant = None
+    if tenant_id:
+        target_tenant = Tenant.objects.filter(id=tenant_id, is_active=True).first()
+    if role == 'OWNER' and target_tenant is None:
+        _flash.error(request, 'Akun Owner Bisnis wajib dihubungkan ke salah satu bisnis/tenant aktif.')
+        return redirect('portal:super_admin_dashboard')
+
+    first_name, _, last_name = full_name.partition(' ')
+    is_staff = role in ('SPOC_ADMIN', 'CREATIVE_LEAD', 'TECH_LEAD', 'SUPER_ADMIN')
+    is_superuser = role == 'SUPER_ADMIN'
+
+    with transaction.atomic():
+        new_user = DjangoUser.objects.create_user(
+            username=username,
+            email=email or f'{username}@mustdhiya.com',
+            password=password,
+            first_name=first_name[:150],
+            last_name=last_name[:150],
+            is_staff=is_staff,
+            is_superuser=is_superuser,
+        )
+        UserProfile.objects.update_or_create(
+            user=new_user,
+            defaults={
+                'role': role,
+                'tenant': target_tenant,
+                'job_title': job_title or valid_roles[role],
+                'phone_whatsapp': normalize_wa_e164(phone_whatsapp) if phone_whatsapp else '',
+            },
+        )
+
+    request.session['sa_new_account_creds'] = {
+        'username': new_user.username,
+        'password': password,
+        'role': role,
+        'tenant_name': target_tenant.company_name if target_tenant else 'PT MDT Internal (Lintas Tenant)',
+        'tenant_slug': target_tenant.slug if target_tenant else '',
+        'action': 'Akun Baru',
+    }
+    _flash.success(request, f'Akun "{new_user.username}" ({valid_roles[role]}) berhasil dibuat.')
+    return redirect('portal:super_admin_dashboard')
+
+
+@login_required(login_url='/login/')
+@require_POST
+def reset_account_password_view(request, user_id: int):
+    """POST — Super Admin mereset kata sandi akun Owner / staf agar bisa langsung login kembali."""
+    _guard_super_admin(request)
+    target_user = get_object_or_404(DjangoUser, pk=user_id)
+    new_password = (request.POST.get('new_password') or '').strip()
+    if len(new_password) < 6:
+        _flash.error(request, 'Password baru minimal 6 karakter.')
+        return redirect('portal:super_admin_dashboard')
+
+    target_user.set_password(new_password)
+    target_user.save(update_fields=['password'])
+
+    profile = getattr(target_user, 'profile', None)
+    request.session['sa_new_account_creds'] = {
+        'username': target_user.username,
+        'password': new_password,
+        'role': profile.role if profile else ('SUPER_ADMIN' if target_user.is_superuser else 'USER'),
+        'tenant_name': profile.tenant.company_name if (profile and profile.tenant) else 'PT MDT Internal',
+        'tenant_slug': profile.tenant.slug if (profile and profile.tenant) else '',
+        'action': 'Reset Kata Sandi',
+    }
+    _flash.success(request, f'Kata sandi akun "{target_user.username}" berhasil diperbarui.')
+    return redirect('portal:super_admin_dashboard')
+
+
+@login_required(login_url='/login/')
+@require_POST
+def toggle_account_active_view(request, user_id: int):
+    """POST — Super Admin mengaktifkan atau menonaktifkan akses login akun."""
+    _guard_super_admin(request)
+    target_user = get_object_or_404(DjangoUser, pk=user_id)
+    if target_user.id == request.user.id:
+        _flash.error(request, 'Tidak dapat menonaktifkan akun Super Admin yang sedang Anda gunakan.')
+        return redirect('portal:super_admin_dashboard')
+
+    target_user.is_active = not target_user.is_active
+    target_user.save(update_fields=['is_active'])
+    state_label = 'diaktifkan' if target_user.is_active else 'dinonaktifkan'
+    _flash.success(request, f'Akses login akun "{target_user.username}" berhasil {state_label}.')
     return redirect('portal:super_admin_dashboard')
 
 
