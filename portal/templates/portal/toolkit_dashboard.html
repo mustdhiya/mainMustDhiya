@@ -48,31 +48,13 @@
                         <span class="hidden md:inline">Export CSV</span>
                     </a>
 
-                    <div class="dropdown dropdown-end">
-                        <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Menu akun">
-                            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-sand-200 text-xs font-bold text-sand-900">
-                                {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
-                            </span>
-                        </div>
-                        <ul tabindex="0" class="menu dropdown-content z-50 mt-2 w-60 rounded-2xl p-2 text-sm glass-elevated">
-                            <li class="menu-title min-w-0 px-3 pb-1">
-                                <span class="block truncate text-xs font-semibold text-charcoal">{{ request.user.get_full_name|default:request.user.username }}</span>
-                                <span class="block truncate text-[11px] font-normal text-charcoal-subtle">{{ user_role }}</span>
-                            </li>
-                            <li class="menu-title px-3 pt-2 text-[10px] uppercase text-charcoal-subtle">Ganti akun demo</li>
-                            <li><a href="{% url 'portal:demo_login' 'dr_hendra' %}"><i data-lucide="stethoscope" class="h-4 w-4"></i>Owner Klinik</a></li>
-                            <li><a href="{% url 'portal:demo_login' 'drg_maya' %}"><i data-lucide="building-2" class="h-4 w-4"></i>Owner Multi-Branch</a></li>
-                            <li><a href="{% url 'portal:demo_login' 'fitri_spoc' %}"><i data-lucide="shield-check" class="h-4 w-4"></i>Admin SPOC</a></li>
-                            <li class="mt-1 border-t border-sand-200 pt-1">
-                                <a href="{% url 'portal:logout' %}" class="text-red-700"><i data-lucide="log-out" class="h-4 w-4"></i>Keluar</a>
-                            </li>
-                        </ul>
-                    </div>
+                    {% include "portal/partials/owner_account_menu.html" %}
                 </div>
             </header>
         </div>
 
         <main class="mx-auto w-full max-w-7xl flex-1 space-y-6 px-3 py-6 sm:px-6">
+            {% include "portal/partials/owner_research_subnav.html" with research_active="toolkit" %}
             {% if is_admin %}
             <!-- Persistent Live Progress Banner (survives closing modal / switching tabs / reload) -->
             <div id="yearlyLiveBanner" class="{% if generation_state.status != 'running' %}hidden{% endif %} rounded-2xl border border-amber-300/80 bg-amber-50/90 p-4 shadow-sm backdrop-blur-md">
@@ -784,57 +766,8 @@
         </footer>
     </div>
 
-    <!-- ================================================================== -->
-    <!-- SIDEBAR NAVIGATION (Identik dengan /dashboard/)                    -->
-    <!-- ================================================================== -->
-    <div class="drawer-side z-40">
-        <label for="dashboard-drawer" aria-label="Tutup menu" class="drawer-overlay"></label>
-        <aside class="flex min-h-full w-64 flex-col gap-5 border-r border-sand-300/60 bg-white/60 p-4 backdrop-blur-xl">
-            {% include "portal/partials/brand.html" with subtitle="Client Portal" %}
-
-            {% if is_admin %}
-            <form method="get" action="{% url 'portal:toolkit_dashboard' %}" class="space-y-1">
-                <input type="hidden" name="tab" value="{{ active_tab }}" />
-                <label for="tenantSelect" class="eyebrow block px-1">Tenant</label>
-                <select id="tenantSelect" name="tenant" onchange="this.form.submit()" class="select select-bordered select-sm w-full rounded-xl bg-white/80 text-xs font-semibold">
-                    {% for t in accessible_tenants %}
-                    <option value="{{ t.slug }}" {% if t.id == active_tenant.id %}selected{% endif %}>{{ t.company_name }}</option>
-                    {% endfor %}
-                </select>
-            </form>
-            {% else %}
-            <div class="rounded-xl p-3 glass-recessed">
-                <p class="truncate text-xs font-semibold" title="{{ active_tenant.company_name }}">{{ active_tenant.company_name }}</p>
-                <p class="mt-0.5 text-[11px] text-charcoal-subtle">{{ active_tenant.package.name }}</p>
-            </div>
-            {% endif %}
-
-            <ul class="menu w-full gap-0.5 p-0 text-sm" id="sidebarMenu">
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#virtual-office" class="rounded-xl"><i data-lucide="monitor" class="h-4 w-4"></i>Virtual Office</a></li>
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#business-dna" class="rounded-xl"><i data-lucide="compass" class="h-4 w-4"></i>Panduan Bisnis</a></li>
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#overview" class="rounded-xl"><i data-lucide="layout-dashboard" class="h-4 w-4"></i>Overview</a></li>
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#tickets" class="rounded-xl"><i data-lucide="list-checks" class="h-4 w-4"></i>Tiket</a></li>
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#reports" class="rounded-xl"><i data-lucide="bar-chart-3" class="h-4 w-4"></i>Laporan</a></li>
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#knowledge" class="rounded-xl"><i data-lucide="database" class="h-4 w-4"></i>Knowledge Base</a></li>
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#omnichannel-cs" class="rounded-xl"><i data-lucide="messages-square" class="h-4 w-4"></i>Omnichannel CS</a></li>
-                <li><a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="filter" class="h-4 w-4 text-sage"></i>CS WA Funnel</a></li>
-                {% if user_role == 'SPOC_ADMIN' or user_role == 'OWNER' or user.is_superuser %}
-                <li><a href="{% url 'portal:socify_dashboard' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="sparkles" class="h-4 w-4 text-amber-700"></i>Socify SPOC</a></li>
-                <li><a href="{% url 'portal:feed_studio' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="layout-grid" class="h-4 w-4 text-sage"></i>AI Feed Studio</a></li>
-                {% endif %}
-                <li><a href="{% url 'portal:toolkit_dashboard' %}?tenant={{ active_tenant.slug }}" class="active rounded-xl !bg-charcoal !text-sand-50"><i data-lucide="radar" class="h-4 w-4 text-amber-300"></i>Content Toolkit &amp; AdSpy</a></li>
-                {% if is_admin %}
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#leads" class="rounded-xl"><i data-lucide="inbox" class="h-4 w-4"></i>Lead Masuk</a></li>
-                {% endif %}
-            </ul>
-
-            <div class="mt-auto border-t border-sand-200/80 pt-3">
-                <a href="{% url 'portal:landing' %}" class="btn btn-ghost btn-sm w-full justify-start gap-2 font-medium">
-                    <i data-lucide="globe" class="h-4 w-4"></i>Website
-                </a>
-            </div>
-        </aside>
-    </div>
+    {% url 'portal:toolkit_dashboard' as toolkit_switch_url %}
+    {% include "portal/partials/owner_sidebar.html" with owner_nav_active="research" can_switch_tenant=is_admin switch_action_url=toolkit_switch_url switch_active_tab=active_tab %}
 </div>
 
 <!-- MODAL: AI AD ANALYZER & GENERATE SIMILAR AD -->

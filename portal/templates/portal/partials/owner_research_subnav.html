@@ -1,0 +1,16 @@
+<!-- SUB-NAVIGASI TERPADU: PERFORMA & RISET (SOCIFY + TOOLKIT / ADSPY) -->
+<div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sand-300/75 bg-white/75 p-2 shadow-sm backdrop-blur-md" data-owner-research-subnav>
+    <div class="flex flex-wrap items-center gap-1.5" role="navigation" aria-label="Modul Performa & Riset">
+        <a href="{% url 'portal:socify_dashboard' %}?tenant={{ active_tenant.slug }}"
+           class="btn btn-sm gap-1.5 rounded-xl text-xs font-bold {% if research_active == 'socify' %}btn-charcoal-luxury{% else %}btn-ghost text-charcoal-muted{% endif %}">
+            <i data-lucide="sparkles" class="h-3.5 w-3.5 {% if research_active == 'socify' %}text-amber-300{% else %}text-amber-700{% endif %}"></i>
+            <span>Performa Konten (Socify)</span>
+        </a>
+        <a href="{% url 'portal:toolkit_dashboard' %}?tenant={{ active_tenant.slug }}"
+           class="btn btn-sm gap-1.5 rounded-xl text-xs font-bold {% if research_active == 'toolkit' %}btn-charcoal-luxury{% else %}btn-ghost text-charcoal-muted{% endif %}">
+            <i data-lucide="radar" class="h-3.5 w-3.5 {% if research_active == 'toolkit' %}text-amber-300{% else %}text-indigo-700{% endif %}"></i>
+            <span>Content Plan &amp; AdSpy</span>
+        </a>
+    </div>
+    <span class="hidden px-2 font-mono text-[11px] text-charcoal-subtle sm:inline">Paket {{ active_tenant.package.name }} · {{ active_tenant.company_name }}</span>
+</div>

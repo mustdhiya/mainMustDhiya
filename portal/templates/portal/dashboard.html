@@ -66,40 +66,19 @@
                 </div>
 
                 <div class="flex shrink-0 items-center gap-1.5">
-                    <button type="button" onclick="document.getElementById('businessConfigModal').showModal()"
-                            class="btn btn-sm gap-1.5 rounded-full border border-sand-300 bg-white/90 px-3 text-xs font-bold text-charcoal hover:bg-white"
-                            title="Konfigurasi Profil Bisnis, Strategi Marketing & Panduan Konten">
-                        <span class="h-2 w-2 rounded-full {% if active_tenant.is_onboarding_completed %}bg-sage{% else %}bg-amber-500 animate-pulse{% endif %}"></span>
-                        <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5 text-sand-800"></i>
-                        <span class="hidden md:inline">Konfigurasi Bisnis</span>
+                    <button type="button" onclick="openOwnerCommandPalette()"
+                            class="btn btn-sm gap-1.5 rounded-full border border-sand-300 bg-white/90 px-2.5 text-xs font-semibold text-charcoal hover:bg-white"
+                            title="Pencarian Cepat (Ctrl+K)">
+                        <i data-lucide="search" class="h-3.5 w-3.5 text-charcoal-subtle"></i>
+                        <span class="hidden sm:inline">Cari</span>
+                        <kbd class="kbd kbd-xs hidden border-sand-300 bg-sand-50 font-mono text-[10px] text-charcoal-subtle md:inline">Ctrl+K</kbd>
                     </button>
                     <button type="button" onclick="openBriefOrConfigModal()" class="btn btn-sm btn-charcoal-luxury gap-1.5 px-3">
                         <i data-lucide="plus" class="h-4 w-4"></i>
                         <span class="hidden sm:inline">Brief Baru</span>
                     </button>
 
-                    <div class="dropdown dropdown-end">
-                        <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Menu akun">
-                            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-sand-200 text-xs font-bold text-sand-900">
-                                {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
-                            </span>
-                        </div>
-                        <ul tabindex="0" class="menu dropdown-content z-50 mt-2 w-60 rounded-2xl p-2 text-sm glass-elevated">
-                            <li class="menu-title min-w-0 px-3 pb-1">
-                                <span class="block truncate text-xs font-semibold text-charcoal">{{ request.user.get_full_name|default:request.user.username }}</span>
-                                <span class="block truncate text-[11px] font-normal text-charcoal-subtle">{{ user_role }}</span>
-                            </li>
-                            {% if IS_DEMO_MODE %}
-                            <li class="menu-title px-3 pt-2 text-[10px] uppercase text-charcoal-subtle">Ganti akun demo</li>
-                            <li><a href="{% url 'portal:demo_login' 'dr_hendra' %}"><i data-lucide="stethoscope" class="h-4 w-4"></i>Owner Klinik</a></li>
-                            <li><a href="{% url 'portal:demo_login' 'drg_maya' %}"><i data-lucide="building-2" class="h-4 w-4"></i>Owner Multi-Branch</a></li>
-                            <li><a href="{% url 'portal:demo_login' 'fitri_spoc' %}"><i data-lucide="shield-check" class="h-4 w-4"></i>Admin SPOC</a></li>
-                            {% endif %}
-                            <li class="mt-1 border-t border-sand-200 pt-1">
-                                <a href="{% url 'portal:logout' %}" class="text-red-700"><i data-lucide="log-out" class="h-4 w-4"></i>Keluar</a>
-                            </li>
-                        </ul>
-                    </div>
+                    {% include "portal/partials/owner_account_menu.html" %}
                 </div>
             </header>
         </div>
@@ -120,679 +99,756 @@
             {% endif %}
 
             <!-- ============================================================ -->
-            <!-- VIRTUAL OFFICE CANVAS (Claude-Office Interactive 2D Engine)  -->
+            <!-- STRIP 4 KPI REAL OWNER (RINGKAS, TANPA SCROLL PANJANG)       -->
             <!-- ============================================================ -->
-            <section id="virtual-office" class="scroll-mt-24 space-y-3">
-                <img id="officeBgImage" src="{% static 'portal/img/claude_office_bg.jpg' %}" class="hidden" alt="" />
-                <script id="mdt-office-state-data" type="application/json">{{ office_state_json|safe }}</script>
-
-                <div class="card overflow-hidden rounded-3xl office-stage border border-sand-400/40">
-                    <!-- Interactive Isometric Canvas Stage -->
-                    <div class="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[540px] select-none overflow-hidden bg-[#1A1D28]">
-                        <!-- 60 FPS Interactive Isometric Room + Pixel Agents Canvas -->
-                        <canvas id="officeParticleCanvas" class="block h-full w-full cursor-grab"></canvas>
-
-                        <!-- Top-Left Live Status & Activity Ticker -->
-                        <div class="pointer-events-none absolute left-3 top-3 z-20 flex flex-col gap-1.5 max-w-[65%]">
-                            <div class="office-pixel-tag pointer-events-auto inline-flex items-center gap-2 rounded-xl px-3 py-1.5 self-start">
-                                <span class="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
-                                <span class="font-bold text-amber-200">MDT Virtual Office</span>
-                                <span class="hidden text-sand-300 sm:inline">
-                                    · <span id="hudActiveTasksCount">{{ active_tasks_count }}</span> aktif / <span id="hudDoneTasksCount">{{ ticket_counts.done }}</span> selesai
-                                </span>
-                            </div>
-                            <div class="office-pixel-tag hidden sm:inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[10px] text-sand-200 truncate">
-                                <i data-lucide="radio" class="h-3 w-3 shrink-0 text-emerald-400"></i>
-                                <span id="officeLiveLogText" class="truncate">Klik agen di canvas untuk perintah, klik lantai untuk berjalan, atau klik [KLIK SELESAI].</span>
-                            </div>
-                        </div>
-
-                        <!-- Top-Right Sound Toggle, Clean Mode Toggle, Camera Zoom & Quick Task Controls -->
-                        <div class="absolute right-3 top-3 z-20 flex flex-wrap items-center justify-end gap-1.5">
-                            <button type="button" onclick="toggleOfficeLayoutMode(this)"
-                                    class="office-pixel-tag flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 hover:border-amber-300 transition"
-                                    title="Aktifkan mode pindah posisi & putar arah meja/furnitur (atau tekan R)">
-                                <i data-lucide="move" class="h-3.5 w-3.5 text-sky-300"></i>
-                                <span id="layoutModeBtnLabel">Tata Ruang: OFF</span>
-                            </button>
-                            <button type="button" onclick="rotateSelectedOfficeNode()"
-                                    class="office-pixel-tag flex items-center gap-1 rounded-xl px-2.5 py-1.5 hover:border-amber-300 transition"
-                                    title="Putar arah meja/objek yang dipilih sebesar 90 derajat (Shortcut: R)">
-                                <i data-lucide="rotate-cw" class="h-3.5 w-3.5 text-amber-300"></i>
-                                <span class="hidden md:inline">Putar 90°</span>
-                            </button>
-                            <button type="button" onclick="toggleOfficeSound(this)"
-                                    class="office-pixel-tag flex items-center gap-1.5 rounded-xl border-amber-300 px-2.5 py-1.5 hover:border-amber-200 transition"
-                                    title="Aktifkan/matikan efek suara langkah kaki & fanfare tugas selesai">
-                                <i data-lucide="volume-2" class="h-3.5 w-3.5 text-amber-300"></i>
-                                <span id="soundModeBtnLabel">Suara: ON</span>
-                            </button>
-                            <button type="button" onclick="toggleOfficeCleanMode(this)"
-                                    class="office-pixel-tag flex items-center gap-1.5 rounded-xl border-emerald-400 px-2.5 py-1.5 hover:border-amber-300 transition"
-                                    title="Sembunyikan label yang tidak sedang dipilih agar tampilan kantor bersih">
-                                <i data-lucide="sparkles" class="h-3.5 w-3.5 text-emerald-400"></i>
-                                <span id="cleanModeBtnLabel">Mode Bersih: ON</span>
-                            </button>
-                            <div class="office-pixel-tag hidden sm:flex items-center rounded-xl overflow-hidden">
-                                <button type="button" onclick="zoomOfficeCanvas(0.15)" class="px-2 py-1 hover:bg-white/10" title="Zoom In">+</button>
-                                <button type="button" onclick="zoomOfficeCanvas(0)" class="px-2 py-1 border-x border-white/10 text-[10px] hover:bg-white/10" title="Reset Kamera">1:1</button>
-                                <button type="button" onclick="zoomOfficeCanvas(-0.15)" class="px-2 py-1 hover:bg-white/10" title="Zoom Out">-</button>
-                            </div>
-                            {% if IS_DEMO_MODE %}
-                            <form method="post" action="{% url 'portal:reset_demo_tickets' %}" class="inline">
-                                {% csrf_token %}
-                                <button type="submit"
-                                        class="office-pixel-tag flex items-center gap-1 rounded-xl px-2.5 py-1.5 hover:border-amber-300 transition"
-                                        title="Reset kembali 4 tugas demo aktif untuk mencoba simulasi dari awal">
-                                    <i data-lucide="rotate-ccw" class="h-3.5 w-3.5 text-sky-300"></i>
-                                    <span class="hidden md:inline">Reset Simulasi</span>
-                                </button>
-                            </form>
+            <section id="overview" aria-label="Ringkasan Eksekutif Owner" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <!-- KPI 1: Prospek WA & Perlu Di-Up -->
+                <a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ active_tenant.slug }}" class="card rounded-2xl glass-elevated transition hover:shadow-md">
+                    <div class="card-body min-w-0 justify-between gap-2 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="eyebrow">Prospek WA</span>
+                            {% if wa_leads_summary.perlu_di_up %}
+                            <span class="badge badge-xs border-0 bg-amber-100 px-2 py-2 font-mono font-bold text-amber-900">{{ wa_leads_summary.perlu_di_up }} Perlu Di-Up</span>
+                            {% else %}
+                            <i data-lucide="messages-square" class="h-4 w-4 text-sage"></i>
                             {% endif %}
-                            <button type="button" onclick="openBriefOrConfigModal()"
-                                    class="office-pixel-tag flex items-center gap-1.5 rounded-xl px-3 py-1.5 hover:border-amber-300 transition">
-                                <i data-lucide="plus-circle" class="h-3.5 w-3.5 text-amber-300"></i>
-                                <span>Beri Tugas</span>
-                            </button>
                         </div>
-
-                        <!-- Right-Side Interactive Agent Inspector & Command Panel -->
-                        <div class="office-pixel-tag absolute bottom-3 right-3 z-20 w-64 sm:w-72 rounded-2xl p-3 space-y-2 backdrop-blur-md">
-                            <div class="flex items-center gap-2.5">
-                                <canvas id="inspectorAvatarCanvas" width="44" height="44" class="h-11 w-11 shrink-0 rounded-xl bg-slate-900/90 border border-amber-300/30"></canvas>
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex items-center justify-between gap-1">
-                                        <span id="inspectorAgentName" class="truncate text-xs font-bold text-amber-200">agent-cs-ai</span>
-                                        <span id="inspectorAgentStatus" class="badge badge-xs border-0 bg-amber-400/20 text-amber-300 font-mono py-2 px-2">WORKING</span>
-                                    </div>
-                                    <p id="inspectorAgentRole" class="truncate text-[10px] text-sand-300 mt-0.5">AI Hybrid CS &amp; RAG Specialist</p>
-                                    <p id="inspectorAgentStats" class="truncate text-[10px] text-emerald-300 font-mono">0 selesai / 0 diberikan</p>
-                                </div>
-                            </div>
-                            <p id="inspectorTaskTitle" class="line-clamp-2 text-[11px] font-sans text-white/90 leading-snug">
-                                Pilih agen atau objek di atas canvas untuk melihat status &amp; berinteraksi.
-                            </p>
-                            <progress id="inspectorProgressBar" class="progress progress-warning h-1.5 w-full" value="68" max="100"></progress>
-                            <!-- Command Agent Movement & Rotate Object Buttons -->
-                            <div class="grid grid-cols-5 gap-1 pt-0.5 text-[10px]">
-                                <button type="button" onclick="commandSelectedAgentMove('HOME')" class="rounded bg-white/10 py-1 hover:bg-white/20 text-center" title="Kirim ke Meja Kerja">Meja</button>
-                                <button type="button" onclick="commandSelectedAgentMove('KANBAN')" class="rounded bg-white/10 py-1 hover:bg-white/20 text-center" title="Panggil ke Whiteboard">Board</button>
-                                <button type="button" onclick="commandSelectedAgentMove('WORKFLOW_AUTO')" class="rounded bg-white/10 py-1 hover:bg-white/20 text-center" title="Kirim ke Server">Server</button>
-                                <button type="button" onclick="commandSelectedAgentMove('COFFEE')" class="rounded bg-white/10 py-1 hover:bg-white/20 text-center" title="Kirim Coffee Break">Kopi</button>
-                                <button type="button" onclick="rotateSelectedOfficeNode()" class="rounded bg-amber-400/20 text-amber-200 py-1 hover:bg-amber-400/35 text-center font-bold" title="Putar arah meja/objek 90° (R)">Putar</button>
-                            </div>
-                            <button type="button" id="inspectorCompleteBtn" onclick="completeInspectorActiveTicket()"
-                                    class="btn btn-xs w-full rounded-lg bg-emerald-500 text-slate-950 hover:bg-emerald-400 border-0 font-bold gap-1 mt-1">
-                                <i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i>
-                                <span>Klik Selesai (Potong Kuota)</span>
-                            </button>
-                        </div>
-
-                        <!-- Bottom-Left 5 Division Room Boxes (Kotak Ruangan per Divisi · 5 Orang/Ruang) -->
-                        <div id="officeRoomBoxesBar" class="office-room-bar absolute bottom-3 left-3 z-20 flex flex-wrap items-center divide-x divide-amber-200/20 rounded-xl overflow-hidden text-[10px] sm:text-[11px] shadow-2xl max-w-[calc(100%-18rem)]">
-                            {% for agent in office_agents %}
-                            <button type="button"
-                                    onclick="switchOfficeRoom('{{ agent.division_code }}', this)"
-                                    data-room-box="{{ agent.division_code }}"
-                                    class="office-room-btn {% if forloop.first %}active{% endif %} px-2.5 py-1.5 flex flex-col items-start gap-0.5 transition">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="h-2 w-2 rounded-full" style="background: {{ agent.shirt_color }}"></span>
-                                    <span class="font-bold text-white">{{ agent.name }}</span>
-                                    <span class="rounded bg-white/10 px-1 py-0.2 text-[9px] text-amber-200">5 org</span>
-                                </div>
-                                <div class="flex items-center gap-1 text-[9px] text-sand-300">
-                                    <i data-lucide="inbox" class="h-2.5 w-2.5 text-amber-300"></i>
-                                    <span data-room-box-count="{{ agent.division_code }}">Kotak: {{ agent.pending_count }} aktif / {{ agent.done_count }} selesai</span>
-                                </div>
-                            </button>
-                            {% endfor %}
-                            <button type="button"
-                                    onclick="switchOfficeRoom('HQ_SPOC', this)"
-                                    data-room-box="HQ_SPOC"
-                                    class="office-room-btn px-2.5 py-1.5 flex flex-col items-start gap-0.5 transition">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="h-2 w-2 rounded-full bg-amber-400"></span>
-                                    <span class="font-bold text-white">SPOC &amp; HQ</span>
-                                    <span class="rounded bg-white/10 px-1 py-0.2 text-[9px] text-amber-200">5 org</span>
-                                </div>
-                                <div class="flex items-center gap-1 text-[9px] text-sand-300">
-                                    <i data-lucide="inbox" class="h-2.5 w-2.5 text-amber-300"></i>
-                                    <span data-room-box-count="HQ_SPOC">Semua: {{ active_tasks_count }} aktif / {{ ticket_counts.done }} selesai</span>
-                                </div>
-                            </button>
+                        <p class="font-mono text-2xl font-extrabold text-charcoal">{{ wa_leads_summary.total }} <span class="text-xs font-medium text-charcoal-subtle">prospek</span></p>
+                        <div class="flex items-center justify-between text-[11px] text-charcoal-muted">
+                            <span>{{ wa_leads_summary.closing }} closing · {{ wa_leads_summary.admin_confirmed }} minta admin</span>
+                            <span class="font-semibold text-sage">Buka Inbox &rarr;</span>
                         </div>
                     </div>
+                </a>
 
-                    <!-- ==================================================== -->
-                    <!-- BELOW-CANVAS TASK DOCK: JUMLAH & DAFTAR TUGAS OWNER  -->
-                    <!-- ==================================================== -->
-                    <div class="bg-[#FAF7F2]/95 border-t border-sand-300/80 p-4 sm:p-5 space-y-4">
-                        <!-- Summary Counter Bar -->
-                        <div class="flex flex-wrap items-center justify-between gap-3">
-                            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-                                <div class="flex items-center gap-2">
-                                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-charcoal text-sand-50 font-mono text-xs font-bold">
-                                        {{ ticket_counts.total }}
-                                    </span>
-                                    <div>
-                                        <h2 class="text-sm font-bold text-charcoal">Tugas yang Sudah Diberikan</h2>
-                                        <p id="dockSummarySubtext" class="text-[11px] text-charcoal-subtle">
-                                            {{ active_tasks_count }} dikerjakan · {{ ticket_counts.done }} selesai (klik tombol selesai untuk potong kuota otomatis)
-                                        </p>
-                                    </div>
+                <!-- KPI 2: Sisa Kuota Bulan Ini (Poster, Video, Web/Workflow) -->
+                <div class="card rounded-2xl glass-surface">
+                    <div class="card-body gap-2 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="eyebrow">Sisa Kuota · {{ quota.period_month }}</span>
+                            <span class="tooltip tooltip-left" data-tip="Berkurang otomatis saat tiket Done">
+                                <i data-lucide="layers" class="h-3.5 w-3.5 text-charcoal-subtle"></i>
+                            </span>
+                        </div>
+                        <div class="space-y-1.5">
+                            <div>
+                                <div class="mb-0.5 flex items-center justify-between text-[11px]">
+                                    <span class="text-charcoal-muted">Poster</span>
+                                    <span id="quotaPosterText" class="font-mono font-semibold">{{ quota.poster_remaining }}<span class="text-charcoal-subtle">/{{ quota.poster_total }}</span></span>
                                 </div>
+                                <progress id="quotaPosterBar" class="progress progress-primary h-1.5 w-full" value="{{ quota.poster_remaining_percent }}" max="100"></progress>
                             </div>
-
-                            <!-- Agent / Division Filter Pills -->
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <button type="button" onclick="filterOfficeDivision('ALL', 'all')"
-                                        data-div-pill="ALL"
-                                        class="office-div-pill btn btn-xs rounded-full btn-charcoal-luxury text-sand-50 font-mono">
-                                    Semua ({{ ticket_counts.total }})
-                                </button>
-                                {% for agent in office_agents %}
-                                <button type="button" onclick="filterOfficeDivision('{{ agent.division_code }}', '{{ agent.agent_id }}')"
-                                        data-div-pill="{{ agent.division_code }}"
-                                        class="office-div-pill btn btn-xs rounded-full bg-white border-sand-300 text-charcoal font-mono gap-1">
-                                    <span>{{ agent.name }}</span>
-                                    <span data-div-pill-count="{{ agent.division_code }}" class="opacity-70">({{ agent.done_count }}/{{ agent.total_count }})</span>
-                                </button>
-                                {% endfor %}
+                            <div>
+                                <div class="mb-0.5 flex items-center justify-between text-[11px]">
+                                    <span class="text-charcoal-muted">Video Reels</span>
+                                    <span id="quotaVideoText" class="font-mono font-semibold">{{ quota.video_remaining }}<span class="text-charcoal-subtle">/{{ quota.video_total }}</span></span>
+                                </div>
+                                <progress id="quotaVideoBar" class="progress progress-accent h-1.5 w-full" value="{{ quota.video_remaining_percent }}" max="100"></progress>
+                            </div>
+                            <div>
+                                <div class="mb-0.5 flex items-center justify-between text-[11px]">
+                                    <span class="text-charcoal-muted">Web / Workflow</span>
+                                    <span id="quotaAutoText" class="font-mono font-semibold">{{ quota.automation_remaining }}<span class="text-charcoal-subtle">/{{ quota.automation_total }}</span></span>
+                                </div>
+                                <progress id="quotaAutoBar" class="progress h-1.5 w-full" value="{{ quota.automation_remaining_percent }}" max="100"></progress>
                             </div>
                         </div>
+                    </div>
+                </div>
 
-                        <!-- Interactive Task Queue Below Canvas (1-Click Selesai via AJAX) -->
-                        <div class="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3" id="officeTaskDock">
-                            {% for ticket in tickets %}
-                            <div data-task-division="{{ ticket.division }}"
-                                 data-dock-ticket-id="{{ ticket.id }}"
-                                 onmouseenter="highlightAgentFromDock('{{ ticket.division }}')"
-                                 onmouseleave="highlightAgentFromDock(null)"
-                                 class="office-dock-card flex items-center justify-between gap-3 rounded-2xl border {% if ticket.status == 'DONE' %}border-sage/30 bg-sage-light/40{% else %}border-sand-300/80 bg-white/90{% endif %} p-3 shadow-sm transition hover:shadow">
-                                <div class="min-w-0 flex-1 cursor-pointer" onclick="document.getElementById('ticket-modal-{{ ticket.id }}').showModal()">
-                                    <div class="flex items-center gap-1.5 text-[11px] font-mono text-charcoal-subtle">
-                                        <span>{{ ticket.ticket_number }}</span>
-                                        <span>·</span>
-                                        <span class="truncate text-sand-800 font-semibold">{{ ticket.division_short }}</span>
-                                    </div>
-                                    <p class="truncate text-xs sm:text-sm font-bold text-charcoal mt-0.5" title="{{ ticket.title }}">
-                                        {{ ticket.title }}
-                                    </p>
-                                    <div class="mt-1 flex items-center gap-2 text-[11px] text-charcoal-subtle">
-                                        <span class="dock-status-badge badge badge-sm whitespace-nowrap border-0 font-medium
-                                            {% if ticket.status == 'DONE' %}bg-sage-light text-sage
-                                            {% elif ticket.status == 'CLIENT_APPROVAL' %}bg-champagne-light text-sand-900
-                                            {% elif ticket.status == 'INTERNAL_REVIEW' %}bg-amber-100 text-amber-900
-                                            {% elif ticket.status == 'IN_PROGRESS' %}bg-sand-200 text-sand-900
-                                            {% else %}bg-white text-charcoal-muted ring-1 ring-sand-300{% endif %}">
-                                            {{ ticket.get_status_display }}
-                                        </span>
-                                        <span class="font-mono">Rev {{ ticket.revision_count }}/{{ ticket.max_allowed_revisions }}</span>
-                                    </div>
-                                </div>
-
-                                <div class="dock-action-wrap shrink-0">
-                                    {% if ticket.status != 'DONE' %}
-                                    <form method="post" action="{% url 'portal:transition_ticket' ticket.id %}"
-                                          onsubmit="return completeTicketViaAjax(event, this, {{ ticket.id }}, '')">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="status" value="DONE">
-                                        <button type="submit" class="btn btn-xs sm:btn-sm rounded-full bg-sage text-white hover:bg-sage/90 border-0 gap-1 px-3 font-semibold shadow-sm" title="Klik untuk tandai selesai & potong kuota">
-                                            <i data-lucide="check" class="h-3.5 w-3.5"></i>
-                                            <span>Selesai</span>
-                                        </button>
-                                    </form>
-                                    {% else %}
-                                    <button type="button" onclick="document.getElementById('ticket-modal-{{ ticket.id }}').showModal()"
-                                            class="btn btn-xs sm:btn-sm btn-ghost rounded-full text-sage gap-1 px-2.5 font-mono">
-                                        <i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i>
-                                        <span>Done</span>
-                                    </button>
-                                    {% endif %}
-                                </div>
-                            </div>
-                            {% empty %}
-                            <div class="col-span-full rounded-2xl p-6 text-center text-xs text-charcoal-muted glass-recessed">
-                                Belum ada tugas yang diberikan. Klik tombol <strong>+ Beri Tugas</strong> di atas untuk menugaskan agen departemen digital.
-                            </div>
-                            {% endfor %}
+                <!-- KPI 3: Tugas Aktif & Revisi SOP -->
+                <div class="card rounded-2xl glass-surface">
+                    <div class="card-body min-w-0 justify-between gap-2 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="eyebrow">Tugas &amp; Revisi</span>
+                            {% if ticket_counts.change_orders %}
+                            <span class="badge badge-xs border-0 bg-amber-100 font-semibold text-amber-900">{{ ticket_counts.change_orders }} CO</span>
+                            {% else %}
+                            <span class="badge badge-xs border-0 bg-sage-light font-semibold text-sage">Sesuai SOP</span>
+                            {% endif %}
                         </div>
+                        <p class="font-mono text-2xl font-extrabold text-charcoal">{{ active_tasks_count }} <span class="text-xs font-medium text-charcoal-subtle">aktif / {{ ticket_counts.done }} selesai</span></p>
+                        <p class="text-[11px] text-charcoal-muted">
+                            Approval klien: <strong class="font-mono text-charcoal">{{ ticket_counts.client_approval }}</strong> · Revisi minor: <strong class="font-mono text-charcoal">{{ quota.total_minor_revisions_used }}</strong>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- KPI 4: SLA CS AI & Hemat TCO -->
+                <div class="card rounded-2xl glass-surface">
+                    <div class="card-body min-w-0 justify-between gap-2 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="eyebrow">SLA CS AI &amp; TCO</span>
+                            {% if monthly_report %}
+                            <span class="badge badge-xs border-0 bg-sage-light font-bold text-sage">Hemat {{ monthly_report.tco_savings_percent }}%</span>
+                            {% else %}
+                            <i data-lucide="zap" class="h-4 w-4 text-sage"></i>
+                            {% endif %}
+                        </div>
+                        <p class="font-mono text-2xl font-extrabold text-charcoal">{{ quota.wa_response_avg_minutes }}<span class="ml-1 text-xs font-medium text-charcoal-subtle">mnt</span></p>
+                        <p class="truncate text-[11px] text-charcoal-muted">
+                            Uptime <span class="font-semibold text-sage">{{ quota.wa_uptime_percent }}%</span> · {{ quota.wa_monthly_chats_handled|intcomma }} chat · {{ quota.wa_ai_resolved_percent }}% AI
+                        </p>
                     </div>
                 </div>
             </section>
 
             <!-- ============================================================ -->
-            <!-- BUSINESS & MARKETING DNA (Pegangan Karyawan & Agen AI)       -->
+            <!-- NAVIGASI 3 TAB WORKSPACE OWNER                               -->
             <!-- ============================================================ -->
-            <section id="business-dna" class="card scroll-mt-24 overflow-hidden rounded-2xl glass-surface">
-                <div class="champagne-ribbon h-1 w-full"></div>
-                <div class="card-body gap-3.5 p-4 sm:p-5">
-                    <div class="flex flex-wrap items-center justify-between gap-2.5">
-                        <div class="flex min-w-0 items-center gap-2.5">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-charcoal text-amber-200 shadow-sm">
-                                <i data-lucide="compass" class="h-4 w-4"></i>
-                            </span>
-                            <div class="min-w-0">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <h2 class="text-sm font-extrabold text-charcoal sm:text-base">Profil Bisnis &amp; Panduan Marketing/Konten</h2>
-                                    {% if active_tenant.is_onboarding_completed %}
-                                    <span class="badge badge-xs border-0 bg-sage-light py-2 px-2 font-mono text-[10px] font-bold text-sage">Aktif · Pegangan Seluruh Tim</span>
-                                    {% else %}
-                                    <span class="badge badge-xs border-0 bg-amber-100 py-2 px-2 font-mono text-[10px] font-bold text-amber-900">Konfirmasi Sebelum Penugasan</span>
-                                    {% endif %}
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sand-300/75 bg-white/75 p-2 shadow-sm backdrop-blur-md">
+                <div class="flex flex-wrap items-center gap-1" role="tablist" aria-label="Menu Workspace Owner">
+                    <button type="button" role="tab" data-owner-tab-btn="tasks" onclick="switchOwnerTab('tasks')"
+                            class="owner-tab-btn btn btn-sm gap-1.5 rounded-xl text-xs font-bold {% if active_tab == 'tasks' %}btn-charcoal-luxury{% else %}btn-ghost text-charcoal-muted{% endif %}">
+                        <i data-lucide="list-checks" class="h-3.5 w-3.5"></i>
+                        <span>Tugas &amp; Prospek</span>
+                        <span class="badge badge-xs border-0 bg-sand-200 font-mono text-charcoal">{{ ticket_counts.total }}</span>
+                    </button>
+                    <button type="button" role="tab" data-owner-tab-btn="reports" onclick="switchOwnerTab('reports')"
+                            class="owner-tab-btn btn btn-sm gap-1.5 rounded-xl text-xs font-bold {% if active_tab == 'reports' %}btn-charcoal-luxury{% else %}btn-ghost text-charcoal-muted{% endif %}">
+                        <i data-lucide="bar-chart-3" class="h-3.5 w-3.5"></i>
+                        <span>Laporan &amp; Dokumen</span>
+                        <span class="badge badge-xs border-0 bg-sand-200 font-mono text-charcoal">{{ reports|length }}</span>
+                    </button>
+                    <button type="button" role="tab" data-owner-tab-btn="dna" onclick="switchOwnerTab('dna')"
+                            class="owner-tab-btn btn btn-sm gap-1.5 rounded-xl text-xs font-bold {% if active_tab == 'dna' %}btn-charcoal-luxury{% else %}btn-ghost text-charcoal-muted{% endif %}">
+                        <i data-lucide="compass" class="h-3.5 w-3.5"></i>
+                        <span>Otak Bisnis &amp; Kantor Virtual</span>
+                    </button>
+                </div>
+
+                <form method="post" action="{% url 'portal:update_calendar' %}" class="flex items-center gap-2 rounded-xl border border-sand-200 bg-white/90 py-1 pl-2.5 pr-1">
+                    {% csrf_token %}
+                    <input type="hidden" name="tenant_slug" value="{{ active_tenant.slug }}">
+                    <span class="h-2 w-2 shrink-0 rounded-full {% if active_tenant.batch_calendar_status == 'APPROVED' %}bg-sage{% elif active_tenant.batch_calendar_status == 'IN_REVIEW' %}bg-amber-500{% else %}bg-sand-400{% endif %}"></span>
+                    <label for="batchStatus" class="text-[11px] font-semibold text-charcoal-muted">Batch</label>
+                    <select id="batchStatus" name="batch_calendar_status" onchange="this.form.submit()" class="select select-ghost select-xs rounded-lg font-bold focus:outline-none">
+                        <option value="APPROVED" {% if active_tenant.batch_calendar_status == 'APPROVED' %}selected{% endif %}>Approved</option>
+                        <option value="IN_REVIEW" {% if active_tenant.batch_calendar_status == 'IN_REVIEW' %}selected{% endif %}>In-Review</option>
+                        <option value="PENDING" {% if active_tenant.batch_calendar_status == 'PENDING' %}selected{% endif %}>Pending</option>
+                    </select>
+                </form>
+            </div>
+
+            <!-- ============================================================ -->
+            <!-- TAB 1: TUGAS & PRIORITAS + ANTREAN PROSPEK WA TERBARU        -->
+            <!-- ============================================================ -->
+            <div data-owner-tab="tasks" class="grid gap-5 lg:grid-cols-12 {% if active_tab != 'tasks' %}hidden{% endif %}">
+                <div class="lg:col-span-8">
+                    <!-- ==================================================== -->
+                    <!-- TICKETS (SINGLE SOURCE OF TRUTH)                     -->
+                    <!-- ==================================================== -->
+                    <section id="tickets" class="card scroll-mt-24 rounded-2xl glass-surface">
+                        <div class="card-body gap-4 p-4 sm:p-5">
+                            <div class="flex flex-wrap items-center justify-between gap-2.5">
+                                <div>
+                                    <h2 class="text-base font-bold">Tiket Instruksi</h2>
+                                    <p class="text-[11px] text-charcoal-subtle">Klik baris tiket untuk detail, progres 5 tahap, atau ajukan revisi.</p>
                                 </div>
-                                <p class="truncate text-xs text-charcoal-subtle">
-                                    Acuan permanen bagi SPOC {{ active_tenant.spoc_name }} &amp; 4 divisi AI agar setiap konten dan tugas sesuai DNA bisnis Anda.
-                                </p>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <label class="input input-bordered input-sm flex w-40 items-center gap-1.5 rounded-full bg-white/80 px-3 text-xs sm:w-48">
+                                        <i data-lucide="search" class="h-3.5 w-3.5 shrink-0 text-charcoal-subtle"></i>
+                                        <input type="search" id="ticketSearchInput" oninput="filterTicketsClient()" placeholder="Cari tiket..." aria-label="Cari tiket" class="min-w-0 grow bg-transparent focus:outline-none" />
+                                    </label>
+                                    <form method="get" action="{% url 'portal:dashboard' %}#tickets">
+                                        <input type="hidden" name="tenant" value="{{ active_tenant.slug }}">
+                                        <input type="hidden" name="status" value="{{ status_filter }}">
+                                        <select name="division" onchange="this.form.submit()" aria-label="Filter divisi" class="select select-bordered select-sm max-w-[11.5rem] rounded-full bg-white/80 text-xs">
+                                            <option value="">Semua divisi</option>
+                                            {% for code, label in division_choices %}
+                                            <option value="{{ code }}" {% if division_filter == code %}selected{% endif %}>{{ label }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <!-- Status filter tabs -->
+                            <div class="-mx-1 overflow-x-auto px-1">
+                                <div role="tablist" class="tabs tabs-boxed inline-flex w-max gap-1 bg-white/50 p-1">
+                                    {% for code, label, count in status_tabs %}
+                                    <a role="tab" href="?tenant={{ active_tenant.slug }}&status={{ code }}&division={{ division_filter }}#tickets"
+                                       class="tab tab-sm gap-1.5 rounded-full text-xs {% if status_filter == code %}tab-active !bg-charcoal !text-sand-50{% endif %}">
+                                        {{ label }}<span class="font-mono opacity-70">{{ count }}</span>
+                                    </a>
+                                    {% endfor %}
+                                </div>
+                            </div>
+
+                            {% if tickets %}
+                            <table class="table table-sm table-fixed w-full">
+                                <thead>
+                                    <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                        <th class="px-2">Tiket</th>
+                                        <th class="hidden w-28 px-2 md:table-cell">Divisi</th>
+                                        <th class="hidden w-28 px-2 sm:table-cell">Status</th>
+                                        <th class="hidden w-16 px-2 text-center sm:table-cell">Revisi</th>
+                                        <th class="w-11 px-2"><span class="sr-only">Detail</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ticketTableBody">
+                                    {% for ticket in tickets %}
+                                    <tr id="ticket-{{ ticket.id }}" data-search="{{ ticket.ticket_number|lower }} {{ ticket.title|lower }} {{ ticket.division_short|lower }}"
+                                        onclick="document.getElementById('ticket-modal-{{ ticket.id }}').showModal()"
+                                        class="ticket-row cursor-pointer border-sand-200/70 transition hover:bg-white/60">
+                                        <td class="px-2">
+                                            <div class="min-w-0">
+                                                <div class="flex items-center gap-1.5 font-mono text-[11px] text-charcoal-subtle">
+                                                    <span class="truncate">{{ ticket.ticket_number }}</span>
+                                                    {% if ticket.priority == 'URGENT' %}<span class="badge badge-xs border-0 bg-red-100 text-[10px] font-bold text-red-800">Urgent</span>{% endif %}
+                                                    {% if ticket.is_change_order %}<i data-lucide="alert-triangle" class="h-3 w-3 shrink-0 text-amber-700" aria-label="Change order"></i>{% endif %}
+                                                </div>
+                                                <button type="button" onclick="document.getElementById('ticket-modal-{{ ticket.id }}').showModal()"
+                                                        class="block w-full truncate text-left text-sm font-semibold hover:underline" title="{{ ticket.title }}">
+                                                    {{ ticket.title }}
+                                                </button>
+                                                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-charcoal-subtle md:hidden">
+                                                    <span class="sm:hidden">{% include "portal/partials/status_badge.html" %}</span>
+                                                    <span class="truncate">{{ ticket.division_short }}</span>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="hidden truncate px-2 text-xs text-charcoal-muted md:table-cell">{{ ticket.division_short }}</td>
+                                        <td class="hidden px-2 sm:table-cell">{% include "portal/partials/status_badge.html" %}</td>
+                                        <td class="hidden px-2 text-center font-mono text-xs sm:table-cell {% if ticket.is_change_order %}font-bold text-amber-800{% endif %}">
+                                            {{ ticket.revision_count }}/{{ ticket.max_allowed_revisions }}
+                                        </td>
+                                        <td class="px-2 text-right">
+                                            <button type="button" onclick="document.getElementById('ticket-modal-{{ ticket.id }}').showModal()" class="btn btn-ghost btn-xs btn-square" aria-label="Detail {{ ticket.ticket_number }}">
+                                                <i data-lucide="chevron-right" class="h-4 w-4"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                            {% else %}
+                            <div class="flex flex-col items-center gap-2 rounded-2xl py-10 text-center glass-recessed">
+                                <i data-lucide="inbox" class="h-6 w-6 text-charcoal-subtle"></i>
+                                <p class="text-sm text-charcoal-muted">Tidak ada tiket sesuai filter.</p>
+                                <button type="button" onclick="openBriefOrConfigModal()" class="btn btn-sm btn-ghost gap-1.5"><i data-lucide="plus" class="h-4 w-4"></i>Brief Baru</button>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Kolom Kanan: Prospek WA Terbaru + Status Otak Bisnis -->
+                <div class="space-y-4 lg:col-span-4">
+                    <section class="card rounded-2xl glass-elevated">
+                        <div class="champagne-ribbon h-1 w-full"></div>
+                        <div class="card-body gap-3 p-4">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <p class="eyebrow text-[10px] text-sage">Inbox Real-Time</p>
+                                    <h3 class="text-sm font-extrabold text-charcoal">Prospek WA Terbaru</h3>
+                                </div>
+                                <a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ active_tenant.slug }}" class="btn btn-xs rounded-full border border-sand-300 bg-white font-semibold text-charcoal hover:bg-sand-100">
+                                    Semua &rarr;
+                                </a>
+                            </div>
+
+                            {% if recent_wa_leads %}
+                            <div class="space-y-2">
+                                {% for lead in recent_wa_leads %}
+                                <a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ active_tenant.slug }}&q={{ lead.phone_number }}"
+                                   class="block rounded-xl border border-sand-200 bg-white/85 p-2.5 transition hover:border-sage/50 hover:bg-white">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <p class="truncate text-xs font-bold text-charcoal">{{ lead.display_name|default:"Prospek WA" }}</p>
+                                        <span class="badge badge-xs shrink-0 border-0 {% if lead.handoff_status == 'PERLU_DI_UP' %}bg-amber-100 font-bold text-amber-900{% elif lead.funnel_status == 'CLOSING' %}bg-sage-light font-bold text-sage{% else %}bg-sand-200 text-charcoal-muted{% endif %}">
+                                            {% if lead.handoff_status == 'PERLU_DI_UP' %}Perlu Di-Up{% else %}{{ lead.get_funnel_status_display }}{% endif %}
+                                        </span>
+                                    </div>
+                                    <p class="mt-0.5 truncate font-mono text-[10px] text-charcoal-subtle">{{ lead.phone_number }} · {{ lead.frt_display }}</p>
+                                </a>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <div class="rounded-xl p-4 text-center text-xs text-charcoal-muted glass-recessed">
+                                Belum ada chat WA masuk untuk bisnis ini.
+                            </div>
+                            {% endif %}
+                        </div>
+                    </section>
+
+                    <section class="card rounded-2xl glass-surface">
+                        <div class="card-body gap-2.5 p-4">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-extrabold text-charcoal">Otak Bisnis &amp; Panduan Konten</span>
+                                {% if active_tenant.is_onboarding_completed %}
+                                <span class="badge badge-xs border-0 bg-sage-light font-mono font-bold text-sage">AKTIF</span>
+                                {% else %}
+                                <span class="badge badge-xs border-0 bg-amber-100 font-mono font-bold text-amber-900">PERLU DIISI</span>
+                                {% endif %}
+                            </div>
+                            <p class="line-clamp-2 text-xs text-charcoal-muted">{{ active_tenant.marketing_strategy }}</p>
+                            <div class="flex items-center gap-2 pt-1">
+                                <button type="button" onclick="document.getElementById('businessConfigModal').showModal()"
+                                        class="btn btn-xs flex-1 rounded-xl border border-sand-300 bg-white font-semibold text-charcoal hover:bg-sand-100">
+                                    Edit Panduan
+                                </button>
+                                <button type="button" onclick="switchOwnerTab('dna')"
+                                        class="btn btn-xs rounded-xl btn-ghost font-semibold text-sage">
+                                    Lihat KB ({{ knowledge_chunks|length }})
+                                </button>
                             </div>
                         </div>
+                    </section>
+                </div>
+            </div>
 
-                        <div class="flex shrink-0 items-center gap-2">
+            <!-- ============================================================ -->
+            <!-- TAB 2: LAPORAN & DOKUMEN                                     -->
+            <!-- ============================================================ -->
+            <div data-owner-tab="reports" class="space-y-5 {% if active_tab != 'reports' %}hidden{% endif %}">
+                <section id="reports" class="scroll-mt-24 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-base font-bold">Laporan Performa &amp; Efisiensi TCO</h2>
+                        <span class="font-mono text-[11px] text-charcoal-subtle">{{ reports|length }} dokumen tersedia</span>
+                    </div>
+
+                    <div class="grid gap-3 xl:grid-cols-2">
+                        {% if weekly_report %}
+                        <div class="card rounded-2xl glass-surface">
+                            <div class="card-body gap-3 p-4 sm:p-5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="eyebrow">Performa Mingguan</span>
+                                    <span class="truncate text-[11px] text-charcoal-subtle">{{ weekly_report.period_label }}</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                    <div class="rounded-xl p-3 glass-recessed">
+                                        <p class="font-mono text-lg font-bold">{{ weekly_report.wa_chats_total|intcomma }}</p>
+                                        <p class="truncate text-[11px] text-charcoal-subtle">Chat WA</p>
+                                    </div>
+                                    <div class="rounded-xl p-3 glass-recessed">
+                                        <p class="font-mono text-lg font-bold text-sage">{{ weekly_report.sales_conversions_count }}</p>
+                                        <p class="truncate text-[11px] text-charcoal-subtle">Konversi</p>
+                                    </div>
+                                    <div class="rounded-xl p-3 glass-recessed">
+                                        <p class="font-mono text-lg font-bold">{{ weekly_report.conversion_rate_percent }}%</p>
+                                        <p class="truncate text-[11px] text-charcoal-subtle">Conv. rate</p>
+                                    </div>
+                                    <div class="rounded-xl p-3 glass-recessed">
+                                        <p class="font-mono text-lg font-bold">{{ weekly_report.published_contents_count }}</p>
+                                        <p class="truncate text-[11px] text-charcoal-subtle">Konten terbit</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if monthly_report %}
+                        <div class="card rounded-2xl glass-surface">
+                            <div class="card-body gap-3 p-4 sm:p-5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="eyebrow truncate">TCO · {{ monthly_report.period_label }}</span>
+                                    <span class="badge badge-sm shrink-0 whitespace-nowrap border-0 bg-sage-light font-semibold text-sage">Hemat {{ monthly_report.tco_savings_percent }}%</span>
+                                </div>
+                                <div class="space-y-2.5 text-xs">
+                                    <div>
+                                        <div class="mb-1 flex justify-between gap-2">
+                                            <span class="truncate text-charcoal-muted">Tim internal</span>
+                                            <span class="shrink-0 font-mono font-semibold">Rp {{ monthly_report.internal_team_estimated_cost|intcomma }}</span>
+                                        </div>
+                                        <progress class="progress progress-error h-1.5 w-full" value="100" max="100"></progress>
+                                    </div>
+                                    <div>
+                                        <div class="mb-1 flex justify-between gap-2">
+                                            <span class="truncate text-charcoal-muted">Retainer MDT</span>
+                                            <span class="shrink-0 font-mono font-semibold">Rp {{ monthly_report.mdt_retainer_cost|intcomma }}</span>
+                                        </div>
+                                        <progress class="progress progress-accent h-1.5 w-full" value="{% widthratio monthly_report.mdt_retainer_cost monthly_report.internal_team_estimated_cost 100 %}" max="100"></progress>
+                                    </div>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 border-t border-sand-200/80 pt-2 text-xs">
+                                    <span class="text-charcoal-muted">Traffic +{{ monthly_report.traffic_growth_percent }}%</span>
+                                    <span class="font-mono font-bold text-sage">−Rp {{ monthly_report.tco_savings_amount|intcomma }}/bln</span>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="card rounded-2xl glass-surface">
+                        <ul class="divide-y divide-sand-200/70 px-2 py-1 sm:px-3">
+                            {% for report in reports %}
+                            <li class="flex items-center gap-3 px-2 py-3">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl glass-recessed text-sand-800">
+                                    <i data-lucide="{% if report.report_type == 'INVOICE' %}receipt{% elif report.report_type == 'MONTHLY' %}file-bar-chart{% else %}file-text{% endif %}" class="h-4 w-4"></i>
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate text-sm font-semibold" title="{{ report.title }}">{{ report.title }}</p>
+                                    <p class="truncate text-[11px] text-charcoal-subtle">{{ report.report_type_short }} · {{ report.document_number }}</p>
+                                </div>
+                                <a href="{% url 'portal:download_report' report.id %}" target="_blank" class="btn btn-ghost btn-sm shrink-0 gap-1.5" aria-label="Unduh {{ report.title }}">
+                                    <i data-lucide="download" class="h-4 w-4"></i>
+                                    <span class="hidden sm:inline">Unduh</span>
+                                </a>
+                            </li>
+                            {% empty %}
+                            <li class="px-2 py-6 text-center text-sm text-charcoal-muted">Belum ada dokumen laporan.</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </section>
+
+                {% if is_internal %}
+                <section id="leads" class="card scroll-mt-24 rounded-2xl glass-surface">
+                    <div class="card-body gap-3 p-4 sm:p-5">
+                        <h2 class="text-base font-bold">Lead Website Masuk (Internal)</h2>
+                        {% if recent_leads %}
+                        <table class="table table-sm table-fixed w-full">
+                            <thead>
+                                <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                                    <th class="px-2">Bisnis</th>
+                                    <th class="w-28 px-2">Jenis</th>
+                                    <th class="hidden w-40 px-2 md:table-cell">WhatsApp</th>
+                                    <th class="hidden w-24 px-2 lg:table-cell">Keyword</th>
+                                    <th class="hidden w-20 px-2 sm:table-cell">Tanggal</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for lead in recent_leads %}
+                                <tr class="border-sand-200/70">
+                                    <td class="px-2">
+                                        <p class="truncate text-sm font-semibold" title="{{ lead.business_name }}">{{ lead.business_name }}</p>
+                                        <p class="truncate text-[11px] text-charcoal-subtle">{{ lead.owner_name }}</p>
+                                    </td>
+                                    <td class="px-2"><span class="badge badge-sm whitespace-nowrap border-0 bg-sand-200 text-sand-900">{{ lead.request_type_short }}</span></td>
+                                    <td class="hidden truncate px-2 font-mono text-xs md:table-cell">{{ lead.whatsapp_number }}</td>
+                                    <td class="hidden px-2 font-mono text-xs lg:table-cell">#{{ lead.ctv_keyword }}</td>
+                                    <td class="hidden px-2 text-xs text-charcoal-subtle sm:table-cell">{{ lead.created_at|date:"d M" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                        {% else %}
+                        <p class="text-sm text-charcoal-muted">Belum ada lead.</p>
+                        {% endif %}
+                    </div>
+                </section>
+                {% endif %}
+            </div>
+
+            <!-- ============================================================ -->
+            <!-- TAB 3: OTAK BISNIS (DNA, KB, VIRTUAL OFFICE & CHANNEL LAIN)  -->
+            <!-- ============================================================ -->
+            <div data-owner-tab="dna" class="space-y-5 {% if active_tab != 'dna' %}hidden{% endif %}">
+                <!-- BUSINESS & MARKETING DNA -->
+                <section id="business-dna" class="card scroll-mt-24 overflow-hidden rounded-2xl glass-surface">
+                    <div class="champagne-ribbon h-1 w-full"></div>
+                    <div class="card-body gap-3.5 p-4 sm:p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2.5">
+                            <div class="flex min-w-0 items-center gap-2.5">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-charcoal text-amber-200 shadow-sm">
+                                    <i data-lucide="compass" class="h-4 w-4"></i>
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h2 class="text-sm font-extrabold text-charcoal sm:text-base">Profil Bisnis &amp; Panduan Marketing/Konten</h2>
+                                        {% if active_tenant.is_onboarding_completed %}
+                                        <span class="badge badge-xs border-0 bg-sage-light py-2 px-2 font-mono text-[10px] font-bold text-sage">Aktif · Pegangan Tim</span>
+                                        {% else %}
+                                        <span class="badge badge-xs border-0 bg-amber-100 py-2 px-2 font-mono text-[10px] font-bold text-amber-900">Perlu Konfirmasi</span>
+                                        {% endif %}
+                                    </div>
+                                    <p class="truncate text-xs text-charcoal-subtle">
+                                        Acuan permanen bagi SPOC {{ active_tenant.spoc_name }} &amp; seluruh agen AI Anda.
+                                    </p>
+                                </div>
+                            </div>
                             <button type="button" onclick="document.getElementById('businessConfigModal').showModal()"
-                                    class="btn btn-xs sm:btn-sm rounded-xl border border-sand-300 bg-white px-3 text-xs font-bold text-charcoal hover:bg-sand-100 gap-1.5">
+                                    class="btn btn-xs sm:btn-sm btn-charcoal-luxury rounded-xl px-3 text-xs gap-1.5">
                                 <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5"></i>
                                 <span>{% if active_tenant.is_onboarding_completed %}Edit Panduan Bisnis{% else %}Isi Konfigurasi Bisnis{% endif %}</span>
                             </button>
-                            <button type="button" onclick="openBriefOrConfigModal()"
-                                    class="btn btn-xs sm:btn-sm btn-charcoal-luxury rounded-xl px-3 text-xs gap-1.5">
-                                <i data-lucide="plus" class="h-3.5 w-3.5"></i>
-                                <span>Buat Penugasan</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="grid gap-3 md:grid-cols-3">
-                        <div class="min-w-0 rounded-xl p-3.5 glass-recessed">
-                            <div class="mb-1 flex items-center justify-between gap-2">
-                                <span class="eyebrow text-[10px] text-sand-800">1. Pengenalan Bisnis &amp; Audiens</span>
-                                <i data-lucide="building-2" class="h-3.5 w-3.5 text-sand-700"></i>
-                            </div>
-                            <p class="line-clamp-3 text-xs leading-relaxed text-charcoal">{{ active_tenant.business_description }}</p>
-                            <p class="mt-2 truncate font-mono text-[10px] text-charcoal-subtle" title="{{ active_tenant.target_audience }}">
-                                <strong>Audiens:</strong> {{ active_tenant.target_audience }}
-                            </p>
                         </div>
 
-                        <div class="min-w-0 rounded-xl p-3.5 glass-recessed">
-                            <div class="mb-1 flex items-center justify-between gap-2">
-                                <span class="eyebrow text-[10px] text-sand-800">2. Strategi Marketing &amp; Tone</span>
-                                <i data-lucide="megaphone" class="h-3.5 w-3.5 text-sand-700"></i>
-                            </div>
-                            <p class="line-clamp-3 text-xs leading-relaxed text-charcoal">{{ active_tenant.marketing_strategy }}</p>
-                            <p class="mt-2 truncate font-mono text-[10px] text-sage" title="{{ active_tenant.brand_voice }}">
-                                <strong>Tone:</strong> {{ active_tenant.brand_voice }}
-                            </p>
-                        </div>
-
-                        <div class="min-w-0 rounded-xl p-3.5 glass-recessed">
-                            <div class="mb-1 flex items-center justify-between gap-2">
-                                <span class="eyebrow text-[10px] text-sand-800">3. Konten yang Akan Di-Up</span>
-                                <i data-lucide="clapperboard" class="h-3.5 w-3.5 text-sand-700"></i>
-                            </div>
-                            <p class="line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-charcoal">{{ active_tenant.content_guidelines }}</p>
-                            <p class="mt-2 truncate font-mono text-[10px] text-charcoal-subtle" title="{{ active_tenant.visual_identity_notes }}">
-                                <strong>Visual:</strong> {{ active_tenant.visual_identity_notes }}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ============================================================ -->
-            <!-- OVERVIEW                                                     -->
-            <!-- ============================================================ -->
-            <section id="overview" class="scroll-mt-24 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h2 class="text-lg font-bold">Overview</h2>
-                        <p class="text-xs text-charcoal-subtle">Periode {{ quota.period_month }}</p>
-                    </div>
-
-                    <form method="post" action="{% url 'portal:update_calendar' %}" class="flex items-center gap-2 rounded-full py-1 pl-3 pr-1 glass-surface">
-                        {% csrf_token %}
-                        <input type="hidden" name="tenant_slug" value="{{ active_tenant.slug }}">
-                        <span class="h-2 w-2 shrink-0 rounded-full {% if active_tenant.batch_calendar_status == 'APPROVED' %}bg-sage{% elif active_tenant.batch_calendar_status == 'IN_REVIEW' %}bg-amber-500{% else %}bg-sand-400{% endif %}"></span>
-                        <label for="batchStatus" class="text-xs text-charcoal-muted">Kalender Batch</label>
-                        <select id="batchStatus" name="batch_calendar_status" onchange="this.form.submit()" class="select select-ghost select-xs rounded-full font-semibold focus:outline-none">
-                            <option value="APPROVED" {% if active_tenant.batch_calendar_status == 'APPROVED' %}selected{% endif %}>Approved</option>
-                            <option value="IN_REVIEW" {% if active_tenant.batch_calendar_status == 'IN_REVIEW' %}selected{% endif %}>In-Review</option>
-                            <option value="PENDING" {% if active_tenant.batch_calendar_status == 'PENDING' %}selected{% endif %}>Pending</option>
-                        </select>
-                    </form>
-                </div>
-
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <!-- Quota (Poster, Video, Web/Workflow) -->
-                    <div class="card rounded-2xl glass-surface sm:col-span-2">
-                        <div class="card-body gap-3 p-4">
-                            <div class="flex items-center justify-between">
-                                <span class="eyebrow">Sisa Kuota</span>
-                                <span class="tooltip tooltip-left" data-tip="Berkurang otomatis saat tiket Done">
-                                    <i data-lucide="info" class="h-3.5 w-3.5 text-charcoal-subtle"></i>
-                                </span>
-                            </div>
-                            <div class="space-y-2.5">
-                                <div>
-                                    <div class="mb-1 flex items-center justify-between gap-2 text-xs">
-                                        <span class="flex min-w-0 items-center gap-1.5 text-charcoal-muted"><i data-lucide="image" class="h-3.5 w-3.5 shrink-0"></i><span class="truncate">Poster / Carousel</span></span>
-                                        <span id="quotaPosterText" class="shrink-0 font-mono font-semibold">{{ quota.poster_remaining }}<span class="text-charcoal-subtle">/{{ quota.poster_total }}</span></span>
-                                    </div>
-                                    <progress id="quotaPosterBar" class="progress progress-primary h-1.5 w-full" value="{{ quota.poster_remaining_percent }}" max="100"></progress>
+                        <div class="grid gap-3 md:grid-cols-3">
+                            <div class="min-w-0 rounded-xl p-3.5 glass-recessed">
+                                <div class="mb-1 flex items-center justify-between gap-2">
+                                    <span class="eyebrow text-[10px] text-sand-800">1. Bisnis &amp; Audiens</span>
+                                    <i data-lucide="building-2" class="h-3.5 w-3.5 text-sand-700"></i>
                                 </div>
-                                <div>
-                                    <div class="mb-1 flex items-center justify-between gap-2 text-xs">
-                                        <span class="flex min-w-0 items-center gap-1.5 text-charcoal-muted"><i data-lucide="film" class="h-3.5 w-3.5 shrink-0"></i><span class="truncate">Video / Reels</span></span>
-                                        <span id="quotaVideoText" class="shrink-0 font-mono font-semibold">{{ quota.video_remaining }}<span class="text-charcoal-subtle">/{{ quota.video_total }}</span></span>
-                                    </div>
-                                    <progress id="quotaVideoBar" class="progress progress-accent h-1.5 w-full" value="{{ quota.video_remaining_percent }}" max="100"></progress>
+                                <p class="line-clamp-3 text-xs leading-relaxed text-charcoal">{{ active_tenant.business_description }}</p>
+                                <p class="mt-2 truncate font-mono text-[10px] text-charcoal-subtle" title="{{ active_tenant.target_audience }}">
+                                    <strong>Audiens:</strong> {{ active_tenant.target_audience }}
+                                </p>
+                            </div>
+
+                            <div class="min-w-0 rounded-xl p-3.5 glass-recessed">
+                                <div class="mb-1 flex items-center justify-between gap-2">
+                                    <span class="eyebrow text-[10px] text-sand-800">2. Strategi &amp; Tone</span>
+                                    <i data-lucide="megaphone" class="h-3.5 w-3.5 text-sand-700"></i>
                                 </div>
-                                <div>
-                                    <div class="mb-1 flex items-center justify-between gap-2 text-xs">
-                                        <span class="flex min-w-0 items-center gap-1.5 text-charcoal-muted"><i data-lucide="workflow" class="h-3.5 w-3.5 shrink-0"></i><span class="truncate">Web / Workflow</span></span>
-                                        <span id="quotaAutoText" class="shrink-0 font-mono font-semibold">{{ quota.automation_remaining }}<span class="text-charcoal-subtle">/{{ quota.automation_total }}</span></span>
-                                    </div>
-                                    <progress id="quotaAutoBar" class="progress h-1.5 w-full" value="{{ quota.automation_remaining_percent }}" max="100"></progress>
+                                <p class="line-clamp-3 text-xs leading-relaxed text-charcoal">{{ active_tenant.marketing_strategy }}</p>
+                                <p class="mt-2 truncate font-mono text-[10px] text-sage" title="{{ active_tenant.brand_voice }}">
+                                    <strong>Tone:</strong> {{ active_tenant.brand_voice }}
+                                </p>
+                            </div>
+
+                            <div class="min-w-0 rounded-xl p-3.5 glass-recessed">
+                                <div class="mb-1 flex items-center justify-between gap-2">
+                                    <span class="eyebrow text-[10px] text-sand-800">3. Panduan Konten</span>
+                                    <i data-lucide="clapperboard" class="h-3.5 w-3.5 text-sand-700"></i>
                                 </div>
+                                <p class="line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-charcoal">{{ active_tenant.content_guidelines }}</p>
+                                <p class="mt-2 truncate font-mono text-[10px] text-charcoal-subtle" title="{{ active_tenant.visual_identity_notes }}">
+                                    <strong>Visual:</strong> {{ active_tenant.visual_identity_notes }}
+                                </p>
                             </div>
                         </div>
                     </div>
+                </section>
 
-                    <!-- SLA CS WA AI -->
-                    <div class="card rounded-2xl glass-surface">
-                        <div class="card-body min-w-0 justify-between gap-2 p-4">
-                            <div class="flex items-center justify-between">
-                                <span class="eyebrow">SLA CS AI</span>
-                                <i data-lucide="zap" class="h-4 w-4 text-sage"></i>
+                <!-- KNOWLEDGE BASE AI -->
+                <section id="knowledge" class="card scroll-mt-24 rounded-2xl glass-surface">
+                    <div class="card-body gap-3 p-4 sm:p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-base font-bold">Knowledge Base AI</h2>
+                                <span class="badge badge-sm whitespace-nowrap border-0 bg-sage-light text-sage">{{ knowledge_chunks|length }} entri tersinkron</span>
                             </div>
-                            <p class="font-mono text-2xl font-bold">{{ quota.wa_response_avg_minutes }}<span class="ml-1 text-xs font-medium text-charcoal-subtle">mnt</span></p>
-                            <div class="space-y-0.5 text-[11px] text-charcoal-muted">
-                                <p class="truncate">Uptime <span class="font-semibold text-sage">{{ quota.wa_uptime_percent }}%</span></p>
-                                <p class="truncate">{{ quota.wa_monthly_chats_handled|intcomma }} chat · {{ quota.wa_ai_resolved_percent }}% AI</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Revisions -->
-                    <div class="card rounded-2xl glass-surface">
-                        <div class="card-body min-w-0 justify-between gap-2 p-4">
-                            <div class="flex items-center justify-between">
-                                <span class="eyebrow">Revisi</span>
-                                <span class="tooltip tooltip-left" data-tip="Maks. {{ quota.max_revisions_per_item }}x revisi minor per item">
-                                    <i data-lucide="git-pull-request-draft" class="h-4 w-4 text-sand-700"></i>
-                                </span>
-                            </div>
-                            <p class="font-mono text-2xl font-bold">{{ quota.total_minor_revisions_used }}<span class="ml-1 text-xs font-medium text-charcoal-subtle">bulan ini</span></p>
-                            {% if ticket_counts.change_orders %}
-                            <span class="badge badge-sm whitespace-nowrap border-0 bg-amber-100 text-amber-900">{{ ticket_counts.change_orders }} change order</span>
-                            {% else %}
-                            <span class="badge badge-sm whitespace-nowrap border-0 bg-sage-light text-sage">Sesuai SOP</span>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ============================================================ -->
-            <!-- TICKETS                                                      -->
-            <!-- ============================================================ -->
-            <section id="tickets" class="card scroll-mt-24 rounded-2xl glass-surface">
-                <div class="card-body gap-4 p-4 sm:p-5">
-                    <div class="flex flex-wrap items-center justify-between gap-2.5">
-                        <h2 class="text-base font-bold">Tiket Instruksi</h2>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <label class="input input-bordered input-sm flex items-center gap-1.5 rounded-full bg-white/80 px-3 text-xs w-40 sm:w-48">
-                                <i data-lucide="search" class="h-3.5 w-3.5 shrink-0 text-charcoal-subtle"></i>
-                                <input type="search" id="ticketSearchInput" oninput="filterTicketsClient()" placeholder="Cari tiket..." aria-label="Cari tiket" class="min-w-0 grow bg-transparent focus:outline-none" />
+                            <label class="input input-bordered input-xs flex w-44 items-center gap-1.5 rounded-full bg-white/80 px-2.5 text-xs">
+                                <i data-lucide="search" class="h-3 w-3 text-charcoal-subtle"></i>
+                                <input type="search" id="kbSearchInput" oninput="filterKnowledgeClient()" placeholder="Cari KB..." class="min-w-0 grow bg-transparent focus:outline-none" />
                             </label>
-                            <form method="get" action="{% url 'portal:dashboard' %}#tickets">
-                                <input type="hidden" name="tenant" value="{{ active_tenant.slug }}">
-                                <input type="hidden" name="status" value="{{ status_filter }}">
-                                <select name="division" onchange="this.form.submit()" aria-label="Filter divisi" class="select select-bordered select-sm max-w-[11.5rem] rounded-full bg-white/80 text-xs">
-                                    <option value="">Semua divisi</option>
-                                    {% for code, label in division_choices %}
-                                    <option value="{{ code }}" {% if division_filter == code %}selected{% endif %}>{{ label }}</option>
-                                    {% endfor %}
-                                </select>
-                            </form>
                         </div>
-                    </div>
-
-                    <!-- Status filter tabs -->
-                    <div class="-mx-1 overflow-x-auto px-1">
-                        <div role="tablist" class="tabs tabs-boxed inline-flex w-max gap-1 bg-white/50 p-1">
-                            {% for code, label, count in status_tabs %}
-                            <a role="tab" href="?tenant={{ active_tenant.slug }}&status={{ code }}&division={{ division_filter }}#tickets"
-                               class="tab tab-sm gap-1.5 rounded-full text-xs {% if status_filter == code %}tab-active !bg-charcoal !text-sand-50{% endif %}">
-                                {{ label }}<span class="font-mono opacity-70">{{ count }}</span>
-                            </a>
+                        <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                            {% for chunk in knowledge_chunks %}
+                            <div data-kb-search="{{ chunk.category|lower }} {{ chunk.question_pattern|lower }} {{ chunk.approved_answer|lower }}" class="kb-card min-w-0 rounded-xl p-3.5 glass-recessed">
+                                <div class="mb-1 flex items-center justify-between gap-2">
+                                    <span class="truncate text-[11px] font-semibold text-sand-800">{{ chunk.category }}</span>
+                                    {% if chunk.is_synced_to_flowise %}<i data-lucide="check-circle-2" class="h-3.5 w-3.5 shrink-0 text-sage" aria-label="Tersinkron"></i>{% endif %}
+                                </div>
+                                <p class="line-clamp-1 text-sm font-semibold" title="{{ chunk.question_pattern }}">{{ chunk.question_pattern }}</p>
+                                <p class="mt-1 line-clamp-2 text-xs text-charcoal-muted" title="{{ chunk.approved_answer }}">{{ chunk.approved_answer }}</p>
+                            </div>
+                            {% empty %}
+                            <p class="text-sm text-charcoal-muted">Belum ada entri Knowledge Base.</p>
                             {% endfor %}
                         </div>
                     </div>
+                </section>
 
-                    {% if tickets %}
-                    <table class="table table-sm table-fixed w-full">
-                        <thead>
-                            <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
-                                <th class="px-2">Tiket</th>
-                                <th class="hidden w-32 px-2 md:table-cell">Divisi</th>
-                                <th class="hidden w-24 px-2 lg:table-cell">Prioritas</th>
-                                <th class="hidden w-32 px-2 sm:table-cell">Status</th>
-                                <th class="hidden w-16 px-2 text-center sm:table-cell">Revisi</th>
-                                <th class="w-11 px-2"><span class="sr-only">Detail</span></th>
-                            </tr>
-                        </thead>
-                        <tbody id="ticketTableBody">
-                            {% for ticket in tickets %}
-                            <tr id="ticket-{{ ticket.id }}" data-search="{{ ticket.ticket_number|lower }} {{ ticket.title|lower }} {{ ticket.division_short|lower }}"
-                                onclick="document.getElementById('ticket-modal-{{ ticket.id }}').showModal()"
-                                class="ticket-row cursor-pointer border-sand-200/70 transition hover:bg-white/60">
-                                <td class="px-2">
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5 font-mono text-[11px] text-charcoal-subtle">
-                                            <span class="truncate">{{ ticket.ticket_number }}</span>
-                                            {% if ticket.priority == 'URGENT' %}<i data-lucide="flame" class="h-3 w-3 shrink-0 text-red-700 lg:hidden" aria-label="Urgent"></i>{% endif %}
-                                            {% if ticket.is_change_order %}<i data-lucide="alert-triangle" class="h-3 w-3 shrink-0 text-amber-700" aria-label="Change order"></i>{% endif %}
-                                        </div>
-                                        <button type="button" onclick="document.getElementById('ticket-modal-{{ ticket.id }}').showModal()"
-                                                class="block w-full truncate text-left text-sm font-semibold hover:underline" title="{{ ticket.title }}">
-                                            {{ ticket.title }}
-                                        </button>
-                                        <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-charcoal-subtle md:hidden">
-                                            <span class="sm:hidden">{% include "portal/partials/status_badge.html" %}</span>
-                                            <span class="truncate">{{ ticket.division_short }}</span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="hidden truncate px-2 text-xs text-charcoal-muted md:table-cell">{{ ticket.division_short }}</td>
-                                <td class="hidden px-2 lg:table-cell">
-                                    {% if ticket.priority == 'URGENT' %}
-                                    <span class="badge badge-sm border-0 bg-red-100 text-red-800">Urgent</span>
-                                    {% else %}
-                                    <span class="text-xs text-charcoal-subtle">Normal</span>
-                                    {% endif %}
-                                </td>
-                                <td class="hidden px-2 sm:table-cell">{% include "portal/partials/status_badge.html" %}</td>
-                                <td class="hidden px-2 text-center font-mono text-xs sm:table-cell {% if ticket.is_change_order %}font-bold text-amber-800{% endif %}">
-                                    {{ ticket.revision_count }}/{{ ticket.max_allowed_revisions }}
-                                </td>
-                                <td class="px-2 text-right">
-                                    <button type="button" onclick="document.getElementById('ticket-modal-{{ ticket.id }}').showModal()" class="btn btn-ghost btn-xs btn-square" aria-label="Detail {{ ticket.ticket_number }}">
-                                        <i data-lucide="chevron-right" class="h-4 w-4"></i>
-                                    </button>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                    {% else %}
-                    <div class="flex flex-col items-center gap-2 rounded-2xl py-10 text-center glass-recessed">
-                        <i data-lucide="inbox" class="h-6 w-6 text-charcoal-subtle"></i>
-                        <p class="text-sm text-charcoal-muted">Tidak ada tiket.</p>
-                        <button type="button" onclick="openBriefOrConfigModal()" class="btn btn-sm btn-ghost gap-1.5"><i data-lucide="plus" class="h-4 w-4"></i>Brief Baru</button>
-                    </div>
-                    {% endif %}
-                </div>
-            </section>
-
-            <!-- ============================================================ -->
-            <!-- REPORTS                                                      -->
-            <!-- ============================================================ -->
-            <section id="reports" class="scroll-mt-24 space-y-3">
-                <h2 class="text-base font-bold">Laporan</h2>
-
-                <div class="grid gap-3 xl:grid-cols-2">
-                    {% if weekly_report %}
-                    <div class="card rounded-2xl glass-surface">
-                        <div class="card-body gap-3 p-4 sm:p-5">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="eyebrow">Performa Mingguan</span>
-                                <span class="truncate text-[11px] text-charcoal-subtle">{{ weekly_report.period_label }}</span>
-                            </div>
-                            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                                <div class="rounded-xl p-3 glass-recessed">
-                                    <p class="font-mono text-lg font-bold">{{ weekly_report.wa_chats_total|intcomma }}</p>
-                                    <p class="truncate text-[11px] text-charcoal-subtle">Chat WA</p>
-                                </div>
-                                <div class="rounded-xl p-3 glass-recessed">
-                                    <p class="font-mono text-lg font-bold text-sage">{{ weekly_report.sales_conversions_count }}</p>
-                                    <p class="truncate text-[11px] text-charcoal-subtle">Konversi</p>
-                                </div>
-                                <div class="rounded-xl p-3 glass-recessed">
-                                    <p class="font-mono text-lg font-bold">{{ weekly_report.conversion_rate_percent }}%</p>
-                                    <p class="truncate text-[11px] text-charcoal-subtle">Conv. rate</p>
-                                </div>
-                                <div class="rounded-xl p-3 glass-recessed">
-                                    <p class="font-mono text-lg font-bold">{{ weekly_report.published_contents_count }}</p>
-                                    <p class="truncate text-[11px] text-charcoal-subtle">Konten terbit</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    {% endif %}
-
-                    {% if monthly_report %}
-                    <div class="card rounded-2xl glass-surface">
-                        <div class="card-body gap-3 p-4 sm:p-5">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="eyebrow truncate">TCO · {{ monthly_report.period_label }}</span>
-                                <span class="badge badge-sm shrink-0 whitespace-nowrap border-0 bg-sage-light font-semibold text-sage">Hemat {{ monthly_report.tco_savings_percent }}%</span>
-                            </div>
-                            <div class="space-y-2.5 text-xs">
-                                <div>
-                                    <div class="mb-1 flex justify-between gap-2">
-                                        <span class="truncate text-charcoal-muted">Tim internal</span>
-                                        <span class="shrink-0 font-mono font-semibold">Rp {{ monthly_report.internal_team_estimated_cost|intcomma }}</span>
-                                    </div>
-                                    <progress class="progress progress-error h-1.5 w-full" value="100" max="100"></progress>
-                                </div>
-                                <div>
-                                    <div class="mb-1 flex justify-between gap-2">
-                                        <span class="truncate text-charcoal-muted">Retainer MDT</span>
-                                        <span class="shrink-0 font-mono font-semibold">Rp {{ monthly_report.mdt_retainer_cost|intcomma }}</span>
-                                    </div>
-                                    <progress class="progress progress-accent h-1.5 w-full" value="{% widthratio monthly_report.mdt_retainer_cost monthly_report.internal_team_estimated_cost 100 %}" max="100"></progress>
-                                </div>
-                            </div>
-                            <div class="flex items-center justify-between gap-2 border-t border-sand-200/80 pt-2 text-xs">
-                                <span class="text-charcoal-muted">Traffic +{{ monthly_report.traffic_growth_percent }}%</span>
-                                <span class="font-mono font-bold text-sage">−Rp {{ monthly_report.tco_savings_amount|intcomma }}/bln</span>
-                            </div>
-                        </div>
-                    </div>
-                    {% endif %}
-                </div>
-
-                <!-- Documents -->
-                <div class="card rounded-2xl glass-surface">
-                    <ul class="divide-y divide-sand-200/70 px-2 py-1 sm:px-3">
-                        {% for report in reports %}
-                        <li class="flex items-center gap-3 px-2 py-3">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl glass-recessed text-sand-800">
-                                <i data-lucide="{% if report.report_type == 'INVOICE' %}receipt{% elif report.report_type == 'MONTHLY' %}file-bar-chart{% else %}file-text{% endif %}" class="h-4 w-4"></i>
+                <!-- VIRTUAL OFFICE 2D (PANEL LIPAT TERTUTUP DEFAULT AGAR LAYAR BERSIH) -->
+                <details id="virtualOfficeDetails" class="group rounded-2xl border border-sand-300/80 bg-white/80 shadow-sm">
+                    <summary class="flex cursor-pointer items-center justify-between gap-3 p-4 select-none">
+                        <div class="flex items-center gap-2.5">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-charcoal text-amber-200">
+                                <i data-lucide="monitor" class="h-4 w-4"></i>
                             </span>
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-semibold" title="{{ report.title }}">{{ report.title }}</p>
-                                <p class="truncate text-[11px] text-charcoal-subtle">{{ report.report_type_short }} · {{ report.document_number }}</p>
+                            <div>
+                                <p class="text-sm font-bold text-charcoal">Virtual Office 2D (Simulasi Kantor &amp; Agen)</p>
+                                <p class="text-[11px] text-charcoal-subtle">Opsional · Klik untuk membuka simulasi kantor interaktif 4 divisi AI &amp; SPOC.</p>
                             </div>
-                            <a href="{% url 'portal:download_report' report.id %}" target="_blank" class="btn btn-ghost btn-sm shrink-0 gap-1.5" aria-label="Unduh {{ report.title }}">
-                                <i data-lucide="download" class="h-4 w-4"></i>
-                                <span class="hidden sm:inline">Unduh</span>
-                            </a>
-                        </li>
-                        {% empty %}
-                        <li class="px-2 py-6 text-center text-sm text-charcoal-muted">Belum ada dokumen.</li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            </section>
-
-            <!-- ============================================================ -->
-            <!-- KNOWLEDGE BASE                                               -->
-            <!-- ============================================================ -->
-            <section id="knowledge" class="card scroll-mt-24 rounded-2xl glass-surface">
-                <div class="card-body gap-3 p-4 sm:p-5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h2 class="text-base font-bold">Knowledge Base AI</h2>
-                        <span class="badge badge-sm whitespace-nowrap border-0 bg-sage-light text-sage">{{ knowledge_chunks|length }} entri tersinkron</span>
-                    </div>
-                    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                        {% for chunk in knowledge_chunks %}
-                        <div class="min-w-0 rounded-xl p-3.5 glass-recessed">
-                            <div class="mb-1 flex items-center justify-between gap-2">
-                                <span class="truncate text-[11px] font-semibold text-sand-800">{{ chunk.category }}</span>
-                                {% if chunk.is_synced_to_flowise %}<i data-lucide="check-circle-2" class="h-3.5 w-3.5 shrink-0 text-sage" aria-label="Tersinkron"></i>{% endif %}
-                            </div>
-                            <p class="line-clamp-1 text-sm font-semibold" title="{{ chunk.question_pattern }}">{{ chunk.question_pattern }}</p>
-                            <p class="mt-1 line-clamp-2 text-xs text-charcoal-muted" title="{{ chunk.approved_answer }}">{{ chunk.approved_answer }}</p>
                         </div>
-                        {% empty %}
-                        <p class="text-sm text-charcoal-muted">Belum ada entri.</p>
-                        {% endfor %}
+                        <i data-lucide="chevron-down" class="h-4 w-4 text-charcoal-subtle transition group-open:rotate-180"></i>
+                    </summary>
+                    <div class="border-t border-sand-200 p-3 sm:p-4">
+                        <!-- VIRTUAL OFFICE CANVAS (Claude-Office Interactive 2D Engine) -->
+                        <section id="virtual-office" class="scroll-mt-24 space-y-3">
+                            <img id="officeBgImage" src="{% static 'portal/img/claude_office_bg.jpg' %}" class="hidden" alt="" />
+                            <script id="mdt-office-state-data" type="application/json">{{ office_state_json|safe }}</script>
+
+                            <div class="card overflow-hidden rounded-3xl office-stage border border-sand-400/40">
+                                <!-- Interactive Isometric Canvas Stage -->
+                                <div class="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[540px] select-none overflow-hidden bg-[#1A1D28]">
+                                    <canvas id="officeParticleCanvas" class="block h-full w-full cursor-grab"></canvas>
+
+                                    <div class="pointer-events-none absolute left-3 top-3 z-20 flex flex-col gap-1.5 max-w-[65%]">
+                                        <div class="office-pixel-tag pointer-events-auto inline-flex items-center gap-2 rounded-xl px-3 py-1.5 self-start">
+                                            <span class="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
+                                            <span class="font-bold text-amber-200">MDT Virtual Office</span>
+                                            <span class="hidden text-sand-300 sm:inline">
+                                                · <span id="hudActiveTasksCount">{{ active_tasks_count }}</span> aktif / <span id="hudDoneTasksCount">{{ ticket_counts.done }}</span> selesai
+                                            </span>
+                                        </div>
+                                        <div class="office-pixel-tag hidden sm:inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[10px] text-sand-200 truncate">
+                                            <i data-lucide="radio" class="h-3 w-3 shrink-0 text-emerald-400"></i>
+                                            <span id="officeLiveLogText" class="truncate">Klik agen di canvas untuk perintah, klik lantai untuk berjalan, atau klik [KLIK SELESAI].</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="absolute right-3 top-3 z-20 flex flex-wrap items-center justify-end gap-1.5">
+                                        <button type="button" onclick="toggleOfficeLayoutMode(this)" class="office-pixel-tag flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 hover:border-amber-300 transition">
+                                            <i data-lucide="move" class="h-3.5 w-3.5 text-sky-300"></i>
+                                            <span id="layoutModeBtnLabel">Tata Ruang: OFF</span>
+                                        </button>
+                                        <button type="button" onclick="rotateSelectedOfficeNode()" class="office-pixel-tag flex items-center gap-1 rounded-xl px-2.5 py-1.5 hover:border-amber-300 transition">
+                                            <i data-lucide="rotate-cw" class="h-3.5 w-3.5 text-amber-300"></i>
+                                            <span class="hidden md:inline">Putar 90°</span>
+                                        </button>
+                                        <button type="button" onclick="toggleOfficeSound(this)" class="office-pixel-tag flex items-center gap-1.5 rounded-xl border-amber-300 px-2.5 py-1.5 hover:border-amber-200 transition">
+                                            <i data-lucide="volume-2" class="h-3.5 w-3.5 text-amber-300"></i>
+                                            <span id="soundModeBtnLabel">Suara: ON</span>
+                                        </button>
+                                        <button type="button" onclick="toggleOfficeCleanMode(this)" class="office-pixel-tag flex items-center gap-1.5 rounded-xl border-emerald-400 px-2.5 py-1.5 hover:border-amber-300 transition">
+                                            <i data-lucide="sparkles" class="h-3.5 w-3.5 text-emerald-400"></i>
+                                            <span id="cleanModeBtnLabel">Mode Bersih: ON</span>
+                                        </button>
+                                        <div class="office-pixel-tag hidden sm:flex items-center rounded-xl overflow-hidden">
+                                            <button type="button" onclick="zoomOfficeCanvas(0.15)" class="px-2 py-1 hover:bg-white/10" title="Zoom In">+</button>
+                                            <button type="button" onclick="zoomOfficeCanvas(0)" class="px-2 py-1 border-x border-white/10 text-[10px] hover:bg-white/10" title="Reset Kamera">1:1</button>
+                                            <button type="button" onclick="zoomOfficeCanvas(-0.15)" class="px-2 py-1 hover:bg-white/10" title="Zoom Out">-</button>
+                                        </div>
+                                        {% if IS_DEMO_MODE %}
+                                        <form method="post" action="{% url 'portal:reset_demo_tickets' %}" class="inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="office-pixel-tag flex items-center gap-1 rounded-xl px-2.5 py-1.5 hover:border-amber-300 transition">
+                                                <i data-lucide="rotate-ccw" class="h-3.5 w-3.5 text-sky-300"></i>
+                                                <span class="hidden md:inline">Reset Simulasi</span>
+                                            </button>
+                                        </form>
+                                        {% endif %}
+                                        <button type="button" onclick="openBriefOrConfigModal()" class="office-pixel-tag flex items-center gap-1.5 rounded-xl px-3 py-1.5 hover:border-amber-300 transition">
+                                            <i data-lucide="plus-circle" class="h-3.5 w-3.5 text-amber-300"></i>
+                                            <span>Beri Tugas</span>
+                                        </button>
+                                    </div>
+
+                                    <div class="office-pixel-tag absolute bottom-3 right-3 z-20 w-64 sm:w-72 rounded-2xl p-3 space-y-2 backdrop-blur-md">
+                                        <div class="flex items-center gap-2.5">
+                                            <canvas id="inspectorAvatarCanvas" width="44" height="44" class="h-11 w-11 shrink-0 rounded-xl bg-slate-900/90 border border-amber-300/30"></canvas>
+                                            <div class="min-w-0 flex-1">
+                                                <div class="flex items-center justify-between gap-1">
+                                                    <span id="inspectorAgentName" class="truncate text-xs font-bold text-amber-200">agent-cs-ai</span>
+                                                    <span id="inspectorAgentStatus" class="badge badge-xs border-0 bg-amber-400/20 text-amber-300 font-mono py-2 px-2">WORKING</span>
+                                                </div>
+                                                <p id="inspectorAgentRole" class="truncate text-[10px] text-sand-300 mt-0.5">AI Hybrid CS &amp; RAG Specialist</p>
+                                                <p id="inspectorAgentStats" class="truncate text-[10px] text-emerald-300 font-mono">0 selesai / 0 diberikan</p>
+                                            </div>
+                                        </div>
+                                        <p id="inspectorTaskTitle" class="line-clamp-2 text-[11px] font-sans text-white/90 leading-snug">
+                                            Pilih agen atau objek di atas canvas untuk melihat status &amp; berinteraksi.
+                                        </p>
+                                        <progress id="inspectorProgressBar" class="progress progress-warning h-1.5 w-full" value="68" max="100"></progress>
+                                        <div class="grid grid-cols-5 gap-1 pt-0.5 text-[10px]">
+                                            <button type="button" onclick="commandSelectedAgentMove('HOME')" class="rounded bg-white/10 py-1 hover:bg-white/20 text-center">Meja</button>
+                                            <button type="button" onclick="commandSelectedAgentMove('KANBAN')" class="rounded bg-white/10 py-1 hover:bg-white/20 text-center">Board</button>
+                                            <button type="button" onclick="commandSelectedAgentMove('WORKFLOW_AUTO')" class="rounded bg-white/10 py-1 hover:bg-white/20 text-center">Server</button>
+                                            <button type="button" onclick="commandSelectedAgentMove('COFFEE')" class="rounded bg-white/10 py-1 hover:bg-white/20 text-center">Kopi</button>
+                                            <button type="button" onclick="rotateSelectedOfficeNode()" class="rounded bg-amber-400/20 text-amber-200 py-1 hover:bg-amber-400/35 text-center font-bold">Putar</button>
+                                        </div>
+                                        <button type="button" id="inspectorCompleteBtn" onclick="completeInspectorActiveTicket()"
+                                                class="btn btn-xs w-full rounded-lg bg-emerald-500 text-slate-950 hover:bg-emerald-400 border-0 font-bold gap-1 mt-1">
+                                            <i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i>
+                                            <span>Klik Selesai (Potong Kuota)</span>
+                                        </button>
+                                    </div>
+
+                                    <div id="officeRoomBoxesBar" class="office-room-bar absolute bottom-3 left-3 z-20 flex flex-wrap items-center divide-x divide-amber-200/20 rounded-xl overflow-hidden text-[10px] sm:text-[11px] shadow-2xl max-w-[calc(100%-18rem)]">
+                                        {% for agent in office_agents %}
+                                        <button type="button" onclick="switchOfficeRoom('{{ agent.division_code }}', this)" data-room-box="{{ agent.division_code }}"
+                                                class="office-room-btn {% if forloop.first %}active{% endif %} px-2.5 py-1.5 flex flex-col items-start gap-0.5 transition">
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="h-2 w-2 rounded-full" style="background: {{ agent.shirt_color }}"></span>
+                                                <span class="font-bold text-white">{{ agent.name }}</span>
+                                                <span class="rounded bg-white/10 px-1 py-0.2 text-[9px] text-amber-200">5 org</span>
+                                            </div>
+                                            <div class="flex items-center gap-1 text-[9px] text-sand-300">
+                                                <i data-lucide="inbox" class="h-2.5 w-2.5 text-amber-300"></i>
+                                                <span data-room-box-count="{{ agent.division_code }}">Kotak: {{ agent.pending_count }} aktif / {{ agent.done_count }} selesai</span>
+                                            </div>
+                                        </button>
+                                        {% endfor %}
+                                        <button type="button" onclick="switchOfficeRoom('HQ_SPOC', this)" data-room-box="HQ_SPOC"
+                                                class="office-room-btn px-2.5 py-1.5 flex flex-col items-start gap-0.5 transition">
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+                                                <span class="font-bold text-white">SPOC &amp; HQ</span>
+                                                <span class="rounded bg-white/10 px-1 py-0.2 text-[9px] text-amber-200">5 org</span>
+                                            </div>
+                                            <div class="flex items-center gap-1 text-[9px] text-sand-300">
+                                                <i data-lucide="inbox" class="h-2.5 w-2.5 text-amber-300"></i>
+                                                <span data-room-box-count="HQ_SPOC">Semua: {{ active_tasks_count }} aktif / {{ ticket_counts.done }} selesai</span>
+                                            </div>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="bg-[#FAF7F2]/95 border-t border-sand-300/80 p-4 sm:p-5 space-y-4">
+                                    <div class="flex flex-wrap items-center justify-between gap-3">
+                                        <div class="flex items-center gap-2">
+                                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-charcoal text-sand-50 font-mono text-xs font-bold">{{ ticket_counts.total }}</span>
+                                            <div>
+                                                <h3 class="text-sm font-bold text-charcoal">Tugas yang Sudah Diberikan</h3>
+                                                <p id="dockSummarySubtext" class="text-[11px] text-charcoal-subtle">
+                                                    {{ active_tasks_count }} dikerjakan · {{ ticket_counts.done }} selesai (klik tombol selesai untuk potong kuota otomatis)
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <button type="button" onclick="filterOfficeDivision('ALL', 'all')" data-div-pill="ALL"
+                                                    class="office-div-pill btn btn-xs rounded-full btn-charcoal-luxury text-sand-50 font-mono">Semua ({{ ticket_counts.total }})</button>
+                                            {% for agent in office_agents %}
+                                            <button type="button" onclick="filterOfficeDivision('{{ agent.division_code }}', '{{ agent.agent_id }}')" data-div-pill="{{ agent.division_code }}"
+                                                    class="office-div-pill btn btn-xs rounded-full bg-white border-sand-300 text-charcoal font-mono gap-1">
+                                                <span>{{ agent.name }}</span>
+                                                <span data-div-pill-count="{{ agent.division_code }}" class="opacity-70">({{ agent.done_count }}/{{ agent.total_count }})</span>
+                                            </button>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3" id="officeTaskDock">
+                                        {% for ticket in tickets %}
+                                        <div data-task-division="{{ ticket.division }}" data-dock-ticket-id="{{ ticket.id }}"
+                                             onmouseenter="highlightAgentFromDock('{{ ticket.division }}')" onmouseleave="highlightAgentFromDock(null)"
+                                             class="office-dock-card flex items-center justify-between gap-3 rounded-2xl border {% if ticket.status == 'DONE' %}border-sage/30 bg-sage-light/40{% else %}border-sand-300/80 bg-white/90{% endif %} p-3 shadow-sm transition hover:shadow">
+                                            <div class="min-w-0 flex-1 cursor-pointer" onclick="document.getElementById('ticket-modal-{{ ticket.id }}').showModal()">
+                                                <div class="flex items-center gap-1.5 text-[11px] font-mono text-charcoal-subtle">
+                                                    <span>{{ ticket.ticket_number }}</span><span>·</span><span class="truncate text-sand-800 font-semibold">{{ ticket.division_short }}</span>
+                                                </div>
+                                                <p class="truncate text-xs sm:text-sm font-bold text-charcoal mt-0.5" title="{{ ticket.title }}">{{ ticket.title }}</p>
+                                            </div>
+                                            <div class="dock-action-wrap shrink-0">
+                                                {% if ticket.status != 'DONE' %}
+                                                <form method="post" action="{% url 'portal:transition_ticket' ticket.id %}" onsubmit="return completeTicketViaAjax(event, this, {{ ticket.id }}, '')">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="status" value="DONE">
+                                                    <button type="submit" class="btn btn-xs sm:btn-sm rounded-full bg-sage text-white hover:bg-sage/90 border-0 gap-1 px-3 font-semibold shadow-sm">
+                                                        <i data-lucide="check" class="h-3.5 w-3.5"></i><span>Selesai</span>
+                                                    </button>
+                                                </form>
+                                                {% else %}
+                                                <button type="button" onclick="document.getElementById('ticket-modal-{{ ticket.id }}').showModal()" class="btn btn-xs sm:btn-sm btn-ghost rounded-full text-sage gap-1 px-2.5 font-mono">
+                                                    <i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i><span>Done</span>
+                                                </button>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        {% empty %}
+                                        <div class="col-span-full rounded-2xl p-6 text-center text-xs text-charcoal-muted glass-recessed">
+                                            Belum ada tugas. Klik <strong>+ Brief Baru</strong> untuk mulai menugaskan tim.
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
                     </div>
-                </div>
-            </section>
+                </details>
 
-            {% include "portal/partials/omnichannel_cs.html" %}
-
-            {% if is_internal %}
-            <!-- ============================================================ -->
-            <!-- LEADS (internal only)                                        -->
-            <!-- ============================================================ -->
-            <section id="leads" class="card scroll-mt-24 rounded-2xl glass-surface">
-                <div class="card-body gap-3 p-4 sm:p-5">
-                    <h2 class="text-base font-bold">Lead Masuk</h2>
-                    {% if recent_leads %}
-                    <table class="table table-sm table-fixed w-full">
-                        <thead>
-                            <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
-                                <th class="px-2">Bisnis</th>
-                                <th class="w-28 px-2">Jenis</th>
-                                <th class="hidden w-40 px-2 md:table-cell">WhatsApp</th>
-                                <th class="hidden w-24 px-2 lg:table-cell">Keyword</th>
-                                <th class="hidden w-20 px-2 sm:table-cell">Tanggal</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for lead in recent_leads %}
-                            <tr class="border-sand-200/70">
-                                <td class="px-2">
-                                    <p class="truncate text-sm font-semibold" title="{{ lead.business_name }}">{{ lead.business_name }}</p>
-                                    <p class="truncate text-[11px] text-charcoal-subtle">{{ lead.owner_name }}</p>
-                                </td>
-                                <td class="px-2"><span class="badge badge-sm whitespace-nowrap border-0 bg-sand-200 text-sand-900">{{ lead.request_type_short }}</span></td>
-                                <td class="hidden truncate px-2 font-mono text-xs md:table-cell">{{ lead.whatsapp_number }}</td>
-                                <td class="hidden px-2 font-mono text-xs lg:table-cell">#{{ lead.ctv_keyword }}</td>
-                                <td class="hidden px-2 text-xs text-charcoal-subtle sm:table-cell">{{ lead.created_at|date:"d M" }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                    {% else %}
-                    <p class="text-sm text-charcoal-muted">Belum ada lead.</p>
-                    {% endif %}
-                </div>
-            </section>
-            {% endif %}
+                <!-- CHANNEL OMNICHANNEL TAMBAHAN (TERTUTUP DEFAULT AGAR FOKUS KE WA) -->
+                <details id="omnichannelExtraDetails" class="group rounded-2xl border border-sand-300/80 bg-white/80 shadow-sm">
+                    <summary class="flex cursor-pointer items-center justify-between gap-3 p-4 select-none">
+                        <div class="flex items-center gap-2.5">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-champagne-light text-champagne-dark">
+                                <i data-lucide="messages-square" class="h-4 w-4"></i>
+                            </span>
+                            <div>
+                                <p class="text-sm font-bold text-charcoal">Channel AI Tambahan (IG / Telegram / Shopee / Tokopedia / TikTok)</p>
+                                <p class="text-[11px] text-charcoal-subtle">{{ omnichannel_enabled_count }}/6 channel aktif · {{ omnichannel_counts.needs_follow_up }} sesi perlu di-up</p>
+                            </div>
+                        </div>
+                        <i data-lucide="chevron-down" class="h-4 w-4 text-charcoal-subtle transition group-open:rotate-180"></i>
+                    </summary>
+                    <div class="border-t border-sand-200 p-3 sm:p-4">
+                        {% include "portal/partials/omnichannel_cs.html" %}
+                    </div>
+                </details>
+            </div>
         </main>
 
         <footer class="px-3 pb-6 text-center text-[11px] text-charcoal-subtle sm:px-6">
@@ -800,56 +856,8 @@
         </footer>
     </div>
 
-    <!-- ================================================================== -->
-    <!-- SIDEBAR                                                            -->
-    <!-- ================================================================== -->
-    <div class="drawer-side z-40">
-        <label for="dashboard-drawer" aria-label="Tutup menu" class="drawer-overlay"></label>
-        <aside class="flex min-h-full w-64 flex-col gap-5 border-r border-white/80 p-4 glass-elevated">
-            {% include "portal/partials/brand.html" with subtitle="Client Portal" %}
-
-            {% if is_internal %}
-            <form method="get" action="{% url 'portal:dashboard' %}" class="space-y-1">
-                <label for="tenantSelect" class="eyebrow block px-1">Tenant</label>
-                <select id="tenantSelect" name="tenant" onchange="this.form.submit()" class="select select-bordered select-sm w-full rounded-xl bg-white/80 text-xs font-semibold">
-                    {% for t in accessible_tenants %}
-                    <option value="{{ t.slug }}" {% if t.id == active_tenant.id %}selected{% endif %}>{{ t.company_name }}</option>
-                    {% endfor %}
-                </select>
-            </form>
-            {% else %}
-            <div class="rounded-xl p-3 glass-recessed">
-                <p class="truncate text-xs font-semibold" title="{{ active_tenant.company_name }}">{{ active_tenant.company_name }}</p>
-                <p class="mt-0.5 text-[11px] text-charcoal-subtle">{{ active_tenant.package.name }}</p>
-            </div>
-            {% endif %}
-
-            <ul class="menu w-full gap-0.5 p-0 text-sm" id="sidebarMenu">
-                <li><a href="#virtual-office" class="rounded-xl"><i data-lucide="monitor" class="h-4 w-4"></i>Virtual Office</a></li>
-                <li><a href="#business-dna" class="rounded-xl"><i data-lucide="compass" class="h-4 w-4"></i>Panduan Bisnis<span class="badge badge-xs ml-auto border-0 {% if active_tenant.is_onboarding_completed %}bg-sage-light text-sage{% else %}bg-amber-100 text-amber-900{% endif %} font-mono">{% if active_tenant.is_onboarding_completed %}ON{% else %}SET{% endif %}</span></a></li>
-                <li><a href="#overview" class="rounded-xl"><i data-lucide="layout-dashboard" class="h-4 w-4"></i>Overview</a></li>
-                <li><a href="#tickets" class="rounded-xl"><i data-lucide="list-checks" class="h-4 w-4"></i>Tiket<span class="badge badge-sm ml-auto border-0 bg-sand-200 font-mono">{{ ticket_counts.total }}</span></a></li>
-                <li><a href="#reports" class="rounded-xl"><i data-lucide="bar-chart-3" class="h-4 w-4"></i>Laporan</a></li>
-                <li><a href="#knowledge" class="rounded-xl"><i data-lucide="database" class="h-4 w-4"></i>Knowledge Base</a></li>
-                <li><a href="#omnichannel-cs" class="rounded-xl"><i data-lucide="messages-square" class="h-4 w-4"></i>Omnichannel CS{% if omnichannel_counts.needs_follow_up %}<span class="badge badge-xs ml-auto border-0 bg-amber-100 font-mono font-bold text-amber-900">{{ omnichannel_counts.needs_follow_up }} Up</span>{% endif %}</a></li>
-                <li><a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="filter" class="h-4 w-4 text-sage"></i>CS WA Funnel<span class="badge badge-xs ml-auto border-0 bg-sage-light font-mono font-bold text-sage">n8n</span></a></li>
-                {% if user_role == 'SPOC_ADMIN' or user_role == 'OWNER' or user.is_superuser %}
-                <li><a href="{% url 'portal:socify_dashboard' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="sparkles" class="h-4 w-4 text-amber-700"></i>Socify SPOC<span class="badge badge-xs ml-auto border-0 bg-amber-100 font-mono font-bold text-amber-900">AI</span></a></li>
-                <li><a href="{% url 'portal:feed_studio' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="layout-grid" class="h-4 w-4 text-sage"></i>AI Feed Studio<span class="badge badge-xs ml-auto border-0 bg-sage-light font-mono font-bold text-sage">3x3</span></a></li>
-                {% endif %}
-                <li><a href="{% url 'portal:toolkit_dashboard' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="radar" class="h-4 w-4 text-indigo-700"></i>Content Toolkit &amp; AdSpy</a></li>
-                {% if is_internal %}
-                <li><a href="#leads" class="rounded-xl"><i data-lucide="inbox" class="h-4 w-4"></i>Lead Masuk</a></li>
-                {% endif %}
-            </ul>
-
-            <div class="mt-auto border-t border-sand-200/80 pt-3">
-                <a href="{% url 'portal:landing' %}" class="btn btn-ghost btn-sm w-full justify-start gap-2 font-medium">
-                    <i data-lucide="globe" class="h-4 w-4"></i>Website
-                </a>
-            </div>
-        </aside>
-    </div>
+    {% url 'portal:dashboard' as dashboard_switch_url %}
+    {% include "portal/partials/owner_sidebar.html" with owner_nav_active="dashboard" can_switch_tenant=is_internal switch_action_url=dashboard_switch_url %}
 </div>
 
 <!-- ====================================================================== -->
@@ -1337,12 +1345,120 @@
     <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
 </dialog>
 {% endfor %}
+{% include "portal/partials/owner_command_palette.html" %}
+{{ owner_command_items|json_script:"ownerCommandItems" }}
 {% endblock %}
 
 {% block extra_scripts %}
 <script src="{% static 'portal/js/claude_office_engine.js' %}?v=20261118_v9"></script>
 <script>
     window.IS_BUSINESS_ONBOARDED = {{ active_tenant.is_onboarding_completed|yesno:"true,false" }};
+    let _ownerCmdItems = [];
+
+    function switchOwnerTab(tabName) {
+        if (!['tasks', 'reports', 'dna'].includes(tabName)) tabName = 'tasks';
+        document.querySelectorAll('[data-owner-tab]').forEach(function (panel) {
+            panel.classList.toggle('hidden', panel.dataset.ownerTab !== tabName);
+        });
+        document.querySelectorAll('[data-owner-tab-btn]').forEach(function (btn) {
+            const active = btn.dataset.ownerTabBtn === tabName;
+            btn.classList.toggle('btn-charcoal-luxury', active);
+            btn.classList.toggle('btn-ghost', !active);
+            btn.classList.toggle('text-charcoal-muted', !active);
+        });
+        const dnaLink = document.querySelector('[data-owner-nav-dna]');
+        const dashLink = document.querySelector('#sidebarMenu a[href*="dashboard"]');
+        if (dnaLink && dashLink) {
+            dnaLink.classList.toggle('active', tabName === 'dna');
+            dnaLink.classList.toggle('!bg-charcoal', tabName === 'dna');
+            dnaLink.classList.toggle('!text-sand-50', tabName === 'dna');
+            dashLink.classList.toggle('active', tabName !== 'dna');
+            dashLink.classList.toggle('!bg-charcoal', tabName !== 'dna');
+            dashLink.classList.toggle('!text-sand-50', tabName !== 'dna');
+        }
+        if (window.history && window.history.replaceState) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', tabName);
+            window.history.replaceState({}, '', url.toString());
+        }
+        const drawer = document.getElementById('dashboard-drawer');
+        if (drawer) drawer.checked = false;
+    }
+
+    function openOwnerCommandPalette() {
+        const modal = document.getElementById('ownerCommandModal');
+        const input = document.getElementById('ownerCommandInput');
+        renderOwnerCommandResults('');
+        modal?.showModal();
+        setTimeout(() => input?.focus(), 40);
+    }
+
+    function renderOwnerCommandResults(query) {
+        const box = document.getElementById('ownerCommandResults');
+        if (!box) return;
+        const q = (query || '').trim().toLowerCase();
+        const matches = _ownerCmdItems.filter(function (it) {
+            return !q || (it.title || '').toLowerCase().includes(q) || (it.subtitle || '').toLowerCase().includes(q) || (it.type || '').toLowerCase().includes(q);
+        }).slice(0, 14);
+        box.innerHTML = '';
+        if (!matches.length) {
+            box.innerHTML = '<p class="p-4 text-center text-charcoal-subtle">Tidak ada hasil cocok.</p>';
+            return;
+        }
+        matches.forEach(function (item) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-sand-100';
+            const left = document.createElement('div');
+            left.className = 'min-w-0';
+            const t = document.createElement('p');
+            t.className = 'truncate font-bold text-charcoal';
+            t.textContent = item.title;
+            const s = document.createElement('p');
+            s.className = 'truncate text-[11px] text-charcoal-subtle';
+            s.textContent = item.subtitle || '';
+            left.appendChild(t);
+            left.appendChild(s);
+            const badge = document.createElement('span');
+            badge.className = 'badge badge-xs shrink-0 border border-sand-300 bg-white font-mono text-[10px]';
+            badge.textContent = item.type;
+            btn.appendChild(left);
+            btn.appendChild(badge);
+            btn.addEventListener('click', function () {
+                document.getElementById('ownerCommandModal')?.close();
+                if (item.action === 'open_brief') {
+                    openBriefOrConfigModal();
+                } else if (item.action === 'open_config') {
+                    document.getElementById('businessConfigModal')?.showModal();
+                } else if (item.url) {
+                    window.location.href = item.url;
+                } else if (item.ticket_id) {
+                    switchOwnerTab('tasks');
+                    document.getElementById('ticket-modal-' + item.ticket_id)?.showModal();
+                } else if (item.tab) {
+                    switchOwnerTab(item.tab);
+                }
+            });
+            box.appendChild(btn);
+        });
+    }
+
+    function filterKnowledgeClient() {
+        const input = document.getElementById('kbSearchInput');
+        if (!input) return;
+        const q = input.value.trim().toLowerCase();
+        document.querySelectorAll('.kb-card').forEach(function (card) {
+            const hay = card.getAttribute('data-kb-search') || '';
+            card.style.display = (!q || hay.indexOf(q) !== -1) ? '' : 'none';
+        });
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            openOwnerCommandPalette();
+        }
+    });
 
     // Gate before creating a task: if Owner hasn't confirmed Business & Marketing DNA yet, open #businessConfigModal first!
     function openBriefOrConfigModal() {
@@ -1374,9 +1490,37 @@
         if (inp) inp.value = val;
     }
 
-    // Auto-open #briefModal or #businessConfigModal when redirected with ?open_brief=1 or ?open_config=1
+    // Auto-open #briefModal, #businessConfigModal, atau tab/details sesuai hash & query params
     document.addEventListener('DOMContentLoaded', function () {
+        const cmdEl = document.getElementById('ownerCommandItems');
+        if (cmdEl) {
+            try { _ownerCmdItems = JSON.parse(cmdEl.textContent || '[]'); } catch (e) {}
+        }
+
+        const voDetails = document.getElementById('virtualOfficeDetails');
+        if (voDetails) {
+            voDetails.addEventListener('toggle', function () {
+                if (voDetails.open) {
+                    requestAnimationFrame(function () { window.dispatchEvent(new Event('resize')); });
+                }
+            });
+        }
+
         const params = new URLSearchParams(window.location.search);
+        const hash = window.location.hash || '';
+        if (params.get('omni_status') || params.get('omni_channel') || params.get('omni_follow_up') || hash === '#omnichannel-cs') {
+            switchOwnerTab('dna');
+            const omniDet = document.getElementById('omnichannelExtraDetails');
+            if (omniDet) omniDet.open = true;
+        } else if (hash === '#virtual-office') {
+            switchOwnerTab('dna');
+            if (voDetails) voDetails.open = true;
+        } else if (hash === '#reports' || hash === '#leads') {
+            switchOwnerTab('reports');
+        } else if (hash === '#business-dna' || hash === '#knowledge' || hash === '#dna') {
+            switchOwnerTab('dna');
+        }
+
         if (params.get('open_brief') === '1') {
             const brfModal = document.getElementById('briefModal');
             if (brfModal) brfModal.showModal();
@@ -1417,19 +1561,6 @@
             const hay = row.getAttribute('data-search') || '';
             row.style.display = (!q || hay.indexOf(q) !== -1) ? '' : 'none';
         });
-    }
-
-    // Close the mobile drawer and highlight active link after navigating to a section
-    const sidebarLinks = document.querySelectorAll('#sidebarMenu a');
-    sidebarLinks.forEach(function (link) {
-        link.addEventListener('click', function () {
-            document.getElementById('dashboard-drawer').checked = false;
-            sidebarLinks.forEach(function (l) { l.classList.remove('bg-sand-200/80', 'font-bold'); });
-            link.classList.add('bg-sand-200/80', 'font-bold');
-        });
-    });
-    if (sidebarLinks.length) {
-        sidebarLinks[0].classList.add('bg-sand-200/80', 'font-bold');
     }
 </script>
 {% endblock %}

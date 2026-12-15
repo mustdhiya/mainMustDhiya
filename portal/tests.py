@@ -1047,10 +1047,11 @@ class PortalThemeConsistencyTests(TestCase):
         for anchor in (
             'id="tenantSelect"',
             'id="leadChatModal"',
+            'data-owner-sidebar="v2"',
             reverse('portal:cs_wa_report_print'),
             reverse('portal:cs_wa_report_csv'),
-            reverse('portal:toolkit_dashboard'),
             reverse('portal:socify_dashboard'),
+            reverse('portal:feed_studio'),
         ):
             self.assertIn(anchor, cs_html)
 

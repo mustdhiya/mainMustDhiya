@@ -1,0 +1,14 @@
+<!-- MODAL COMMAND PALETTE (CTRL+K) UNTUK OWNER -->
+<dialog id="ownerCommandModal" class="modal modal-top sm:modal-middle">
+    <div class="modal-box modal-luxury w-full max-w-xl rounded-2xl p-0 overflow-hidden shadow-2xl">
+        <div class="border-b border-sand-200 bg-white/95 px-4 py-3 flex items-center gap-2.5">
+            <i data-lucide="search" class="h-4 w-4 shrink-0 text-charcoal-subtle"></i>
+            <input type="text" id="ownerCommandInput" oninput="renderOwnerCommandResults(this.value)"
+                   placeholder="Cari tiket, prospek WA, laporan, knowledge base, atau aksi..."
+                   class="w-full bg-transparent text-sm font-medium text-charcoal focus:outline-none" />
+            <kbd class="kbd kbd-xs font-mono">ESC</kbd>
+        </div>
+        <div id="ownerCommandResults" class="max-h-80 overflow-y-auto p-2 space-y-1 text-xs"></div>
+    </div>
+    <form method="dialog" class="modal-backdrop bg-charcoal/40 backdrop-blur-sm"><button>Tutup</button></form>
+</dialog>

@@ -27,6 +27,7 @@ from .models import (
     SubscriptionPackage,
     Tenant,
     UsageQuota,
+    WhatsAppLead,
 )
 from .permissions import (
     CanTransitionTicketStatus,
@@ -648,9 +649,13 @@ def dashboard_view(request):
     active_tenant, accessible_tenants, is_internal = _resolve_active_tenant(request)
     quota = active_tenant.current_quota
 
-    # Filter tiket berdasarkan divisi atau status jika ada query filter
+    # Filter tiket & tab aktif Workspace Owner (tasks | reports | dna)
     division_filter = request.GET.get('division', '')
     status_filter = request.GET.get('status', '')
+    raw_tab = (request.GET.get('tab') or 'tasks').strip().lower()
+    active_tab = raw_tab if raw_tab in ('tasks', 'reports', 'dna') else 'tasks'
+    if division_filter or status_filter:
+        active_tab = 'tasks'
 
     tickets_qs = InstructionTicket.objects.filter(tenant=active_tenant).prefetch_related('revisions')
     if division_filter:
@@ -665,6 +670,17 @@ def dashboard_view(request):
 
     knowledge_chunks = KnowledgeBaseEmbedding.objects.filter(tenant=active_tenant)
     recent_leads = AuditLeadRequest.objects.all()[:6] if is_internal else []
+
+    # Ringkasan Prospek WA real untuk strip KPI Owner & kartu Inbox terbaru
+    wa_leads_qs = WhatsAppLead.objects.filter(tenant=active_tenant)
+    wa_leads_summary = {
+        'total': wa_leads_qs.count(),
+        'perlu_di_up': wa_leads_qs.filter(handoff_status='PERLU_DI_UP').count(),
+        'admin_confirmed': wa_leads_qs.filter(admin_chat_confirmed=True).count(),
+        'closing': wa_leads_qs.filter(funnel_status='CLOSING').count(),
+        'bot_paused': wa_leads_qs.filter(is_ai_paused=True).count(),
+    }
+    recent_wa_leads = list(wa_leads_qs.order_by('-updated_at', '-id')[:5])
 
     # Hitung ringkasan status tiket
     all_tenant_tickets = InstructionTicket.objects.filter(tenant=active_tenant)
@@ -818,15 +834,56 @@ def dashboard_view(request):
         'tickets': tickets_payload,
     })
 
+    owner_command_items = [
+        {'type': 'Aksi Cepat', 'title': 'Buat Brief Instruksi Baru', 'subtitle': 'Kirim tugas baru ke tim SPOC & AI', 'action': 'open_brief'},
+        {'type': 'Aksi Cepat', 'title': 'Edit Panduan & DNA Bisnis', 'subtitle': 'Perbarui strategi marketing & aturan konten', 'action': 'open_config'},
+        {'type': 'Halaman', 'title': 'Prospek & Chat WA', 'subtitle': f"{wa_leads_summary['total']} prospek · {wa_leads_summary['perlu_di_up']} perlu di-up", 'url': f'/dashboard/cs-wa-funnel/?tenant={active_tenant.slug}'},
+        {'type': 'Halaman', 'title': 'AI Feed Studio (3x3)', 'subtitle': 'Desain & edit feed Instagram WYSIWYG', 'url': f'/dashboard/feed-studio/?tenant={active_tenant.slug}'},
+        {'type': 'Halaman', 'title': 'Performa & Riset (Socify + AdSpy)', 'subtitle': 'Analitik konten, content plan & kompetitor', 'url': f'/dashboard/socify/?tenant={active_tenant.slug}'},
+        {'type': 'Tab', 'title': 'Laporan & Dokumen PDF', 'subtitle': 'Performa mingguan, TCO, & unduh invoice', 'tab': 'reports'},
+    ]
+    for t in all_tenant_tickets[:25]:
+        owner_command_items.append({
+            'type': 'Tiket',
+            'title': f'{t.ticket_number} · {t.title}',
+            'subtitle': f'{t.division_short} · {t.get_status_display()}',
+            'ticket_id': t.id,
+        })
+    for l in wa_leads_qs.order_by('-updated_at', '-id')[:15]:
+        owner_command_items.append({
+            'type': 'Prospek WA',
+            'title': f'{l.display_name or "Prospek WA"} ({l.phone_number})',
+            'subtitle': f'{l.get_funnel_status_display()} · {l.get_handoff_status_display()}',
+            'url': f'/dashboard/cs-wa-funnel/?tenant={active_tenant.slug}&q={l.phone_number}',
+        })
+    for r in reports[:10]:
+        owner_command_items.append({
+            'type': 'Laporan',
+            'title': r.title,
+            'subtitle': f'{r.report_type_short} · {r.document_number}',
+            'tab': 'reports',
+        })
+    for kb in knowledge_chunks[:15]:
+        owner_command_items.append({
+            'type': 'Knowledge Base',
+            'title': kb.question_pattern,
+            'subtitle': kb.category,
+            'tab': 'dna',
+        })
+
     context = {
         'active_tenant': active_tenant,
         'accessible_tenants': accessible_tenants,
         'is_internal': is_internal,
         'user_role': get_user_role(request.user),
+        'active_tab': active_tab,
         'quota': quota,
         'tickets': tickets_qs,
         'ticket_counts': ticket_counts,
         'active_tasks_count': ticket_counts['total'] - ticket_counts['done'],
+        'wa_leads_summary': wa_leads_summary,
+        'recent_wa_leads': recent_wa_leads,
+        'owner_command_items': owner_command_items,
         'office_agents': office_agents,
         'office_state_json': office_state_json,
         'status_tabs': status_tabs,

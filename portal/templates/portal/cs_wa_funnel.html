@@ -40,26 +40,7 @@
                         <span class="hidden md:inline">Export CSV</span>
                     </a>
 
-                    <div class="dropdown dropdown-end">
-                        <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Menu akun">
-                            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-sand-200 text-xs font-bold text-sand-900">
-                                {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
-                            </span>
-                        </div>
-                        <ul tabindex="0" class="menu dropdown-content z-50 mt-2 w-60 rounded-2xl p-2 text-sm glass-elevated">
-                            <li class="menu-title min-w-0 px-3 pb-1">
-                                <span class="block truncate text-xs font-semibold text-charcoal">{{ request.user.get_full_name|default:request.user.username }}</span>
-                                <span class="block truncate text-[11px] font-normal text-charcoal-subtle">{{ user_role }}</span>
-                            </li>
-                            <li class="menu-title px-3 pt-2 text-[10px] uppercase text-charcoal-subtle">Ganti akun demo</li>
-                            <li><a href="{% url 'portal:demo_login' 'dr_hendra' %}"><i data-lucide="stethoscope" class="h-4 w-4"></i>Owner Klinik</a></li>
-                            <li><a href="{% url 'portal:demo_login' 'drg_maya' %}"><i data-lucide="building-2" class="h-4 w-4"></i>Owner Multi-Branch</a></li>
-                            <li><a href="{% url 'portal:demo_login' 'fitri_spoc' %}"><i data-lucide="shield-check" class="h-4 w-4"></i>Admin SPOC</a></li>
-                            <li class="mt-1 border-t border-sand-200 pt-1">
-                                <a href="{% url 'portal:logout' %}" class="text-red-700"><i data-lucide="log-out" class="h-4 w-4"></i>Keluar</a>
-                            </li>
-                        </ul>
-                    </div>
+                    {% include "portal/partials/owner_account_menu.html" %}
                 </div>
             </header>
         </div>
@@ -155,278 +136,56 @@
             </section>
 
             <!-- ========================================================== -->
-            <!-- INSIGHT RINGKAS: DISTRIBUSI JAM MALAM & KREDENSIAL WEBHOOK -->
+            <!-- BARIS 2: STRIP STATUS BOT AI & SAKLAR MASTER               -->
             <!-- ========================================================== -->
-            <section class="grid gap-4 lg:grid-cols-12">
-                <div class="card rounded-2xl glass-surface lg:col-span-7">
-                    <div class="card-body gap-3 p-4 sm:p-5">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <p class="eyebrow text-[10px] text-sage">Bukti Kebocoran Jam Malam (18:00 - 06:00)</p>
-                                <h2 class="text-sm font-extrabold text-charcoal">Distribusi Jam Masuk Chat Prospek</h2>
-                            </div>
-                            <span class="badge badge-sm border border-sage/25 bg-sage-light font-mono text-[11px] font-bold text-sage">
-                                {{ analytics.night_share_pct }}% Chat di Luar Jam Kerja ({{ analytics.night_messages }}/{{ analytics.total_user_messages }})
-                            </span>
-                        </div>
-                        <div class="grid grid-cols-12 gap-1 pt-2" style="grid-template-columns: repeat(24, minmax(0, 1fr));">
-                            {% for h in analytics.hourly_distribution %}
-                            <div class="flex flex-col items-center gap-1" title="{{ h.label }} — {{ h.count }} pesan">
-                                <div class="flex h-14 w-full items-end rounded bg-sand-100/90 p-0.5">
-                                    <div class="w-full rounded-sm {% if h.is_night %}bg-charcoal{% else %}bg-sage{% endif %}"
-                                         style="height: {% if h.count > 0 %}{{ h.bar_pct|default:15 }}%{% else %}4%{% endif %};"></div>
-                                </div>
-                                <span class="font-mono text-[8px] text-charcoal-subtle">{% if h.hour|divisibleby:4 %}{{ h.hour|stringformat:"02d" }}{% endif %}</span>
-                            </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card rounded-2xl glass-surface lg:col-span-5">
-                    <div class="card-body justify-between gap-3 p-4 sm:p-5">
-                        <div class="flex items-start justify-between gap-2">
-                            <div class="space-y-1">
-                                <p class="eyebrow text-[10px] text-sand-800">Kontrol Bot Langsung (Tanpa n8n)</p>
-                                <h2 class="text-sm font-extrabold text-charcoal">Kendali Bot AI &amp; Webhook</h2>
-                            </div>
-                            {% if wa_cfg and not wa_cfg.is_ai_active %}
-                            <span class="badge badge-sm border-0 bg-red-100 font-mono text-[10px] font-bold text-red-800">BOT DIJEDA</span>
-                            {% else %}
-                            <span class="badge badge-sm border-0 bg-emerald-100 font-mono text-[10px] font-bold text-emerald-800">BOT AKTIF</span>
-                            {% endif %}
-                        </div>
-
-                        <div class="space-y-1 rounded-xl p-2.5 font-mono text-[11px] text-charcoal glass-recessed">
-                            <p class="truncate"><span class="text-charcoal-subtle">Direct WAHA:</span> /api/v1/cs-wa/waha-direct/{{ active_tenant.slug }}/</p>
-                            <p class="truncate"><span class="text-charcoal-subtle">X-Tenant-Slug:</span> {{ active_tenant.slug }}</p>
-                            <p class="truncate"><span class="text-charcoal-subtle">X-Tenant-API-Key:</span> {{ active_tenant.api_key }}</p>
-                        </div>
-
-                        {% if can_configure_wa %}
-                        <div class="space-y-2">
-                            <!-- 1-Klik Hubungkan WAHA Langsung Tanpa n8n -->
-                            <form method="post" action="{% url 'portal:cs_wa_direct_bind' %}?tenant={{ active_tenant.slug }}">
-                                {% csrf_token %}
-                                <button type="submit"
-                                        {% if not n8n_workflow_ready %}disabled{% endif %}
-                                        class="btn btn-sm btn-charcoal-luxury w-full gap-1.5 disabled:opacity-50">
-                                    <i data-lucide="zap" class="h-3.5 w-3.5 text-amber-300"></i>
-                                    Hubungkan WAHA Langsung (Tanpa n8n)
-                                </button>
-                            </form>
-
-                            <!-- Master Kill Switch Semua Sesi -->
-                            <div class="grid grid-cols-2 gap-1.5">
-                                <form method="post" action="{% url 'portal:cs_wa_bot_global' %}?tenant={{ active_tenant.slug }}">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="action" value="stop_all" />
-                                    <button type="submit" class="btn btn-xs h-8 w-full gap-1 rounded-xl border border-red-300 bg-red-50 font-bold text-red-800 hover:bg-red-600 hover:text-white">
-                                        <i data-lucide="pause-circle" class="h-3.5 w-3.5"></i>
-                                        Hentikan Semua Bot
-                                    </button>
-                                </form>
-                                <form method="post" action="{% url 'portal:cs_wa_bot_global' %}?tenant={{ active_tenant.slug }}">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="action" value="start_all" />
-                                    <button type="submit" class="btn btn-xs h-8 w-full gap-1 rounded-xl border border-emerald-300 bg-emerald-50 font-bold text-emerald-800 hover:bg-emerald-600 hover:text-white">
-                                        <i data-lucide="play-circle" class="h-3.5 w-3.5"></i>
-                                        Aktifkan Semua Bot
-                                    </button>
-                                </form>
-                            </div>
-
-                            {% if n8n_workflow_ready %}
-                            <a href="{% url 'portal:cs_wa_n8n_download' %}?tenant={{ active_tenant.slug }}"
-                               class="btn btn-xs h-8 w-full gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100"
-                               data-action="download-n8n-workflow">
-                                <i data-lucide="download" class="h-3.5 w-3.5 text-sand-800"></i>
-                                Opsional: Download Workflow n8n (.json)
-                            </a>
-                            {% else %}
-                            <button type="button"
-                                    disabled
-                                    class="btn btn-xs h-8 w-full gap-1.5 rounded-xl border border-sand-300 bg-sand-100 text-charcoal-subtle cursor-not-allowed"
-                                    title="{{ n8n_warning_message }}">
-                                <i data-lucide="download" class="h-3.5 w-3.5"></i>
-                                Download Workflow n8n (.json)
-                            </button>
-                            <div class="flex items-start gap-2 rounded-xl border border-amber-400/50 bg-amber-50/80 p-2 text-[11px] text-amber-900" role="alert">
-                                <i data-lucide="alert-triangle" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"></i>
-                                <span>{{ n8n_warning_message }}</span>
-                            </div>
-                            {% endif %}
-
-                            {% if n8n_api_configured %}
-                            <form method="post"
-                                  action="{% url 'portal:cs_wa_n8n_deploy' %}?tenant={{ active_tenant.slug }}">
-                                {% csrf_token %}
-                                <button type="submit"
-                                        {% if not n8n_workflow_ready %}disabled{% endif %}
-                                        class="btn btn-xs h-8 w-full gap-1.5 rounded-xl border border-sage/40 bg-sage-light/70 text-sage font-bold hover:bg-sage hover:text-white disabled:opacity-50">
-                                    <i data-lucide="rocket" class="h-3.5 w-3.5"></i>
-                                    Deploy Otomatis ke n8n
-                                </button>
-                            </form>
-                            {% endif %}
-
-                            <button type="button"
-                                    class="btn btn-xs h-8 w-full gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100"
-                                    data-action="test-simulation-webhook"
-                                    data-csrf="{{ csrf_token }}">
-                                <i data-lucide="activity" class="h-3.5 w-3.5 text-sage"></i>
-                                Test Simulasi Lead (Real-time)
-                            </button>
-                        </div>
+            <section class="card rounded-2xl glass-surface">
+                <div class="card-body flex-row flex-wrap items-center justify-between gap-3 p-3.5 sm:px-5">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        {% if wa_cfg and not wa_cfg.is_ai_active %}
+                        <span class="badge badge-sm border-0 bg-red-100 py-2.5 px-3 font-mono text-[11px] font-bold text-red-800">BOT DIJEDA</span>
+                        {% else %}
+                        <span class="badge badge-sm border-0 bg-emerald-100 py-2.5 px-3 font-mono text-[11px] font-bold text-emerald-800">BOT AKTIF</span>
                         {% endif %}
-                    </div>
-                </div>
-
-                <!-- ================================================================== -->
-                <!-- PANEL PENGATURAN WA & AI (collapsible, hanya untuk SPOC/OWNER) -->
-                <!-- ================================================================== -->
-                {% if can_configure_wa %}
-                <div class="card rounded-2xl border border-sage/30 glass-elevated lg:col-span-12">
-                    <details open>
-                        <summary class="cursor-pointer select-none p-4 sm:p-5">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="space-y-1.5">
-                                    <p class="eyebrow text-[10px] text-sage">Kolaborasi n8n + Flowise</p>
-                                    <h3 class="text-sm font-extrabold text-charcoal">Pengaturan Koneksi WA &amp; AI CS — {{ active_tenant.company_name }}</h3>
-                                </div>
-                                <i data-lucide="chevron-down" class="h-4 w-4 text-sage"></i>
-                            </div>
-                        </summary>
-                        <div class="border-t border-sand-200 p-4 sm:p-5">
-                            <form method="post" action="{% url 'portal:cs_wa_config_update' %}?tenant={{ active_tenant.slug }}"
-                                  class="grid gap-3 lg:grid-cols-2">
-                                {% csrf_token %}
-
-                                <div class="space-y-3">
-                                    <div>
-                                        <label for="id_wa_number" class="mb-1 block text-[11px] font-bold text-charcoal-muted">
-                                            Nomor WA CS (Gateway / SPOC)
-                                        </label>
-                                        <input type="text" id="id_wa_number" name="whatsapp_number"
-                                               value="{{ wa_cfg.whatsapp_number|default:'' }}"
-                                               placeholder="081549511628"
-                                               class="input field-luxury input-sm w-full font-mono text-xs" />
-                                        <p class="mt-1 text-[10px] text-charcoal-subtle">
-                                            Otomatis dinormalisasi ke format E.164 (mis. <span class="font-mono">081549511628</span>
-                                            &rarr; <span class="font-mono">6281549511628</span>).
-                                        </p>
-                                    </div>
-
-                                    <div class="grid gap-2 sm:grid-cols-2">
-                                        <div>
-                                            <label for="id_gateway" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Gateway WA</label>
-                                            <select id="id_gateway" name="wa_gateway_provider"
-                                                    class="select field-luxury select-sm w-full text-xs">
-                                                {% for code, label in wa_cfg_choices %}
-                                                <option value="{{ code }}"
-                                                        {% if wa_cfg and wa_cfg.wa_gateway_provider == code %}selected{% endif %}>{{ label }}</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label for="id_session" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Nama Sesi (WAHA / Evolution)</label>
-                                            <input type="text" id="id_session" name="wa_session_name"
-                                                   value="{{ wa_cfg.wa_session_name|default:'' }}"
-                                                   placeholder="stiksam_pmb"
-                                                   class="input field-luxury input-sm w-full font-mono text-xs" />
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <label for="id_handoff" class="mb-1 block text-[11px] font-bold text-charcoal-muted">
-                                            Nomor Notifikasi Handoff <span class="font-normal">(opsional)</span>
-                                        </label>
-                                        <input type="text" id="id_handoff" name="handoff_notify_number"
-                                               value="{{ wa_cfg.handoff_notify_number|default:'' }}"
-                                               placeholder="08123456789"
-                                               class="input field-luxury input-sm w-full font-mono text-xs" />
-                                        <p class="mt-1 text-[10px] text-charcoal-subtle">
-                                            Akan menerima notifikasi saat status lead menjadi <span class="font-bold text-amber-900">PERLU_DI_UP</span>.
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div class="space-y-3">
-                                    <div>
-                                        <label for="id_flowise_url" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Flowise API URL</label>
-                                        <input type="url" id="id_flowise_url" name="flowise_api_url"
-                                               value="{{ wa_cfg.flowise_api_url|default:'https://flowise.mustdhiya.com' }}"
-                                               placeholder="https://flowise.mustdhiya.com"
-                                               class="input field-luxury input-sm w-full font-mono text-xs" />
-                                    </div>
-
-                                    <div>
-                                        <label for="id_chatflow" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Flowise Chatflow ID</label>
-                                        <input type="text" id="id_chatflow" name="flowise_chatflow_id"
-                                               value="{{ wa_cfg.flowise_chatflow_id|default:'' }}"
-                                               placeholder="pmb-stiksam-2026 (UUID / slug)"
-                                               class="input field-luxury input-sm w-full font-mono text-xs" />
-                                    </div>
-
-                                    <label class="flex items-center gap-2 rounded-xl border border-sage/30 bg-sage-light/40 p-3">
-                                        <input type="checkbox" name="is_ai_active"
-                                               class="toggle toggle-sm toggle-sage"
-                                               {% if wa_cfg %}{% if wa_cfg.is_ai_active %}checked{% endif %}{% else %}checked{% endif %} />
-                                        <span class="text-xs font-bold text-sage">Aktifkan AI CS untuk tenant ini</span>
-                                    </label>
-
-                                    {% if wa_cfg and wa_cfg.wa_link %}
-                                    <div class="rounded-xl border border-sand-300 bg-white/70 p-3">
-                                        <p class="mb-1 text-[11px] font-bold text-charcoal-muted">Link WA Siap Pakai (Copy ke landing page klien)</p>
-                                        <div class="flex items-center gap-2">
-                                            <code class="min-w-0 flex-1 truncate rounded-lg bg-sand-100 px-2 py-1.5 font-mono text-[11px] text-charcoal">
-                                                {{ wa_cfg.wa_link }}
-                                            </code>
-                                            <button type="button" class="btn btn-sm btn-charcoal-luxury shrink-0"
-                                                    data-action="copy-wa-link"
-                                                    data-wa-link="{{ wa_cfg.wa_link }}">
-                                                <i data-lucide="copy" class="h-3.5 w-3.5"></i>
-                                            </button>
-                                        </div>
-                                    </div>
-                                    {% endif %}
-                                </div>
-
-                                <div class="lg:col-span-2 flex flex-wrap items-center gap-2">
-                                    <button type="submit" class="btn btn-charcoal-luxury gap-1.5 px-5 text-sm">
-                                        <i data-lucide="save" class="h-4 w-4 text-sage"></i>
-                                        Simpan Konfigurasi
-                                    </button>
-                                    <p class="text-[11px] text-charcoal-subtle">
-                                        Hanya <span class="font-bold">SPOC_ADMIN / TECH_LEAD</span> (lintas tenant) atau
-                                        <span class="font-bold">OWNER</span> tenant terkait yang dapat menyimpan.
-                                    </p>
-                                </div>
-                            </form>
-                            <details class="mt-4 rounded-xl border border-sand-300/80 bg-white/75 p-3 text-xs">
-                                <summary class="flex cursor-pointer items-center justify-between font-bold text-charcoal">
-                                    <span class="inline-flex items-center gap-1.5">
-                                        <i data-lucide="smartphone" class="h-3.5 w-3.5 text-sage"></i>
-                                        Panduan Pindah / Ganti Nomor WAHA (mis. ke CS Resmi 081549511628)
-                                    </span>
-                                    <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-charcoal-subtle"></i>
-                                </summary>
-                                <ol class="mt-2.5 list-decimal space-y-1 pl-5 text-[11px] leading-relaxed text-charcoal-muted">
-                                    <li>Perbarui field <strong>Nomor WA CS</strong> di atas menjadi nomor resmi (mis. <span class="font-mono">081549511628</span>) lalu klik <strong>Simpan Konfigurasi</strong>.</li>
-                                    <li>Di terminal VPS atau dashboard WAHA (<span class="font-mono">https://wa.mustdhiya.com</span>), logout/restart sesi <span class="font-mono">{{ wa_cfg.wa_session_name|default:active_tenant.slug }}</span> bila sebelumnya terhubung ke nomor uji.</li>
-                                    <li>Jalankan <code class="rounded bg-sand-100 px-1.5 py-0.5 font-mono text-[10px]">python manage.py setup_wa_tenant {{ active_tenant.slug }}</code> atau pindai ulang QR Code dari menu <strong>Linked Devices</strong> pada HP nomor CS resmi.</li>
-                                </ol>
-                            </details>
+                        <div class="text-xs">
+                            <p class="font-bold text-charcoal">
+                                Asisten WhatsApp AI
+                                {% if wa_cfg and wa_cfg.whatsapp_number %}
+                                <span class="font-mono font-semibold text-sage">· {{ wa_cfg.whatsapp_number }}</span>
+                                {% else %}
+                                <span class="font-semibold text-amber-800">· Nomor WA belum diatur</span>
+                                {% endif %}
+                            </p>
+                            <p class="text-[11px] text-charcoal-subtle">Balas chat langsung di tabel di bawah atau jeda bot per prospek maupun serentak.</p>
                         </div>
-                    </details>
+                    </div>
+
+                    {% if can_configure_wa %}
+                    <div class="flex flex-wrap items-center gap-2">
+                        <form method="post" action="{% url 'portal:cs_wa_bot_global' %}?tenant={{ active_tenant.slug }}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="stop_all" />
+                            <button type="submit" class="btn btn-xs h-8 gap-1 rounded-xl border border-red-300 bg-red-50 px-3 font-bold text-red-800 hover:bg-red-600 hover:text-white">
+                                <i data-lucide="pause-circle" class="h-3.5 w-3.5"></i>
+                                Hentikan Semua Bot
+                            </button>
+                        </form>
+                        <form method="post" action="{% url 'portal:cs_wa_bot_global' %}?tenant={{ active_tenant.slug }}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="start_all" />
+                            <button type="submit" class="btn btn-xs h-8 gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 font-bold text-emerald-800 hover:bg-emerald-600 hover:text-white">
+                                <i data-lucide="play-circle" class="h-3.5 w-3.5"></i>
+                                Aktifkan Semua Bot
+                            </button>
+                        </form>
+                    </div>
+                    {% endif %}
                 </div>
-                {% endif %}
             </section>
 
             <!-- ========================================================== -->
-            <!-- BARIS 2: FILTER & TABEL PROSPEK                            -->
+            <!-- BARIS 3: INBOX & FILTER PROSPEK WA (FOKUS UTAMA OWNER)      -->
             <!-- ========================================================== -->
-            <section class="card overflow-hidden rounded-2xl glass-elevated">
+            <section id="cs-wa-inbox" class="card overflow-hidden rounded-2xl glass-elevated">
                 <div class="champagne-ribbon h-1 w-full"></div>
                 <div class="card-body gap-4 p-4 sm:p-6">
                     <!-- Filter Controls -->
@@ -563,11 +322,239 @@
                     <div class="rounded-2xl border border-dashed border-sand-300 p-8 text-center glass-recessed">
                         <i data-lucide="inbox" class="mx-auto h-8 w-8 text-charcoal-subtle"></i>
                         <p class="mt-2 text-sm font-bold text-charcoal">Belum ada prospek sesuai filter</p>
-                        <p class="mt-1 text-xs text-charcoal-muted">Prospek yang masuk melalui webhook n8n + Flowise akan otomatis muncul di sini.</p>
+                        <p class="mt-1 text-xs text-charcoal-muted">Prospek yang masuk melalui WhatsApp AI akan otomatis muncul di sini.</p>
                     </div>
                     {% endif %}
                 </div>
             </section>
+
+            <!-- ========================================================== -->
+            <!-- BARIS 4: INSIGHT DISTRIBUSI JAM MALAM                      -->
+            <!-- ========================================================== -->
+            <section class="card rounded-2xl glass-surface">
+                <div class="card-body gap-3 p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <p class="eyebrow text-[10px] text-sage">Bukti Kebocoran Jam Malam (18:00 - 06:00)</p>
+                            <h2 class="text-sm font-extrabold text-charcoal">Distribusi Jam Masuk Chat Prospek</h2>
+                        </div>
+                        <span class="badge badge-sm border border-sage/25 bg-sage-light font-mono text-[11px] font-bold text-sage">
+                            {{ analytics.night_share_pct }}% Chat di Luar Jam Kerja ({{ analytics.night_messages }}/{{ analytics.total_user_messages }})
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-12 gap-1 pt-2" style="grid-template-columns: repeat(24, minmax(0, 1fr));">
+                        {% for h in analytics.hourly_distribution %}
+                        <div class="flex flex-col items-center gap-1" title="{{ h.label }} — {{ h.count }} pesan">
+                            <div class="flex h-14 w-full items-end rounded bg-sand-100/90 p-0.5">
+                                <div class="w-full rounded-sm {% if h.is_night %}bg-charcoal{% else %}bg-sage{% endif %}"
+                                     style="height: {% if h.count > 0 %}{{ h.bar_pct|default:15 }}%{% else %}4%{% endif %};"></div>
+                            </div>
+                            <span class="font-mono text-[8px] text-charcoal-subtle">{% if h.hour|divisibleby:4 %}{{ h.hour|stringformat:"02d" }}{% endif %}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================================== -->
+            <!-- BARIS 5: PANEL LIPAT TERTUTUP PENGATURAN TEKNIS & INTEGRASI-->
+            <!-- ========================================================== -->
+            <details id="csWaTechSettingsDetails" class="group rounded-2xl border border-sand-300/80 bg-white/80 shadow-sm">
+                <summary class="flex cursor-pointer items-center justify-between gap-3 p-4 sm:p-5 select-none">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-charcoal text-amber-200">
+                            <i data-lucide="settings-2" class="h-4 w-4"></i>
+                        </span>
+                        <div>
+                            <p class="text-sm font-bold text-charcoal">Pengaturan Teknis &amp; Integrasi (WAHA / Flowise / n8n)</p>
+                            <p class="text-[11px] text-charcoal-subtle">
+                                {% if wa_cfg and wa_cfg.whatsapp_number %}Terhubung ke {{ wa_cfg.whatsapp_number }}{% else %}Belum terhubung{% endif %} · Klik untuk membuka webhook, nomor CS, Flowise Chatflow ID, dan ekspor n8n.
+                            </p>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-down" class="h-4 w-4 text-charcoal-subtle transition group-open:rotate-180"></i>
+                </summary>
+                <div class="space-y-4 border-t border-sand-200 p-4 sm:p-5">
+                    <div class="grid gap-4 lg:grid-cols-12">
+                        <div class="space-y-3 lg:col-span-5">
+                            <div class="space-y-1 rounded-xl p-3 font-mono text-[11px] text-charcoal glass-recessed">
+                                <p class="truncate"><span class="text-charcoal-subtle">Direct WAHA:</span> /api/v1/cs-wa/waha-direct/{{ active_tenant.slug }}/</p>
+                                <p class="truncate"><span class="text-charcoal-subtle">X-Tenant-Slug:</span> {{ active_tenant.slug }}</p>
+                                <p class="truncate"><span class="text-charcoal-subtle">X-Tenant-API-Key:</span> {{ active_tenant.api_key }}</p>
+                            </div>
+
+                            {% if can_configure_wa %}
+                            <div class="space-y-2">
+                                <form method="post" action="{% url 'portal:cs_wa_direct_bind' %}?tenant={{ active_tenant.slug }}">
+                                    {% csrf_token %}
+                                    <button type="submit"
+                                            {% if not n8n_workflow_ready %}disabled{% endif %}
+                                            class="btn btn-sm btn-charcoal-luxury w-full gap-1.5 disabled:opacity-50">
+                                        <i data-lucide="zap" class="h-3.5 w-3.5 text-amber-300"></i>
+                                        Hubungkan WAHA Langsung (Tanpa n8n)
+                                    </button>
+                                </form>
+
+                                {% if n8n_workflow_ready %}
+                                <a href="{% url 'portal:cs_wa_n8n_download' %}?tenant={{ active_tenant.slug }}"
+                                   class="btn btn-xs h-8 w-full gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100"
+                                   data-action="download-n8n-workflow">
+                                    <i data-lucide="download" class="h-3.5 w-3.5 text-sand-800"></i>
+                                    Opsional: Download Workflow n8n (.json)
+                                </a>
+                                {% else %}
+                                <button type="button" disabled
+                                        class="btn btn-xs h-8 w-full gap-1.5 rounded-xl border border-sand-300 bg-sand-100 text-charcoal-subtle cursor-not-allowed"
+                                        title="{{ n8n_warning_message }}">
+                                    <i data-lucide="download" class="h-3.5 w-3.5"></i>
+                                    Download Workflow n8n (.json)
+                                </button>
+                                <div class="flex items-start gap-2 rounded-xl border border-amber-400/50 bg-amber-50/80 p-2 text-[11px] text-amber-900" role="alert">
+                                    <i data-lucide="alert-triangle" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"></i>
+                                    <span>{{ n8n_warning_message }}</span>
+                                </div>
+                                {% endif %}
+
+                                {% if n8n_api_configured %}
+                                <form method="post" action="{% url 'portal:cs_wa_n8n_deploy' %}?tenant={{ active_tenant.slug }}">
+                                    {% csrf_token %}
+                                    <button type="submit"
+                                            {% if not n8n_workflow_ready %}disabled{% endif %}
+                                            class="btn btn-xs h-8 w-full gap-1.5 rounded-xl border border-sage/40 bg-sage-light/70 text-sage font-bold hover:bg-sage hover:text-white disabled:opacity-50">
+                                        <i data-lucide="rocket" class="h-3.5 w-3.5"></i>
+                                        Deploy Otomatis ke n8n
+                                    </button>
+                                </form>
+                                {% endif %}
+
+                                <button type="button"
+                                        class="btn btn-xs h-8 w-full gap-1.5 rounded-xl border border-sand-300 bg-white text-charcoal hover:bg-sand-100"
+                                        data-action="test-simulation-webhook"
+                                        data-csrf="{{ csrf_token }}">
+                                    <i data-lucide="activity" class="h-3.5 w-3.5 text-sage"></i>
+                                    Test Simulasi Lead (Real-time)
+                                </button>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        {% if can_configure_wa %}
+                        <div class="lg:col-span-7">
+                            <h3 class="mb-2 text-xs font-extrabold uppercase tracking-wider text-charcoal">Pengaturan Koneksi WA &amp; AI CS — {{ active_tenant.company_name }}</h3>
+                            <form method="post" action="{% url 'portal:cs_wa_config_update' %}?tenant={{ active_tenant.slug }}"
+                                  class="grid gap-3 sm:grid-cols-2">
+                                {% csrf_token %}
+
+                                <div class="space-y-3">
+                                    <div>
+                                        <label for="id_wa_number" class="mb-1 block text-[11px] font-bold text-charcoal-muted">
+                                            Nomor WA CS (Gateway / SPOC)
+                                        </label>
+                                        <input type="text" id="id_wa_number" name="whatsapp_number"
+                                               value="{{ wa_cfg.whatsapp_number|default:'' }}"
+                                               placeholder="081549511628"
+                                               class="input field-luxury input-sm w-full font-mono text-xs" />
+                                        <p class="mt-1 text-[10px] text-charcoal-subtle">
+                                            Otomatis dinormalisasi ke format E.164 (mis. <span class="font-mono">081549511628</span> &rarr; <span class="font-mono">6281549511628</span>).
+                                        </p>
+                                    </div>
+
+                                    <div class="grid gap-2 sm:grid-cols-2">
+                                        <div>
+                                            <label for="id_gateway" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Gateway WA</label>
+                                            <select id="id_gateway" name="wa_gateway_provider" class="select field-luxury select-sm w-full text-xs">
+                                                {% for code, label in wa_cfg_choices %}
+                                                <option value="{{ code }}" {% if wa_cfg and wa_cfg.wa_gateway_provider == code %}selected{% endif %}>{{ label }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label for="id_session" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Nama Sesi (WAHA / Evolution)</label>
+                                            <input type="text" id="id_session" name="wa_session_name"
+                                                   value="{{ wa_cfg.wa_session_name|default:'' }}"
+                                                   placeholder="stiksam_pmb"
+                                                   class="input field-luxury input-sm w-full font-mono text-xs" />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label for="id_handoff" class="mb-1 block text-[11px] font-bold text-charcoal-muted">
+                                            Nomor Notifikasi Handoff <span class="font-normal">(opsional)</span>
+                                        </label>
+                                        <input type="text" id="id_handoff" name="handoff_notify_number"
+                                               value="{{ wa_cfg.handoff_notify_number|default:'' }}"
+                                               placeholder="08123456789"
+                                               class="input field-luxury input-sm w-full font-mono text-xs" />
+                                    </div>
+                                </div>
+
+                                <div class="space-y-3">
+                                    <div>
+                                        <label for="id_flowise_url" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Flowise API URL</label>
+                                        <input type="url" id="id_flowise_url" name="flowise_api_url"
+                                               value="{{ wa_cfg.flowise_api_url|default:'https://flowise.mustdhiya.com' }}"
+                                               placeholder="https://flowise.mustdhiya.com"
+                                               class="input field-luxury input-sm w-full font-mono text-xs" />
+                                    </div>
+
+                                    <div>
+                                        <label for="id_chatflow" class="mb-1 block text-[11px] font-bold text-charcoal-muted">Flowise Chatflow ID</label>
+                                        <input type="text" id="id_chatflow" name="flowise_chatflow_id"
+                                               value="{{ wa_cfg.flowise_chatflow_id|default:'' }}"
+                                               placeholder="pmb-stiksam-2026 (UUID / slug)"
+                                               class="input field-luxury input-sm w-full font-mono text-xs" />
+                                    </div>
+
+                                    <label class="flex items-center gap-2 rounded-xl border border-sage/30 bg-sage-light/40 p-2.5">
+                                        <input type="checkbox" name="is_ai_active"
+                                               class="toggle toggle-sm toggle-sage"
+                                               {% if wa_cfg %}{% if wa_cfg.is_ai_active %}checked{% endif %}{% else %}checked{% endif %} />
+                                        <span class="text-xs font-bold text-sage">Aktifkan AI CS untuk tenant ini</span>
+                                    </label>
+
+                                    {% if wa_cfg and wa_cfg.wa_link %}
+                                    <div class="rounded-xl border border-sand-300 bg-white/70 p-2.5">
+                                        <p class="mb-1 text-[11px] font-bold text-charcoal-muted">Link WA Siap Pakai</p>
+                                        <div class="flex items-center gap-2">
+                                            <code class="min-w-0 flex-1 truncate rounded-lg bg-sand-100 px-2 py-1 font-mono text-[11px] text-charcoal">{{ wa_cfg.wa_link }}</code>
+                                            <button type="button" class="btn btn-xs btn-charcoal-luxury shrink-0" data-action="copy-wa-link" data-wa-link="{{ wa_cfg.wa_link }}">
+                                                <i data-lucide="copy" class="h-3 w-3"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                </div>
+
+                                <div class="sm:col-span-2 flex flex-wrap items-center gap-2">
+                                    <button type="submit" class="btn btn-sm btn-charcoal-luxury gap-1.5 px-4 text-xs">
+                                        <i data-lucide="save" class="h-3.5 w-3.5 text-sage"></i>
+                                        Simpan Konfigurasi
+                                    </button>
+                                    <p class="text-[11px] text-charcoal-subtle">
+                                        Hanya <span class="font-bold">SPOC_ADMIN / TECH_LEAD</span> atau <span class="font-bold">OWNER</span> tenant terkait yang dapat menyimpan.
+                                    </p>
+                                </div>
+                            </form>
+
+                            <details class="mt-3 rounded-xl border border-sand-300/80 bg-white/75 p-3 text-xs">
+                                <summary class="flex cursor-pointer items-center justify-between font-bold text-charcoal">
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <i data-lucide="smartphone" class="h-3.5 w-3.5 text-sage"></i>
+                                        Panduan Pindah / Ganti Nomor WAHA (mis. ke CS Resmi 081549511628)
+                                    </span>
+                                    <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-charcoal-subtle"></i>
+                                </summary>
+                                <ol class="mt-2.5 list-decimal space-y-1 pl-5 text-[11px] leading-relaxed text-charcoal-muted">
+                                    <li>Perbarui field <strong>Nomor WA CS</strong> di atas menjadi nomor resmi lalu klik <strong>Simpan Konfigurasi</strong>.</li>
+                                    <li>Di terminal VPS atau dashboard WAHA (<span class="font-mono">https://wa.mustdhiya.com</span>), logout/restart sesi <span class="font-mono">{{ wa_cfg.wa_session_name|default:active_tenant.slug }}</span> bila sebelumnya terhubung ke nomor uji.</li>
+                                    <li>Jalankan <code class="rounded bg-sand-100 px-1.5 py-0.5 font-mono text-[10px]">python manage.py setup_wa_tenant {{ active_tenant.slug }}</code> atau pindai ulang QR Code dari menu <strong>Linked Devices</strong>.</li>
+                                </ol>
+                            </details>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </details>
         </main>
 
         <footer class="px-3 pb-6 text-center text-[11px] text-charcoal-subtle sm:px-6">
@@ -575,56 +562,8 @@
         </footer>
     </div>
 
-    <!-- ================================================================== -->
-    <!-- SIDEBAR NAVIGATION                                                 -->
-    <!-- ================================================================== -->
-    <div class="drawer-side z-40">
-        <label for="dashboard-drawer" aria-label="Tutup menu" class="drawer-overlay"></label>
-        <aside class="flex min-h-full w-64 flex-col gap-5 border-r border-sand-300/60 bg-white/60 p-4 backdrop-blur-xl">
-            {% include "portal/partials/brand.html" with subtitle="Client Portal" %}
-
-            {% if is_internal %}
-            <form method="get" action="{% url 'portal:cs_wa_funnel' %}" class="space-y-1">
-                <label for="tenantSelect" class="eyebrow block px-1">Tenant</label>
-                <select id="tenantSelect" name="tenant" onchange="this.form.submit()" class="select select-bordered select-sm w-full rounded-xl bg-white/80 text-xs font-semibold">
-                    {% for t in accessible_tenants %}
-                    <option value="{{ t.slug }}" {% if t.id == active_tenant.id %}selected{% endif %}>{{ t.company_name }}</option>
-                    {% endfor %}
-                </select>
-            </form>
-            {% else %}
-            <div class="rounded-xl p-3 glass-recessed">
-                <p class="truncate text-xs font-semibold" title="{{ active_tenant.company_name }}">{{ active_tenant.company_name }}</p>
-                <p class="mt-0.5 text-[11px] text-charcoal-subtle">{{ active_tenant.package.name }}</p>
-            </div>
-            {% endif %}
-
-            <ul class="menu w-full gap-0.5 p-0 text-sm" id="sidebarMenu">
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#virtual-office" class="rounded-xl"><i data-lucide="monitor" class="h-4 w-4"></i>Virtual Office</a></li>
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#business-dna" class="rounded-xl"><i data-lucide="compass" class="h-4 w-4"></i>Panduan Bisnis</a></li>
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#overview" class="rounded-xl"><i data-lucide="layout-dashboard" class="h-4 w-4"></i>Overview</a></li>
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#tickets" class="rounded-xl"><i data-lucide="list-checks" class="h-4 w-4"></i>Tiket</a></li>
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#reports" class="rounded-xl"><i data-lucide="bar-chart-3" class="h-4 w-4"></i>Laporan</a></li>
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#knowledge" class="rounded-xl"><i data-lucide="database" class="h-4 w-4"></i>Knowledge Base</a></li>
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#omnichannel-cs" class="rounded-xl"><i data-lucide="messages-square" class="h-4 w-4"></i>Omnichannel CS</a></li>
-                <li><a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ active_tenant.slug }}" class="active rounded-xl !bg-charcoal !text-sand-50"><i data-lucide="filter" class="h-4 w-4 text-amber-300"></i>CS WA Funnel</a></li>
-                {% if user_role == 'SPOC_ADMIN' or user_role == 'OWNER' or user.is_superuser %}
-                <li><a href="{% url 'portal:socify_dashboard' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="sparkles" class="h-4 w-4 text-amber-700"></i>Socify SPOC</a></li>
-                <li><a href="{% url 'portal:feed_studio' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="layout-grid" class="h-4 w-4 text-sage"></i>AI Feed Studio</a></li>
-                {% endif %}
-                <li><a href="{% url 'portal:toolkit_dashboard' %}?tenant={{ active_tenant.slug }}" class="rounded-xl"><i data-lucide="radar" class="h-4 w-4 text-indigo-700"></i>Content Toolkit &amp; AdSpy</a></li>
-                {% if is_internal %}
-                <li><a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}#leads" class="rounded-xl"><i data-lucide="inbox" class="h-4 w-4"></i>Lead Masuk</a></li>
-                {% endif %}
-            </ul>
-
-            <div class="mt-auto border-t border-sand-200/80 pt-3">
-                <a href="{% url 'portal:landing' %}" class="btn btn-ghost btn-sm w-full justify-start gap-2 font-medium">
-                    <i data-lucide="globe" class="h-4 w-4"></i>Website
-                </a>
-            </div>
-        </aside>
-    </div>
+    {% url 'portal:cs_wa_funnel' as cswa_switch_url %}
+    {% include "portal/partials/owner_sidebar.html" with owner_nav_active="cs_wa" can_switch_tenant=is_internal switch_action_url=cswa_switch_url %}
 </div>
 
 <!-- ====================================================================== -->

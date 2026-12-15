@@ -1,0 +1,105 @@
+<!-- SIDEBAR TERPUSAT OWNER WORKSPACE (5 MENU MINIMALIS · 3 GRUP) -->
+<div class="drawer-side z-40" data-owner-sidebar="v2">
+    <label for="dashboard-drawer" aria-label="Tutup menu" class="drawer-overlay"></label>
+    <aside class="flex min-h-full w-64 flex-col gap-5 border-r border-sand-300/60 bg-white/60 p-4 backdrop-blur-xl">
+        {% include "portal/partials/brand.html" with subtitle="Client Portal" %}
+
+        {% if can_switch_tenant %}
+        <form method="get" action="{{ switch_action_url }}" class="space-y-1">
+            {% if switch_active_tab %}
+            <input type="hidden" name="tab" value="{{ switch_active_tab }}" />
+            {% endif %}
+            <label for="tenantSelect" class="eyebrow block px-1">Tenant</label>
+            <select id="tenantSelect" name="tenant" onchange="this.form.submit()" class="select select-bordered select-sm w-full rounded-xl bg-white/80 text-xs font-semibold">
+                {% for t in accessible_tenants %}
+                <option value="{{ t.slug }}" {% if t.id == active_tenant.id %}selected{% endif %}>{{ t.company_name }}</option>
+                {% endfor %}
+            </select>
+        </form>
+        {% else %}
+        <div class="rounded-xl p-3 glass-recessed">
+            <p class="truncate text-xs font-semibold text-charcoal" title="{{ active_tenant.company_name }}">{{ active_tenant.company_name }}</p>
+            <p class="mt-0.5 truncate text-[11px] text-charcoal-subtle">{{ active_tenant.package.name }} · SPOC {{ active_tenant.spoc_name }}</p>
+        </div>
+        {% endif %}
+
+        <nav class="space-y-4 text-sm" aria-label="Navigasi Workspace Owner">
+            <div>
+                <p class="mb-1 px-2 text-[10px] font-bold uppercase tracking-wider text-charcoal-subtle">Workspace</p>
+                <ul class="menu w-full gap-0.5 p-0" id="sidebarMenu">
+                    <li>
+                        <a href="{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}"
+                           class="rounded-xl {% if owner_nav_active == 'dashboard' %}active !bg-charcoal !text-sand-50 font-bold{% endif %}">
+                            <i data-lucide="layout-dashboard" class="h-4 w-4 {% if owner_nav_active == 'dashboard' %}text-amber-300{% endif %}"></i>
+                            <span>Beranda &amp; Tugas</span>
+                            {% if active_tasks_count %}
+                            <span class="badge badge-xs ml-auto border-0 {% if owner_nav_active == 'dashboard' %}bg-white/20 text-sand-50{% else %}bg-sand-200 text-charcoal{% endif %} font-mono">{{ active_tasks_count }}</span>
+                            {% endif %}
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{% url 'portal:cs_wa_funnel' %}?tenant={{ active_tenant.slug }}"
+                           class="rounded-xl {% if owner_nav_active == 'cs_wa' %}active !bg-charcoal !text-sand-50 font-bold{% endif %}">
+                            <i data-lucide="messages-square" class="h-4 w-4 {% if owner_nav_active == 'cs_wa' %}text-amber-300{% else %}text-sage{% endif %}"></i>
+                            <span>Prospek &amp; Chat WA</span>
+                            {% if wa_leads_summary and wa_leads_summary.perlu_di_up %}
+                            <span class="badge badge-xs ml-auto border-0 bg-amber-100 font-mono font-bold text-amber-900">{{ wa_leads_summary.perlu_di_up }}</span>
+                            {% endif %}
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <div>
+                <p class="mb-1 px-2 text-[10px] font-bold uppercase tracking-wider text-charcoal-subtle">Konten &amp; Riset</p>
+                <ul class="menu w-full gap-0.5 p-0">
+                    <li>
+                        <a href="{% url 'portal:feed_studio' %}?tenant={{ active_tenant.slug }}"
+                           class="rounded-xl {% if owner_nav_active == 'feed_studio' %}active !bg-charcoal !text-sand-50 font-bold{% endif %}">
+                            <i data-lucide="layout-grid" class="h-4 w-4 {% if owner_nav_active == 'feed_studio' %}text-amber-300{% else %}text-sage{% endif %}"></i>
+                            <span>AI Feed Studio</span>
+                            <span class="badge badge-xs ml-auto border-0 {% if owner_nav_active == 'feed_studio' %}bg-white/20 text-sand-50{% else %}bg-sage-light text-sage{% endif %} font-mono font-bold">3x3</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{% url 'portal:socify_dashboard' %}?tenant={{ active_tenant.slug }}"
+                           class="rounded-xl {% if owner_nav_active == 'research' %}active !bg-charcoal !text-sand-50 font-bold{% endif %}">
+                            <i data-lucide="sparkles" class="h-4 w-4 {% if owner_nav_active == 'research' %}text-amber-300{% else %}text-amber-700{% endif %}"></i>
+                            <span>Performa &amp; Riset</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <div>
+                <p class="mb-1 px-2 text-[10px] font-bold uppercase tracking-wider text-charcoal-subtle">Pengaturan</p>
+                <ul class="menu w-full gap-0.5 p-0">
+                    <li>
+                        <a href="{% if owner_nav_active == 'dashboard' %}#dna{% else %}{% url 'portal:dashboard' %}?tenant={{ active_tenant.slug }}&tab=dna{% endif %}"
+                           {% if owner_nav_active == 'dashboard' %}onclick="switchOwnerTab('dna'); return false;"{% endif %}
+                           data-owner-nav-dna
+                           class="rounded-xl {% if owner_nav_active == 'dna' %}active !bg-charcoal !text-sand-50 font-bold{% endif %}">
+                            <i data-lucide="compass" class="h-4 w-4 {% if owner_nav_active == 'dna' %}text-amber-300{% endif %}"></i>
+                            <span>Otak Bisnis &amp; KB</span>
+                            <span class="badge badge-xs ml-auto border-0 {% if active_tenant.is_onboarding_completed %}bg-sage-light text-sage{% else %}bg-amber-100 text-amber-900{% endif %} font-mono">{% if active_tenant.is_onboarding_completed %}ON{% else %}SET{% endif %}</span>
+                        </a>
+                    </li>
+                    {% if user_role == 'SUPER_ADMIN' or user.is_superuser %}
+                    <li>
+                        <a href="{% url 'portal:super_admin_dashboard' %}" class="rounded-xl">
+                            <i data-lucide="shield-check" class="h-4 w-4 text-sage"></i>
+                            <span>Konsol Super Admin</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </nav>
+
+        <div class="mt-auto border-t border-sand-200/80 pt-3">
+            <a href="{% url 'portal:landing' %}" class="btn btn-ghost btn-sm w-full justify-start gap-2 font-medium">
+                <i data-lucide="globe" class="h-4 w-4"></i>Website
+            </a>
+        </div>
+    </aside>
+</div>
