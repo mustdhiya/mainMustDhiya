@@ -92,8 +92,8 @@
 <!-- STICKY EXECUTIVE NAVBAR                                               -->
 <!-- ===================================================================== -->
 <div class="sticky top-3 z-40 mx-auto max-w-7xl px-3 sm:px-6">
-    <header class="navbar glass-navbar min-h-14 gap-2 rounded-2xl border border-sand-300/70 px-2.5 sm:px-5">
-        <div class="flex shrink-0 items-center gap-1.5">
+    <header class="glass-navbar flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-sand-300/75 px-3 py-2 sm:px-5">
+        <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <div class="dropdown lg:hidden">
                 <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" aria-label="Buka menu navigasi">
                     <i data-lucide="menu" class="h-5 w-5"></i>
@@ -120,17 +120,17 @@
             {% include "portal/partials/brand.html" with subtitle="DDaaS & AI Automation" %}
         </div>
 
-        <nav aria-label="Navigasi utama" class="hidden lg:flex">
-            <ul class="menu menu-horizontal gap-1 px-1 text-xs font-semibold text-charcoal-muted">
-                <li><a href="#divisi" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Divisi AI</a></li>
-                <li><a href="#paket" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Paket</a></li>
-                <li><a href="#bukti-pendapatan" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Bukti &amp; BRIDA</a></li>
-                <li><a href="#tentang" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Tim</a></li>
-                <li><a href="#faq" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">FAQ</a></li>
+        <nav aria-label="Navigasi utama" class="hidden flex-1 items-center justify-center lg:flex">
+            <ul class="flex items-center gap-1 text-xs font-semibold text-charcoal-muted">
+                <li><a href="#divisi" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors hover:bg-sand-100/80 hover:text-charcoal">Divisi AI</a></li>
+                <li><a href="#paket" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors hover:bg-sand-100/80 hover:text-charcoal">Paket</a></li>
+                <li><a href="#bukti-pendapatan" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors hover:bg-sand-100/80 hover:text-charcoal">Bukti &amp; BRIDA</a></li>
+                <li><a href="#tentang" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors hover:bg-sand-100/80 hover:text-charcoal">Tim</a></li>
+                <li><a href="#faq" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors hover:bg-sand-100/80 hover:text-charcoal">FAQ</a></li>
             </ul>
         </nav>
 
-        <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div class="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
             {% if user.is_authenticated %}
             <a href="{% url 'portal:dashboard' %}" class="btn btn-sm btn-charcoal-luxury gap-1.5 whitespace-nowrap px-3.5 text-xs">
                 <i data-lucide="layout-dashboard" class="h-3.5 w-3.5"></i><span>Buka Dashboard</span>
@@ -1466,21 +1466,82 @@
 <!-- ===================================================================== -->
 <!-- FOOTER                                                                -->
 <!-- ===================================================================== -->
-<footer class="border-t border-sand-300/80 bg-white/70 py-8 text-xs text-charcoal-muted">
-    <div class="mx-auto flex max-w-7xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div class="flex flex-wrap items-center gap-3">
-            {% include "portal/partials/brand.html" with subtitle="PT Mustdhiya Teknologi Indonesia" %}
-            <span class="hidden text-charcoal-muted md:inline">· NIB 1609260063203 · Binaan BRIDA Provinsi Kaltim &amp; FST UMKT</span>
+<footer class="mt-6 border-t border-sand-300/75 bg-[#FAF8F5]/90 backdrop-blur-md {% if can_edit_landing %}pb-24 pt-12{% else %}py-12{% endif %} text-xs text-charcoal-muted">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="grid gap-8 md:grid-cols-12 md:items-start">
+            <div class="space-y-3 md:col-span-5">
+                {% include "portal/partials/brand.html" with subtitle="PT Mustdhiya Teknologi Indonesia" %}
+                <p class="max-w-md leading-relaxed text-charcoal-muted">
+                    Digital Department as a Service (DDaaS) &amp; platform operasional AI untuk CS WhatsApp, konten kreatif, web, dan automasi bisnis.
+                </p>
+                <div class="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] font-semibold text-charcoal">
+                    <span class="inline-flex items-center gap-1.5 rounded-full border border-sand-300/80 bg-white/85 px-2.5 py-1">
+                        <i data-lucide="shield-check" class="h-3 w-3 text-sage"></i>
+                        <span>NIB 1609260063203</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 rounded-full border border-sand-300/80 bg-white/85 px-2.5 py-1">
+                        <i data-lucide="award" class="h-3 w-3 text-sage"></i>
+                        <span>Rekomendasi BRIDA Kaltim</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 rounded-full border border-sand-300/80 bg-white/85 px-2.5 py-1">
+                        <i data-lucide="graduation-cap" class="h-3 w-3 text-sand-700"></i>
+                        <span>Inkubasi FST UMKT</span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-6 md:col-span-4">
+                <div class="space-y-2.5">
+                    <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-charcoal-subtle">Navigasi</p>
+                    <ul class="space-y-2 font-semibold text-charcoal-muted">
+                        <li><a href="#divisi" class="transition-colors hover:text-charcoal">Divisi AI</a></li>
+                        <li><a href="#paket" class="transition-colors hover:text-charcoal">Paket Retainer</a></li>
+                        <li><a href="#bukti-pendapatan" class="transition-colors hover:text-charcoal">Bukti &amp; BRIDA</a></li>
+                        <li><a href="#tentang" class="transition-colors hover:text-charcoal">Tim</a></li>
+                        <li><a href="#faq" class="transition-colors hover:text-charcoal">FAQ</a></li>
+                    </ul>
+                </div>
+                <div class="space-y-2.5">
+                    <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-charcoal-subtle">Transparansi</p>
+                    <ul class="space-y-2 font-semibold text-charcoal-muted">
+                        <li><a href="{% url 'portal:proof_portfolio' %}" class="transition-colors hover:text-charcoal">Portofolio &amp; Bukti TF</a></li>
+                        <li><a href="#rekomendasi-brida" class="transition-colors hover:text-charcoal">Surat BRIDA Kaltim</a></li>
+                        <li><a href="#kalkulator" class="transition-colors hover:text-charcoal">Kalkulator TCO</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="space-y-3 md:col-span-3">
+                <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-charcoal-subtle">Akses Portal</p>
+                <div class="flex flex-col items-start gap-2 font-semibold text-charcoal-muted">
+                    {% if user.is_authenticated %}
+                    <a href="{% url 'portal:dashboard' %}" class="inline-flex items-center gap-1.5 text-charcoal transition-colors hover:text-sage">
+                        <i data-lucide="layout-dashboard" class="h-3.5 w-3.5 text-sage"></i>
+                        <span>Buka Dashboard</span>
+                    </a>
+                    {% else %}
+                    <a href="{% url 'portal:login' %}" class="inline-flex items-center gap-1.5 transition-colors hover:text-charcoal">
+                        <i data-lucide="log-in" class="h-3.5 w-3.5 text-sand-700"></i>
+                        <span>Login Portal Klien</span>
+                    </a>
+                    {% if IS_DEMO_MODE %}
+                    <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="inline-flex items-center gap-1.5 transition-colors hover:text-charcoal">
+                        <i data-lucide="play-circle" class="h-3.5 w-3.5 text-sage"></i>
+                        <span>Live Demo Portal</span>
+                    </a>
+                    {% endif %}
+                    {% endif %}
+                    <button type="button" onclick="openAuditModal('FREE_AUDIT', 'PILOT')" class="btn btn-sm btn-warm-glow mt-1 whitespace-nowrap px-3.5 text-xs font-bold">
+                        <i data-lucide="sparkles" class="h-3.5 w-3.5 text-amber-800"></i>
+                        <span>Free Audit CS WA</span>
+                    </button>
+                </div>
+            </div>
         </div>
-        <div class="flex flex-wrap items-center gap-4 font-semibold text-charcoal-muted">
-            <a href="{% url 'portal:proof_portfolio' %}" class="transition-colors hover:text-charcoal">Portofolio &amp; Bukti TF</a>
-            {% if IS_DEMO_MODE %}
-            <a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="transition-colors hover:text-charcoal">Demo Owner Klinik</a>
-            <a href="{% url 'portal:demo_login' 'drg_maya' %}" class="transition-colors hover:text-charcoal">Demo Multi-Cabang</a>
-            <a href="{% url 'portal:demo_login' 'fitri_spoc' %}" class="transition-colors hover:text-charcoal">Demo Admin SPOC</a>
-            {% endif %}
-            <a href="{% url 'portal:login' %}" class="transition-colors hover:text-charcoal">Login Portal</a>
-            <a href="/api/v1/packages/" class="font-mono transition-colors hover:text-charcoal">REST API</a>
+
+        <div class="mt-10 flex flex-col items-start justify-between gap-2 border-t border-sand-200/90 pt-5 text-[11px] text-charcoal-subtle sm:flex-row sm:items-center">
+            <p>&copy; PT Mustdhiya Teknologi Indonesia &middot; Samarinda, Kalimantan Timur</p>
+            <p>Digital Department as a Service (DDaaS) &middot; AI Operating Platform</p>
         </div>
     </div>
 </footer>

@@ -29,22 +29,22 @@
 
 {% block content %}
 <!-- FLOATING NAVBAR -->
-<div class="sticky top-0 z-50 px-3 pt-3 sm:px-6">
-    <header class="navbar glass-navbar mx-auto max-w-7xl rounded-full px-3 sm:px-5">
-        <div class="flex min-w-0 flex-1 items-center gap-2">
+<div class="sticky top-3 z-50 mx-auto max-w-7xl px-3 sm:px-6">
+    <header class="glass-navbar flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-sand-300/75 px-3 py-2 sm:px-5">
+        <div class="flex shrink-0 items-center gap-2">
             {% include "portal/partials/brand.html" with subtitle="Transparansi Pendapatan &amp; Portofolio" %}
         </div>
 
-        <nav aria-label="Navigasi halaman portofolio" class="hidden lg:flex">
-            <ul class="menu menu-horizontal gap-1 px-1 text-xs font-semibold text-charcoal-muted">
-                <li><a href="{% url 'portal:landing' %}" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Beranda</a></li>
-                <li><a href="#ringkasan-penghasilan" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Total Penghasilan</a></li>
-                <li><a href="#ledger-proyek" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Ledger Struk</a></li>
-                <li><a href="#galeri-bukti" class="whitespace-nowrap rounded-full px-3 hover:bg-sand-100/80 hover:text-charcoal">Galeri Bukti &amp; Porto</a></li>
+        <nav aria-label="Navigasi halaman portofolio" class="hidden flex-1 items-center justify-center lg:flex">
+            <ul class="flex items-center gap-1 text-xs font-semibold text-charcoal-muted">
+                <li><a href="{% url 'portal:landing' %}" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors hover:bg-sand-100/80 hover:text-charcoal">Beranda</a></li>
+                <li><a href="#ringkasan-penghasilan" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors hover:bg-sand-100/80 hover:text-charcoal">Total Penghasilan</a></li>
+                <li><a href="#ledger-proyek" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors hover:bg-sand-100/80 hover:text-charcoal">Ledger Struk</a></li>
+                <li><a href="#galeri-bukti" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors hover:bg-sand-100/80 hover:text-charcoal">Galeri Bukti &amp; Porto</a></li>
             </ul>
         </nav>
 
-        <div class="flex shrink-0 items-center gap-2">
+        <div class="flex shrink-0 items-center justify-end gap-2">
             <a href="{% url 'portal:landing' %}" class="btn btn-sm rounded-full border border-sand-300 bg-white/90 px-3 text-xs font-semibold text-charcoal hover:bg-white">
                 <i data-lucide="arrow-left" class="h-3.5 w-3.5"></i>
                 <span class="hidden sm:inline">Kembali ke Beranda</span>
@@ -655,6 +655,60 @@
         </div>
     </section>
 </main>
+
+<!-- FOOTER -->
+<footer class="border-t border-sand-300/75 bg-[#FAF8F5]/90 py-10 text-xs text-charcoal-muted backdrop-blur-md">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="grid gap-8 md:grid-cols-12 md:items-start">
+            <div class="space-y-3 md:col-span-6">
+                {% include "portal/partials/brand.html" with subtitle="PT Mustdhiya Teknologi Indonesia" %}
+                <p class="max-w-md leading-relaxed text-charcoal-muted">
+                    Transparansi portofolio, rekam jejak proyek, dan bukti transfer resmi operasional Must Dhiya Technology.
+                </p>
+                <div class="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] font-semibold text-charcoal">
+                    <span class="inline-flex items-center gap-1.5 rounded-full border border-sand-300/80 bg-white/85 px-2.5 py-1">
+                        <i data-lucide="shield-check" class="h-3 w-3 text-sage"></i>
+                        <span>NIB 1609260063203</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 rounded-full border border-sand-300/80 bg-white/85 px-2.5 py-1">
+                        <i data-lucide="award" class="h-3 w-3 text-sage"></i>
+                        <span>Rekomendasi BRIDA Kaltim</span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-6 md:col-span-6 md:justify-end">
+                <div class="space-y-2.5">
+                    <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-charcoal-subtle">Navigasi</p>
+                    <ul class="space-y-2 font-semibold text-charcoal-muted">
+                        <li><a href="{% url 'portal:landing' %}" class="transition-colors hover:text-charcoal">Beranda</a></li>
+                        <li><a href="{% url 'portal:landing' %}#paket" class="transition-colors hover:text-charcoal">Paket DDaaS</a></li>
+                        <li><a href="#ringkasan-penghasilan" class="transition-colors hover:text-charcoal">Total Penghasilan</a></li>
+                        <li><a href="#galeri-bukti" class="transition-colors hover:text-charcoal">Galeri Bukti &amp; Porto</a></li>
+                    </ul>
+                </div>
+                <div class="space-y-2.5">
+                    <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-charcoal-subtle">Akses Portal</p>
+                    <ul class="space-y-2 font-semibold text-charcoal-muted">
+                        {% if user.is_authenticated %}
+                        <li><a href="{% url 'portal:dashboard' %}" class="inline-flex items-center gap-1.5 text-charcoal transition-colors hover:text-sage"><i data-lucide="layout-dashboard" class="h-3.5 w-3.5 text-sage"></i><span>Buka Dashboard</span></a></li>
+                        {% else %}
+                        <li><a href="{% url 'portal:login' %}" class="inline-flex items-center gap-1.5 transition-colors hover:text-charcoal"><i data-lucide="log-in" class="h-3.5 w-3.5 text-sand-700"></i><span>Login Portal Klien</span></a></li>
+                        {% if IS_DEMO_MODE %}
+                        <li><a href="{% url 'portal:demo_login' 'dr_hendra' %}" class="inline-flex items-center gap-1.5 transition-colors hover:text-charcoal"><i data-lucide="play-circle" class="h-3.5 w-3.5 text-sage"></i><span>Live Demo Portal</span></a></li>
+                        {% endif %}
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-8 flex flex-col items-start justify-between gap-2 border-t border-sand-200/90 pt-5 text-[11px] text-charcoal-subtle sm:flex-row sm:items-center">
+            <p>&copy; PT Mustdhiya Teknologi Indonesia &middot; Samarinda, Kalimantan Timur</p>
+            <p>Digital Department as a Service (DDaaS) &middot; AI Operating Platform</p>
+        </div>
+    </div>
+</footer>
 
 <!-- LIGHTBOX MODAL (Supports both Images and PDF Documents) -->
 <dialog id="proofLightboxModal" class="modal modal-bottom sm:modal-middle">
