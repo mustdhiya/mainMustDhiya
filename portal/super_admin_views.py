@@ -5,12 +5,14 @@ Super Admin Dashboard & API Token Manager
 - /dashboard/super-admin/tokens/ — daftar & buat API token untuk semua role
 - /dashboard/super-admin/tokens/create/ — POST buat token
 """
+import csv
 import uuid as _uuid
 from collections import Counter, defaultdict
 from datetime import timedelta
 
 from django.contrib import messages as _flash
 from django.contrib.auth.models import User as DjangoUser
+from django.http import HttpResponse
 from django.urls import reverse as _reverse_url
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -218,11 +220,38 @@ def _build_super_admin_analytics(scope_tenants: list[Tenant], all_tenants: list[
     return lead_counts, analytics_payload, tenant_perf
 
 
+def _filter_recent_leads(scope_ids, selected_tenant, lead_status_filter, lead_search_q):
+    if not scope_ids:
+        return [], 'ALL'
+    leads_qs = WhatsAppLead.objects.filter(
+        Q(tenant__id__in=scope_ids) | (Q(tenant__isnull=True) if not selected_tenant else Q(pk__in=[]))
+    ).select_related('tenant')
+    normalized_filter = lead_status_filter
+    if lead_status_filter == 'PERLU_DI_UP':
+        leads_qs = leads_qs.filter(handoff_status='PERLU_DI_UP')
+    elif lead_status_filter == 'ADMIN_CONFIRMED':
+        leads_qs = leads_qs.filter(admin_chat_confirmed=True)
+    elif lead_status_filter == 'BOT_PAUSED':
+        leads_qs = leads_qs.filter(is_ai_paused=True)
+    elif lead_status_filter in ('MENJAWAB', 'TERTARIK', 'SANGAT_TERTARIK', 'CLOSING'):
+        leads_qs = leads_qs.filter(funnel_status=lead_status_filter)
+    else:
+        normalized_filter = 'ALL'
+
+    if lead_search_q:
+        leads_qs = leads_qs.filter(
+            Q(display_name__icontains=lead_search_q)
+            | Q(phone_number__icontains=lead_search_q)
+            | Q(tenant__company_name__icontains=lead_search_q)
+        )
+    return list(leads_qs.order_by('-updated_at', '-id')[:100]), normalized_filter
+
+
 @login_required(login_url='/login/')
 def super_admin_dashboard_view(request):
     """
     Dashboard Super Admin: semua prospek lintas tenant + analisis visual +
-    manajemen akun & owner bisnis + kuota + bonus limit + billing/invoice.
+    manajemen akun & owner bisnis + kuota + bonus limit + keuangan/divisi + billing/invoice.
     """
     _guard_super_admin(request)
 
@@ -231,49 +260,32 @@ def super_admin_dashboard_view(request):
     selected_tenant_slug = (request.GET.get('tenant') or '').strip()
     lead_status_filter = (request.GET.get('lead_status') or 'ALL').strip().upper()
     lead_search_q = (request.GET.get('q') or '').strip()
+    active_tab = (request.GET.get('tab') or 'analytics').strip().lower()
+    if active_tab not in ('analytics', 'tenants', 'leads', 'finance'):
+        active_tab = 'analytics'
 
-    tenants = list(
-        Tenant.objects.filter(is_active=True)
+    all_tenants_manage = list(
+        Tenant.objects.all()
         .select_related('package')
         .prefetch_related('quotas', 'omnichannel_configs')
-        .order_by('company_name')
+        .order_by('-is_active', 'company_name')
     )
+    tenants = [t for t in all_tenants_manage if t.is_active]
+
     selected_tenant = None
     if selected_tenant_slug and selected_tenant_slug.lower() != 'all':
         selected_tenant = next((t for t in tenants if t.slug == selected_tenant_slug), None)
     scope_tenants = [selected_tenant] if selected_tenant else tenants
     scope_ids = [t.id for t in scope_tenants]
 
-    lead_counts, analytics_payload, tenant_perf = _build_super_admin_analytics(scope_tenants, tenants)
+    lead_counts, analytics_payload, tenant_perf = _build_super_admin_analytics(scope_tenants, all_tenants_manage)
     perf_by_slug = {item['slug']: item for item in tenant_perf}
-    for t in tenants:
+    for t in all_tenants_manage:
         t.sa_perf = perf_by_slug.get(t.slug, {})
 
-    # Semua prospek WA (terfilter tenant / status / pencarian, limit 100 terbaru)
-    if scope_ids:
-        leads_qs = WhatsAppLead.objects.filter(
-            Q(tenant__id__in=scope_ids) | (Q(tenant__isnull=True) if not selected_tenant else Q(pk__in=[]))
-        ).select_related('tenant')
-        if lead_status_filter == 'PERLU_DI_UP':
-            leads_qs = leads_qs.filter(handoff_status='PERLU_DI_UP')
-        elif lead_status_filter == 'ADMIN_CONFIRMED':
-            leads_qs = leads_qs.filter(admin_chat_confirmed=True)
-        elif lead_status_filter == 'BOT_PAUSED':
-            leads_qs = leads_qs.filter(is_ai_paused=True)
-        elif lead_status_filter in ('MENJAWAB', 'TERTARIK', 'SANGAT_TERTARIK', 'CLOSING'):
-            leads_qs = leads_qs.filter(funnel_status=lead_status_filter)
-        else:
-            lead_status_filter = 'ALL'
-
-        if lead_search_q:
-            leads_qs = leads_qs.filter(
-                Q(display_name__icontains=lead_search_q)
-                | Q(phone_number__icontains=lead_search_q)
-                | Q(tenant__company_name__icontains=lead_search_q)
-            )
-        recent_leads = list(leads_qs.order_by('-updated_at', '-id')[:100])
-    else:
-        recent_leads = []
+    recent_leads, lead_status_filter = _filter_recent_leads(
+        scope_ids, selected_tenant, lead_status_filter, lead_search_q,
+    )
 
     # Semua akun & owner bisnis + lead masuk website (Free Audit / Paid Pilot)
     accounts = list(
@@ -302,6 +314,51 @@ def super_admin_dashboard_view(request):
         'count': len(billing_records),
     }
 
+    # Analitik Keuangan & Bagi Hasil (RevenueConfig)
+    rev_cfg, _ = RevenueConfig.objects.get_or_create(
+        pk=1, defaults={'platform_share_pct': 50, 'co_cost_pct': 25},
+    )
+    estimated_mrr = sum(int(t.package.monthly_price or 0) for t in tenants if t.package)
+    basis_revenue = total_monthly if total_monthly > 0 else estimated_mrr
+    revenue_basis_label = 'Omzet Tercatat' if total_monthly > 0 else 'Estimasi Retainer Aktif'
+    cogs_amount = int(round(basis_revenue * (int(rev_cfg.co_cost_pct or 0) / 100.0)))
+    net_profit = max(0, basis_revenue - cogs_amount)
+    platform_amount = int(round(net_profit * (int(rev_cfg.platform_share_pct or 50) / 100.0)))
+    owner_amount = max(0, net_profit - platform_amount)
+    finance_summary = {
+        'estimated_mrr': estimated_mrr,
+        'actual_monthly_rev': total_monthly,
+        'basis_revenue': basis_revenue,
+        'revenue_basis_label': revenue_basis_label,
+        'cogs_amount': cogs_amount,
+        'net_profit': net_profit,
+        'platform_amount': platform_amount,
+        'owner_amount': owner_amount,
+        'platform_share_pct': int(rev_cfg.platform_share_pct),
+        'owner_share_pct': rev_cfg.owner_share_pct,
+        'co_cost_pct': int(rev_cfg.co_cost_pct),
+    }
+    analytics_payload['finance'] = {
+        'labels': ['COGS Produksi', 'Porsi Platform PT MDT', 'Porsi Owner / Partner'],
+        'values': [cogs_amount, platform_amount, owner_amount],
+    }
+
+    # Tim & 5 Divisi Operasional (DivisionAssignment)
+    division_assignments = list(
+        DivisionAssignment.objects.select_related('user', 'user__profile')
+        .order_by('-active', 'division', 'user__username')
+    )
+    div_active_counts = Counter(a.division for a in division_assignments if a.active)
+    division_summary = [
+        {
+            'code': code,
+            'label': label,
+            'active_count': div_active_counts.get(code, 0),
+        }
+        for code, label in DivisionAssignment.DIVISION_CHOICES
+    ]
+    all_users = list(DjangoUser.objects.select_related('profile').order_by('username'))
+
     now_local = timezone.localtime(timezone.now())
     id_months = [
         'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -312,14 +369,17 @@ def super_admin_dashboard_view(request):
 
     context = {
         'tenants': tenants,
+        'all_tenants_manage': all_tenants_manage,
         'selected_tenant': selected_tenant,
         'selected_tenant_slug': selected_tenant.slug if selected_tenant else 'all',
+        'active_tab': active_tab,
         'lead_status_filter': lead_status_filter,
         'lead_search_q': lead_search_q,
         'lead_counts': lead_counts,
         'analytics_payload': analytics_payload,
         'recent_leads': recent_leads,
         'accounts': accounts,
+        'all_users': all_users,
         'role_choices': UserProfile.ROLE_CHOICES,
         'website_leads': website_leads,
         'website_leads_total': website_leads_total,
@@ -327,6 +387,11 @@ def super_admin_dashboard_view(request):
         'packages': packages,
         'billing_records': billing_records,
         'billing_totals': billing_totals,
+        'rev_cfg': rev_cfg,
+        'finance_summary': finance_summary,
+        'division_assignments': division_assignments,
+        'division_summary': division_summary,
+        'division_choices': DivisionAssignment.DIVISION_CHOICES,
         'default_billing_period': default_billing_period,
         'new_account_creds': new_account_creds,
         'user_role': get_user_role(request.user),
@@ -721,3 +786,160 @@ def toggle_api_token_view(request, token_id: int):
     state_label = 'diaktifkan kembali' if token.is_active else 'dinonaktifkan (revoked)'
     _flash.success(request, f'Token "{token.label}" berhasil {state_label}.')
     return redirect('portal:super_admin_tokens')
+
+
+@login_required(login_url='/login/')
+@require_POST
+def update_tenant_view(request, tenant_id: _uuid.UUID):
+    """POST — Super Admin memperbarui profil bisnis, paket langganan, atau status aktif tenant."""
+    _guard_super_admin(request)
+    tenant = get_object_or_404(Tenant, id=tenant_id)
+
+    company_name = (request.POST.get('company_name') or '').strip()[:150]
+    industry_type = (request.POST.get('industry_type') or '').strip()[:100]
+    wa_number = (request.POST.get('whatsapp_business_number') or '').strip()[:30]
+    spoc_name = (request.POST.get('spoc_name') or '').strip()[:100]
+    package_code = (request.POST.get('package_code') or '').strip().upper()
+    is_active_flag = str(request.POST.get('is_active') or '').strip().lower() in ('on', '1', 'true', 'yes')
+    sync_quota_flag = str(request.POST.get('sync_quota') or '').strip().lower() in ('on', '1', 'true', 'yes')
+
+    if company_name:
+        tenant.company_name = company_name
+    if industry_type:
+        tenant.industry_type = industry_type
+    if wa_number:
+        tenant.whatsapp_business_number = wa_number
+    if spoc_name:
+        tenant.spoc_name = spoc_name
+    tenant.is_active = is_active_flag
+
+    new_package = SubscriptionPackage.objects.filter(code=package_code).first() if package_code else None
+    if new_package is not None:
+        tenant.package = new_package
+    tenant.save()
+
+    if sync_quota_flag and tenant.package is not None:
+        quota = UsageQuota.objects.filter(tenant=tenant, is_current=True).first()
+        if quota is not None:
+            quota.poster_total = int(getattr(tenant.package, 'poster_quota', quota.poster_total) or quota.poster_total)
+            quota.video_total = int(getattr(tenant.package, 'video_quota', quota.video_total) or quota.video_total)
+            quota.automation_total = int(getattr(tenant.package, 'automation_quota', quota.automation_total) or quota.automation_total)
+            quota.save(update_fields=['poster_total', 'video_total', 'automation_total'])
+
+    _flash.success(request, f'Pengaturan bisnis "{tenant.company_name}" berhasil diperbarui.')
+    return redirect(f'{_reverse_url("portal:super_admin_dashboard")}?tab=tenants')
+
+
+@login_required(login_url='/login/')
+@require_POST
+def save_revenue_config_view(request):
+    """POST — Super Admin menyimpan konfigurasi pembagian omzet & COGS (RevenueConfig)."""
+    _guard_super_admin(request)
+
+    def _clamp_pct(val, lo, hi, default):
+        try:
+            num = int(str(val or '').strip())
+            return max(lo, min(hi, num))
+        except (TypeError, ValueError):
+            return default
+
+    platform_pct = _clamp_pct(request.POST.get('platform_share_pct'), 0, 50, 50)
+    cogs_pct = _clamp_pct(request.POST.get('co_cost_pct'), 0, 90, 25)
+    notes = (request.POST.get('notes') or '').strip()[:300]
+
+    cfg, _ = RevenueConfig.objects.get_or_create(pk=1)
+    cfg.platform_share_pct = platform_pct
+    cfg.co_cost_pct = cogs_pct
+    cfg.notes = notes
+    cfg.updated_by = request.user
+    cfg.save()
+
+    _flash.success(
+        request,
+        f'Konfigurasi keuangan diperbarui (Platform {cfg.platform_share_pct}% / Owner {cfg.owner_share_pct}% / COGS {cfg.co_cost_pct}%).',
+    )
+    return redirect(f'{_reverse_url("portal:super_admin_dashboard")}?tab=finance')
+
+
+@login_required(login_url='/login/')
+@require_POST
+def assign_division_view(request):
+    """POST — Menempatkan personel ke salah satu dari 5 divisi operasional MDT."""
+    _guard_super_admin(request)
+    user_id = (request.POST.get('user_id') or '').strip()
+    division = (request.POST.get('division') or '').strip().upper()
+    role_label = (request.POST.get('role_label') or '').strip()[:120]
+    note = (request.POST.get('note') or '').strip()[:300]
+
+    if division not in dict(DivisionAssignment.DIVISION_CHOICES):
+        _flash.error(request, 'Pilihan divisi tidak valid.')
+        return redirect(f'{_reverse_url("portal:super_admin_dashboard")}?tab=finance')
+
+    target_user = get_object_or_404(DjangoUser, pk=user_id)
+    DivisionAssignment.objects.update_or_create(
+        user=target_user,
+        division=division,
+        defaults={
+            'role_label': role_label,
+            'note': note,
+            'active': True,
+        },
+    )
+    _flash.success(request, f'{target_user.username} ditugaskan ke divisi {dict(DivisionAssignment.DIVISION_CHOICES)[division]}.')
+    return redirect(f'{_reverse_url("portal:super_admin_dashboard")}?tab=finance')
+
+
+@login_required(login_url='/login/')
+@require_POST
+def toggle_division_assignment_view(request, assignment_id: int):
+    """POST — Mengaktifkan atau menonaktifkan penugasan personel di divisi."""
+    _guard_super_admin(request)
+    assignment = get_object_or_404(DivisionAssignment, pk=assignment_id)
+    assignment.active = not assignment.active
+    assignment.save(update_fields=['active'])
+    state_label = 'diaktifkan' if assignment.active else 'dinonaktifkan'
+    _flash.success(request, f'Penugasan {assignment.user.username} ({assignment.get_division_display()}) {state_label}.')
+    return redirect(f'{_reverse_url("portal:super_admin_dashboard")}?tab=finance')
+
+
+@login_required(login_url='/login/')
+def export_super_admin_leads_csv_view(request):
+    """GET — Ekspor prospek WA lintas tenant ke file CSV sesuai filter aktif."""
+    _guard_super_admin(request)
+    selected_tenant_slug = (request.GET.get('tenant') or '').strip()
+    lead_status_filter = (request.GET.get('lead_status') or 'ALL').strip().upper()
+    lead_search_q = (request.GET.get('q') or '').strip()
+
+    tenants = list(Tenant.objects.filter(is_active=True).order_by('company_name'))
+    selected_tenant = None
+    if selected_tenant_slug and selected_tenant_slug.lower() != 'all':
+        selected_tenant = next((t for t in tenants if t.slug == selected_tenant_slug), None)
+    scope_tenants = [selected_tenant] if selected_tenant else tenants
+    scope_ids = [t.id for t in scope_tenants]
+
+    leads, _ = _filter_recent_leads(scope_ids, selected_tenant, lead_status_filter, lead_search_q)
+
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = 'attachment; filename="prospek_mustdhiya_lintas_tenant.csv"'
+    response.write('\ufeff')
+    writer = csv.writer(response)
+    writer.writerow([
+        'Tenant', 'Slug', 'Nama', 'Nomor WA', 'Channel', 'Status Funnel',
+        'Handoff', 'Confidence', 'FRT (detik)', 'Minta Admin', 'Bot Dijeda', 'Updated',
+    ])
+    for lead in leads:
+        writer.writerow([
+            lead.tenant.company_name if lead.tenant else '-',
+            lead.tenant.slug if lead.tenant else '-',
+            lead.display_name or '-',
+            lead.phone_number,
+            lead.source_channel_display,
+            lead.get_funnel_status_display(),
+            lead.get_handoff_status_display(),
+            f'{lead.confidence_score:.2f}',
+            lead.first_response_time_sec if lead.first_response_time_sec is not None else '-',
+            'Ya' if lead.admin_chat_confirmed else 'Tidak',
+            'Ya' if lead.is_ai_paused else 'Tidak',
+            timezone.localtime(lead.updated_at).strftime('%Y-%m-%d %H:%M'),
+        ])
+    return response

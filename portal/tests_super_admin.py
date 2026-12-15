@@ -265,3 +265,107 @@ class SuperAdminAccountAndVisualAnalyticsTests(TestCase):
         self.client.post(f'/dashboard/super-admin/accounts/{sa.id}/toggle/')
         sa.refresh_from_db()
         self.assertTrue(sa.is_active)
+
+
+class SuperAdminOptimizedConsoleTests(TestCase):
+    def test_4_tabs_edit_tenant_finance_split_and_zero_emoji(self):
+        import re
+        sa, _ = _make_users()
+        self.client.force_login(sa)
+        resp = self.client.get('/dashboard/super-admin/?tab=finance')
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        for marker in (
+            'data-sa-tab="analytics"',
+            'data-sa-tab="tenants"',
+            'data-sa-tab="leads"',
+            'data-sa-tab="finance"',
+            'id="editTenantModal"',
+            'id="chartFinanceSplit"',
+            'Tim &amp; 5 Divisi Operasional',
+            'Export CSV',
+            'Jadikan Tenant',
+        ):
+            self.assertIn(marker, html)
+
+        emoji_re = re.compile(
+            '[\U0001F300-\U0001FAFF\U00002702-\U000027B0\U000024C2-\U0001F251]+',
+            flags=re.UNICODE,
+        )
+        self.assertIsNone(emoji_re.search(html))
+
+    def test_update_tenant_revenue_config_division_and_csv_export(self):
+        from portal.models import DivisionAssignment, RevenueConfig, WhatsAppLead
+        from portal.seed_data_packages import seed_subscription_packages
+
+        seed_subscription_packages()
+        sa, owner = _make_users()
+        tenant = owner.profile.tenant
+        UsageQuota.objects.get_or_create(
+            tenant=tenant, is_current=True, defaults={'period_month': 'Desember 2026', 'poster_total': 10}
+        )
+        WhatsAppLead.objects.create(
+            tenant=tenant,
+            phone_number='6281234567890',
+            display_name='Prospek CSV Uji',
+            funnel_status='TERTARIK',
+        )
+
+        # OWNER blocked on all new endpoints (403)
+        self.client.force_login(owner)
+        self.assertEqual(self.client.post(f'/dashboard/super-admin/tenants/{tenant.id}/update/', {}).status_code, 403)
+        self.assertEqual(self.client.post('/dashboard/super-admin/revenue-config/save/', {}).status_code, 403)
+        self.assertEqual(self.client.post('/dashboard/super-admin/divisions/assign/', {}).status_code, 403)
+        self.assertEqual(self.client.get('/dashboard/super-admin/leads/export-csv/').status_code, 403)
+
+        # SUPER_ADMIN updates tenant package + sync quota
+        self.client.force_login(sa)
+        resp_upd = self.client.post(
+            f'/dashboard/super-admin/tenants/{tenant.id}/update/',
+            {
+                'company_name': tenant.company_name,
+                'industry_type': 'Pendidikan Tinggi',
+                'whatsapp_business_number': '+62 815-4951-1628',
+                'spoc_name': 'Fitri Nur Andriyani',
+                'package_code': 'GROWTH',
+                'sync_quota': 'on',
+                'is_active': 'on',
+            },
+        )
+        self.assertEqual(resp_upd.status_code, 302)
+        tenant.refresh_from_db()
+        self.assertEqual(tenant.package.code, 'GROWTH')
+        self.assertTrue(tenant.is_active)
+        quota = UsageQuota.objects.get(tenant=tenant, is_current=True)
+        self.assertEqual(quota.poster_total, tenant.package.poster_quota)
+
+        # Save RevenueConfig (platform <= 50, owner >= 50)
+        resp_rev = self.client.post(
+            '/dashboard/super-admin/revenue-config/save/',
+            {'platform_share_pct': '40', 'co_cost_pct': '20', 'notes': 'Skema adil Q4'},
+        )
+        self.assertEqual(resp_rev.status_code, 302)
+        cfg = RevenueConfig.objects.get(pk=1)
+        self.assertEqual(cfg.platform_share_pct, 40)
+        self.assertEqual(cfg.owner_share_pct, 60)
+        self.assertEqual(cfg.co_cost_pct, 20)
+
+        # Assign & toggle DivisionAssignment
+        resp_div = self.client.post(
+            '/dashboard/super-admin/divisions/assign/',
+            {'user_id': str(sa.id), 'division': 'CS_AI', 'role_label': 'Lead AI Architect'},
+        )
+        self.assertEqual(resp_div.status_code, 302)
+        asg = DivisionAssignment.objects.get(user=sa, division='CS_AI')
+        self.assertTrue(asg.active)
+        self.client.post(f'/dashboard/super-admin/divisions/{asg.id}/toggle/')
+        asg.refresh_from_db()
+        self.assertFalse(asg.active)
+
+        # Export CSV
+        resp_csv = self.client.get('/dashboard/super-admin/leads/export-csv/?tenant=all')
+        self.assertEqual(resp_csv.status_code, 200)
+        self.assertIn('text/csv', resp_csv['Content-Type'])
+        csv_body = resp_csv.content.decode('utf-8-sig')
+        self.assertIn('Prospek CSV Uji', csv_body)
+        self.assertIn('6281234567890', csv_body)
