@@ -9,6 +9,9 @@ Unit tests untuk upgrade WYSIWYG pada AI Feed Studio (/dashboard/feed-studio/):
 import json
 import re
 
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import TestCase
 
@@ -71,6 +74,8 @@ class FeedStudioWysiwygTests(TestCase):
 
         for marker in (
             'id="wysiwygFormatBar"',
+            'flex-nowrap',
+            'max-w-[940px]',
             'html-to-image.min.js',
             'feed_studio_styles.js',
             'toggleWysiwygEditMode()',
@@ -80,6 +85,11 @@ class FeedStudioWysiwygTests(TestCase):
             'resetSelectedSlidePosition()',
         ):
             self.assertIn(marker, html)
+
+        js_path = Path(settings.BASE_DIR) / 'portal' / 'static' / 'portal' / 'js' / 'feed_studio.js'
+        js_src = js_path.read_text(encoding='utf-8')
+        self.assertIn('artboard-prompt-strip-', js_src)
+        self.assertNotIn('buildPromptBlueprintOverlay', js_src)
 
         self.assertIsNone(
             EMOJI_RE.search(html),

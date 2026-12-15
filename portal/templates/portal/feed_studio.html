@@ -19,6 +19,9 @@
         background-size: 20px 20px;
     }
 
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
     /* Multi-agent choreography cursors */
     .agent-cursor {
         position: absolute;
@@ -73,10 +76,12 @@
     }
     .wysiwyg-drag-handle {
         position: absolute;
-        top: -15px;
-        right: 0;
+        top: -13px;
+        left: 0;
+        right: auto;
         z-index: 30;
         opacity: 0;
+        pointer-events: auto;
         cursor: grab;
         padding: 1px 6px;
         border-radius: 999px;
@@ -91,9 +96,9 @@
         user-select: none;
         transition: opacity 0.15s ease;
     }
-    .artboard-card:hover .wysiwyg-drag-handle,
-    .artboard-selected .wysiwyg-drag-handle {
-        opacity: 0.92;
+    .m-layer-head:hover > .wysiwyg-drag-handle,
+    .wysiwyg-drag-handle:hover {
+        opacity: 0.96;
     }
     .wysiwyg-drag-handle:active {
         cursor: grabbing;
@@ -274,14 +279,14 @@
                 <div class="champagne-ribbon h-1 w-full"></div>
 
                 <!-- Canvas Toolbar -->
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-sand-200/80 bg-white/70 px-4 py-2.5">
-                    <div class="flex min-w-0 items-center gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-1.5 border-b border-sand-200/80 bg-white/70 px-3 py-2">
+                    <div class="flex min-w-0 items-center gap-1.5">
                         <span id="headerStatusDot" class="h-2 w-2 shrink-0 rounded-full bg-sage"></span>
                         <span id="headerStatusText" class="truncate text-xs font-extrabold text-charcoal">Live 3x3 Canvas · 9 Artboards Synced</span>
                         <button id="btnSkipAnim" type="button" onclick="skipAnimationNow()" class="hidden btn btn-xs rounded-full bg-charcoal text-sand-50">Skip Animasi</button>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
                         <button type="button" onclick="openStyleGalleryModal()"
                                 class="btn btn-xs gap-1 rounded-xl border border-sand-300 bg-white font-bold text-charcoal hover:bg-sand-100"
                                 title="Jelajahi 100 gaya desain editorial (10 kategori x 10 layout)">
@@ -320,95 +325,99 @@
                 </div>
 
                 <!-- Sticky Contextual WYSIWYG Format Bar -->
-                <div id="wysiwygFormatBar" class="flex flex-wrap items-center justify-between gap-2 border-b border-sand-200/80 bg-sand-50/90 px-3 py-1.5 text-[11px] backdrop-blur-md">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <span id="wysiwygActiveLabel" class="rounded-lg bg-charcoal px-2 py-1 font-mono text-[10px] font-bold text-sand-50">Slide 01 · Headline</span>
+                <div id="wysiwygFormatBar" class="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-sand-200/80 bg-sand-50/95 px-3 py-1.5 text-[11px] backdrop-blur-md">
+                    <span id="wysiwygActiveLabel" class="shrink-0 whitespace-nowrap rounded-lg bg-charcoal px-2 py-1 font-mono text-[10px] font-bold text-sand-50">Slide 01 · Headline</span>
 
-                        <button id="btnToggleWysiwygMode" type="button" onclick="toggleWysiwygEditMode()"
-                                class="btn btn-xs h-7 gap-1 rounded-lg border border-amber-400/70 bg-amber-50 px-2 text-[10px] font-extrabold text-amber-900 hover:bg-amber-100"
-                                title="Beralih antara edit langsung WYSIWYG dan Preview Bersih">
-                            <i data-lucide="pen-tool" class="h-3 w-3"></i>
-                            <span>Mode WYSIWYG</span>
+                    <button id="btnToggleWysiwygMode" type="button" onclick="toggleWysiwygEditMode()"
+                            class="btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-amber-400/70 bg-amber-50 px-2 text-[10px] font-extrabold text-amber-900 hover:bg-amber-100"
+                            title="Beralih antara edit langsung WYSIWYG dan Preview Bersih">
+                        <i data-lucide="pen-tool" class="h-3 w-3"></i>
+                        <span>WYSIWYG</span>
+                    </button>
+
+                    <span class="h-4 w-px shrink-0 bg-sand-300/80"></span>
+
+                    <div class="join shrink-0">
+                        <button id="btnWysiwygUndo" type="button" onclick="wysiwygUndo()" disabled
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 text-charcoal disabled:opacity-40"
+                                title="Undo (Ctrl+Z)">
+                            <i data-lucide="undo-2" class="h-3 w-3"></i>
                         </button>
-
-                        <div class="join">
-                            <button id="btnWysiwygUndo" type="button" onclick="wysiwygUndo()" disabled
-                                    class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 text-charcoal disabled:opacity-40"
-                                    title="Undo (Ctrl+Z)">
-                                <i data-lucide="undo-2" class="h-3 w-3"></i>
-                            </button>
-                            <button id="btnWysiwygRedo" type="button" onclick="wysiwygRedo()" disabled
-                                    class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 text-charcoal disabled:opacity-40"
-                                    title="Redo (Ctrl+Y)">
-                                <i data-lucide="redo-2" class="h-3 w-3"></i>
-                            </button>
-                        </div>
-
-                        <div class="inline-flex items-center rounded-lg border border-sand-300 bg-white px-0.5">
-                            <button type="button" onclick="wysiwygStepFont(-5)" class="rounded px-1.5 py-0.5 text-[10px] font-extrabold text-charcoal hover:bg-sand-100" title="Perkecil font">A-</button>
-                            <span id="wysiwygFontPct" class="min-w-[34px] text-center font-mono text-[10px] font-bold text-charcoal-muted">100%</span>
-                            <button type="button" onclick="wysiwygStepFont(5)" class="rounded px-1.5 py-0.5 text-[10px] font-extrabold text-charcoal hover:bg-sand-100" title="Perbesar font">A+</button>
-                        </div>
-
-                        <div class="join">
-                            <button id="btnWysiwygBold" type="button" onclick="wysiwygToggleProp('textWeight')"
-                                    class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 font-black text-charcoal" title="Bold / Regular">B</button>
-                            <button id="btnWysiwygItalic" type="button" onclick="wysiwygToggleProp('textItalic')"
-                                    class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 italic font-serif text-charcoal" title="Italic">I</button>
-                            <button id="btnWysiwygUpper" type="button" onclick="wysiwygToggleProp('textUppercase')"
-                                    class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 font-mono text-[10px] font-bold text-charcoal" title="Toggle Uppercase">AA</button>
-                        </div>
-
-                        <div class="join">
-                            <button id="btnWysiwygAlignLeft" type="button" onclick="wysiwygSetAlign('left')"
-                                    class="btn btn-xs join-item h-7 border-sand-300 bg-white px-1.5 text-charcoal" title="Rata Kiri">
-                                <i data-lucide="align-left" class="h-3 w-3"></i>
-                            </button>
-                            <button id="btnWysiwygAlignCenter" type="button" onclick="wysiwygSetAlign('center')"
-                                    class="btn btn-xs join-item h-7 border-sand-300 bg-white px-1.5 text-charcoal" title="Rata Tengah">
-                                <i data-lucide="align-center" class="h-3 w-3"></i>
-                            </button>
-                            <button id="btnWysiwygAlignRight" type="button" onclick="wysiwygSetAlign('right')"
-                                    class="btn btn-xs join-item h-7 border-sand-300 bg-white px-1.5 text-charcoal" title="Rata Kanan">
-                                <i data-lucide="align-right" class="h-3 w-3"></i>
-                            </button>
-                        </div>
-
-                        <div class="inline-flex items-center gap-1 rounded-lg border border-sand-300 bg-white px-1.5 py-0.5">
-                            <button type="button" onclick="wysiwygSetTextColor('')" class="rounded px-1 font-mono text-[9px] font-bold text-charcoal-muted hover:bg-sand-100" title="Warna default tema">Auto</button>
-                            <button type="button" onclick="wysiwygSetTextColor('#FFFFFF')" class="h-3.5 w-3.5 rounded-full border border-sand-400" style="background:#FFFFFF" title="Putih"></button>
-                            <button type="button" onclick="wysiwygSetTextColor('#FAF8F5')" class="h-3.5 w-3.5 rounded-full border border-sand-400" style="background:#FAF8F5" title="Alabaster"></button>
-                            <button type="button" onclick="wysiwygSetTextColor('#1C1917')" class="h-3.5 w-3.5 rounded-full border border-sand-400" style="background:#1C1917" title="Charcoal"></button>
-                            <button type="button" onclick="wysiwygSetTextColor('#FACC15')" class="h-3.5 w-3.5 rounded-full border border-sand-400" style="background:#FACC15" title="Gold"></button>
-                            <input id="wysiwygColorPicker" type="color" value="#FFFFFF" oninput="wysiwygSetTextColor(this.value)"
-                                   class="h-4 w-4 cursor-pointer rounded border-0 bg-transparent p-0" title="Warna teks kustom" />
-                        </div>
+                        <button id="btnWysiwygRedo" type="button" onclick="wysiwygRedo()" disabled
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 text-charcoal disabled:opacity-40"
+                                title="Redo (Ctrl+Y)">
+                            <i data-lucide="redo-2" class="h-3 w-3"></i>
+                        </button>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="h-4 w-px shrink-0 bg-sand-300/80"></span>
+
+                    <div class="inline-flex shrink-0 items-center rounded-lg border border-sand-300 bg-white px-0.5">
+                        <button type="button" onclick="wysiwygStepFont(-5)" class="rounded px-1.5 py-0.5 text-[10px] font-extrabold text-charcoal hover:bg-sand-100" title="Perkecil font">A-</button>
+                        <span id="wysiwygFontPct" class="min-w-[34px] text-center font-mono text-[10px] font-bold text-charcoal-muted">100%</span>
+                        <button type="button" onclick="wysiwygStepFont(5)" class="rounded px-1.5 py-0.5 text-[10px] font-extrabold text-charcoal hover:bg-sand-100" title="Perbesar font">A+</button>
+                    </div>
+
+                    <div class="join shrink-0">
+                        <button id="btnWysiwygBold" type="button" onclick="wysiwygToggleProp('textWeight')"
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 font-black text-charcoal" title="Bold / Regular">B</button>
+                        <button id="btnWysiwygItalic" type="button" onclick="wysiwygToggleProp('textItalic')"
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 italic font-serif text-charcoal" title="Italic">I</button>
+                        <button id="btnWysiwygUpper" type="button" onclick="wysiwygToggleProp('textUppercase')"
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-2 font-mono text-[10px] font-bold text-charcoal" title="Toggle Uppercase">AA</button>
+                    </div>
+
+                    <div class="join shrink-0">
+                        <button id="btnWysiwygAlignLeft" type="button" onclick="wysiwygSetAlign('left')"
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-1.5 text-charcoal" title="Rata Kiri">
+                            <i data-lucide="align-left" class="h-3 w-3"></i>
+                        </button>
+                        <button id="btnWysiwygAlignCenter" type="button" onclick="wysiwygSetAlign('center')"
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-1.5 text-charcoal" title="Rata Tengah">
+                            <i data-lucide="align-center" class="h-3 w-3"></i>
+                        </button>
+                        <button id="btnWysiwygAlignRight" type="button" onclick="wysiwygSetAlign('right')"
+                                class="btn btn-xs join-item h-7 border-sand-300 bg-white px-1.5 text-charcoal" title="Rata Kanan">
+                            <i data-lucide="align-right" class="h-3 w-3"></i>
+                        </button>
+                    </div>
+
+                    <span class="h-4 w-px shrink-0 bg-sand-300/80"></span>
+
+                    <div class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sand-300 bg-white px-1.5 py-0.5">
+                        <button type="button" onclick="wysiwygSetTextColor('')" class="rounded px-1 font-mono text-[9px] font-bold text-charcoal-muted hover:bg-sand-100" title="Warna default tema">Auto</button>
+                        <button type="button" onclick="wysiwygSetTextColor('#FFFFFF')" class="h-3.5 w-3.5 rounded-full border border-sand-400" style="background:#FFFFFF" title="Putih"></button>
+                        <button type="button" onclick="wysiwygSetTextColor('#FAF8F5')" class="h-3.5 w-3.5 rounded-full border border-sand-400" style="background:#FAF8F5" title="Alabaster"></button>
+                        <button type="button" onclick="wysiwygSetTextColor('#1C1917')" class="h-3.5 w-3.5 rounded-full border border-sand-400" style="background:#1C1917" title="Charcoal"></button>
+                        <button type="button" onclick="wysiwygSetTextColor('#FACC15')" class="h-3.5 w-3.5 rounded-full border border-sand-400" style="background:#FACC15" title="Gold"></button>
+                        <input id="wysiwygColorPicker" type="color" value="#FFFFFF" oninput="wysiwygSetTextColor(this.value)"
+                               class="h-4 w-4 cursor-pointer rounded border-0 bg-transparent p-0" title="Warna teks kustom" />
+                    </div>
+
+                    <div class="ml-auto flex shrink-0 items-center gap-1.5">
                         <button id="btnTogglePhotoPan" type="button" onclick="togglePhotoPanMode()"
-                                class="btn btn-xs h-7 gap-1 rounded-lg border border-sand-300 bg-white px-2 text-[10px] font-bold text-charcoal hover:bg-sand-100"
+                                class="btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-sand-300 bg-white px-2 text-[10px] font-bold text-charcoal hover:bg-sand-100"
                                 title="Aktifkan mode geser fokus foto langsung di kanvas">
                             <i data-lucide="move" class="h-3 w-3 text-sage"></i>
                             <span>Geser Foto</span>
                         </button>
                         <button type="button" onclick="resetSelectedSlidePosition()"
-                                class="btn btn-xs h-7 rounded-lg border border-sand-300 bg-white px-2 text-[10px] font-bold text-charcoal-subtle hover:bg-sand-100"
+                                class="btn btn-xs h-7 shrink-0 whitespace-nowrap rounded-lg border border-sand-300 bg-white px-2 text-[10px] font-bold text-charcoal-subtle hover:bg-sand-100"
                                 title="Kembalikan posisi teks dan foto ke tengah">
-                            Reset Posisi
+                            Reset
                         </button>
                         <button type="button" onclick="exportSingleSlidePNG(feedStudioState.selectedIndex)"
-                                class="btn btn-xs h-7 gap-1 rounded-lg bg-charcoal px-2.5 text-[10px] font-bold text-sand-50 hover:bg-charcoal/90"
+                                class="btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg bg-charcoal px-2.5 text-[10px] font-bold text-sand-50 hover:bg-charcoal/90"
                                 title="Export PNG 1080x1350 persis seperti kanvas">
                             <i data-lucide="image-down" class="h-3 w-3 text-amber-300"></i>
-                            <span>PNG Slide</span>
+                            <span>PNG</span>
                         </button>
                     </div>
                 </div>
 
                 <!-- Scrollable Dot-Grid Infinite Canvas Viewport -->
-                <div id="canvasViewport" class="studio-dot-grid relative flex min-h-[540px] flex-1 items-start justify-center overflow-auto p-3 sm:p-5">
-                    <div id="canvasZoomStage" class="relative w-full max-w-[828px] origin-top transition-transform duration-200 ease-out">
+                <div id="canvasViewport" class="studio-dot-grid relative flex min-h-[540px] flex-1 items-start justify-center overflow-auto p-2.5 sm:p-4">
+                    <div id="canvasZoomStage" class="relative w-full max-w-[940px] origin-top transition-transform duration-200 ease-out">
                         <!-- 4 Multi-Agent SVG Cursors -->
                         <div id="cursorStrategist" class="agent-cursor opacity-0" style="left: 12%; top: 10%;">
                             <svg class="h-4 w-4 text-violet-600 drop-shadow-sm" viewBox="0 0 24 24" fill="currentColor"><path d="M4 2l16 10-7 2-3 7z"/></svg>
@@ -428,13 +437,13 @@
                         </div>
 
                         <!-- 3x3 Grid of 4:5 Artboards -->
-                        <div id="artboardGrid" class="grid grid-cols-1 gap-5 sm:grid-cols-3"></div>
+                        <div id="artboardGrid" class="grid grid-cols-1 gap-4 sm:grid-cols-3"></div>
                     </div>
                 </div>
             </section>
 
             <!-- RIGHT PANEL: Tri-Tab (iPhone Preview · Slide Inspector · Motion Feed) -->
-            <aside class="card flex w-full shrink-0 flex-col overflow-hidden rounded-2xl glass-elevated lg:sticky lg:top-20 lg:h-[calc(100vh-6.25rem)] lg:w-[360px] xl:w-[380px]">
+            <aside class="card flex w-full shrink-0 flex-col overflow-hidden rounded-2xl glass-elevated lg:sticky lg:top-20 lg:h-[calc(100vh-6.25rem)] lg:w-[332px] xl:w-[356px]">
                 <!-- Tri-Tab Switcher -->
                 <div class="shrink-0 border-b border-sand-200/80 bg-sand-50/70 p-2">
                     <div class="grid grid-cols-3 gap-1 rounded-2xl bg-sand-200/70 p-1">
@@ -457,8 +466,8 @@
                 </div>
 
                 <!-- TAB 1: LIVE IPHONE INSTAGRAM PREVIEW -->
-                <div id="rightTabPhone" class="flex flex-1 flex-col items-center overflow-y-auto bg-sand-50/40 p-4">
-                    <div class="relative flex w-full max-w-[338px] flex-col overflow-hidden rounded-[42px] border-[8px] border-charcoal bg-white shadow-2xl">
+                <div id="rightTabPhone" class="flex flex-1 flex-col items-center overflow-y-auto bg-sand-50/40 p-3">
+                    <div class="relative flex w-full max-w-[316px] flex-col overflow-hidden rounded-[42px] border-[8px] border-charcoal bg-white shadow-2xl">
                         <!-- iOS Status Bar -->
                         <div class="flex shrink-0 items-center justify-between bg-white px-5 pb-2 pt-2.5 text-[11px] font-bold text-charcoal">
                             <span>9:41</span>
@@ -1089,8 +1098,8 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{% static 'portal/js/feed_studio_styles.js' %}?v=20261215_v8"></script>
-<script src="{% static 'portal/js/feed_studio.js' %}?v=20261215_v8"></script>
+<script src="{% static 'portal/js/feed_studio_styles.js' %}?v=20261215_v9"></script>
+<script src="{% static 'portal/js/feed_studio.js' %}?v=20261215_v9"></script>
 <script>
     document.querySelectorAll('#sidebarMenu a').forEach(function (link) {
         link.addEventListener('click', function () {

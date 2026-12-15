@@ -184,31 +184,38 @@
     const ctx = c.getContext('2d');
     const pHex = (palette && palette.primary) || '#1C1917';
     const aHex = (palette && palette.accent) || '#C59B76';
+    const isLight = Boolean(palette && palette.isLight);
 
     const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, shadeHex(pHex, 20));
-    bg.addColorStop(0.55, pHex);
-    bg.addColorStop(1, shadeHex(pHex, -32));
+    if (isLight) {
+      bg.addColorStop(0, shadeHex(pHex, 8));
+      bg.addColorStop(0.55, pHex);
+      bg.addColorStop(1, shadeHex(pHex, -10));
+    } else {
+      bg.addColorStop(0, shadeHex(pHex, 20));
+      bg.addColorStop(0.55, pHex);
+      bg.addColorStop(1, shadeHex(pHex, -32));
+    }
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
     const lightX = (postIndex % 3 === 0) ? w * 0.78 : (postIndex % 3 === 1 ? w * 0.25 : w * 0.5);
     const lightY = h * (0.22 + (postIndex % 4) * 0.12);
     const rad = ctx.createRadialGradient(lightX, lightY, 10, lightX, lightY, w * 0.75);
-    rad.addColorStop(0, hexToRgba(aHex, 0.38));
-    rad.addColorStop(0.45, hexToRgba(aHex, 0.10));
+    rad.addColorStop(0, hexToRgba(aHex, isLight ? 0.22 : 0.38));
+    rad.addColorStop(0.45, hexToRgba(aHex, isLight ? 0.08 : 0.10));
     rad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = rad;
     ctx.fillRect(0, 0, w, h);
 
     const rad2 = ctx.createRadialGradient(w - lightX, h * 0.82, 20, w - lightX, h * 0.82, w * 0.65);
-    rad2.addColorStop(0, 'rgba(255,255,255,0.14)');
+    rad2.addColorStop(0, isLight ? 'rgba(28,25,23,0.05)' : 'rgba(255,255,255,0.14)');
     rad2.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = rad2;
     ctx.fillRect(0, 0, w, h);
 
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.strokeStyle = isLight ? 'rgba(28,25,23,0.10)' : 'rgba(255,255,255,0.16)';
     ctx.lineWidth = 2;
     if (postIndex % 3 === 0) {
       ctx.beginPath();
@@ -217,7 +224,7 @@
       ctx.moveTo(w * 0.5, h * 0.44); ctx.lineTo(w * 0.5, h);
       ctx.moveTo(w * 0.18, h * 0.68); ctx.lineTo(w * 0.82, h * 0.68);
       ctx.stroke();
-      ctx.fillStyle = hexToRgba(aHex, 0.82);
+      ctx.fillStyle = hexToRgba(aHex, isLight ? 0.32 : 0.82);
       ctx.beginPath();
       ctx.arc(w * 0.66, h * 0.52, 46, 0, Math.PI * 2);
       ctx.fill();
@@ -227,7 +234,7 @@
         ctx.arc(w * 0.52, h * 0.46, r, 0, Math.PI * 2);
         ctx.stroke();
       }
-      ctx.fillStyle = hexToRgba(aHex, 0.14);
+      ctx.fillStyle = hexToRgba(aHex, isLight ? 0.10 : 0.14);
       ctx.beginPath();
       ctx.moveTo(0, h * 0.12); ctx.lineTo(w, h * 0.36);
       ctx.lineTo(w, h * 0.58); ctx.lineTo(0, h * 0.34);
@@ -235,9 +242,9 @@
     } else {
       for (let gx = 90; gx < w; gx += 90) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
       for (let gy = 110; gy < h; gy += 110) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
-      ctx.fillStyle = hexToRgba(aHex, 0.22);
+      ctx.fillStyle = hexToRgba(aHex, isLight ? 0.12 : 0.22);
       ctx.fillRect(w * 0.18, h * 0.28, w * 0.64, h * 0.42);
-      ctx.strokeStyle = hexToRgba(aHex, 0.7);
+      ctx.strokeStyle = hexToRgba(aHex, isLight ? 0.38 : 0.7);
       ctx.lineWidth = 3;
       ctx.strokeRect(w * 0.18, h * 0.28, w * 0.64, h * 0.42);
     }
@@ -348,29 +355,25 @@
     return parts.length ? parts.join(' ') : 'none';
   }
 
-  function buildPromptBlueprintOverlay(post, compact, opts) {
-    if (compact || !wysiwygEditMode || (opts && opts.forExport) || hasRealGeneratedImage(post)) return '';
-    const idx = Math.max(0, (Number(post.index) || 1) - 1);
+  function buildExternalPromptStripHTML(post, idx) {
+    if (!wysiwygEditMode || hasRealGeneratedImage(post) || !state.completedFlags[idx]) return '';
     const promptText = String(post.imagePrompt || `Editorial 4:5 photography for ${state.brand.name || 'brand'}`).trim();
     return `
-      <div class="absolute inset-x-2 bottom-7 z-20 rounded-xl border border-amber-300/45 bg-charcoal/85 p-2 text-left text-sand-50 shadow-lg backdrop-blur-md">
-        <div class="mb-1 flex items-center justify-between gap-1">
-          <span class="rounded bg-amber-400/20 px-1.5 py-0.5 font-mono text-[7px] font-extrabold uppercase tracking-wider text-amber-200">Prompt Visual AI</span>
-          <span class="font-mono text-[7px] font-bold uppercase text-sand-300/80">Belum Di-Generate</span>
+      <div class="rounded-xl border border-sand-300/85 bg-white/85 px-2.5 py-1.5 shadow-2xs backdrop-blur-xs">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="truncate font-mono text-[8.5px] font-extrabold uppercase tracking-wider text-amber-800">Prompt AI</span>
+          <div class="flex shrink-0 items-center gap-1">
+            <button type="button" onclick="event.stopPropagation(); window.regenerateSingleSlideImage(${idx})"
+                    class="rounded-md bg-charcoal px-2 py-0.5 text-[8.5px] font-bold text-sand-50 hover:bg-charcoal/90 transition">
+              Generate
+            </button>
+            <button type="button" onclick="event.stopPropagation(); window.copySlideImagePrompt(${idx})"
+                    class="rounded-md border border-sand-300 bg-sand-50 px-1.5 py-0.5 text-[8.5px] font-bold text-charcoal hover:bg-sand-100 transition">
+              Copy
+            </button>
+          </div>
         </div>
-        <p class="line-clamp-3 font-mono text-[7.5px] leading-snug text-sand-100/95" title="${escapeHtml(promptText)}">${escapeHtml(promptText)}</p>
-        <div class="mt-1.5 flex items-center gap-1">
-          <button type="button"
-                  onclick="event.stopPropagation(); window.regenerateSingleSlideImage(${idx})"
-                  class="flex-1 rounded-md bg-amber-400 px-1.5 py-1 text-[7.5px] font-extrabold uppercase tracking-wide text-charcoal hover:bg-amber-300 transition">
-            Generate AI
-          </button>
-          <button type="button"
-                  onclick="event.stopPropagation(); window.copySlideImagePrompt(${idx})"
-                  class="rounded-md border border-white/25 bg-white/10 px-1.5 py-1 text-[7.5px] font-bold uppercase text-sand-50 hover:bg-white/20 transition">
-            Copy
-          </button>
-        </div>
+        <p class="mt-1 line-clamp-2 font-mono text-[8.5px] leading-snug text-charcoal-subtle" title="${escapeHtml(promptText)}">${escapeHtml(promptText)}</p>
       </div>
     `;
   }
@@ -386,17 +389,24 @@
     }
     const imgStyleAttr = `style="${imgStyles.join(';')}"`;
 
-    const html = rawHtml.replace(/m-layer-bg"/g, `m-layer-bg" ${imgStyleAttr}`);
-    const promptOverlay = buildPromptBlueprintOverlay(post, compact, opts);
-    if (!promptOverlay) return html;
-    return `<div class="relative w-full h-full">${html}${promptOverlay}</div>`;
+    return rawHtml.replace(/m-layer-bg"/g, `m-layer-bg" ${imgStyleAttr}`);
   }
 
   // -------------------------------------------------------------------------
   // 100 DISTINCT EDITORIAL POSTER STYLES (10 Archetypes x 10 Skins)
   // -------------------------------------------------------------------------
   function renderPosterHTML(post, compact, opts) {
-    const imgSrc = post.imageUrl || generateStudioProceduralVisual((post.index || 1) - 1, state.palette);
+    const styleDef = typeof window.getFeedStyleById === 'function'
+      ? window.getFeedStyleById(post.layoutType || post.index || 1)
+      : null;
+    const skinPalette = (styleDef && styleDef.skin && styleDef.skin.bgColor)
+      ? {
+          primary: styleDef.skin.bgColor,
+          accent: styleDef.skin.accentColor || state.palette.accent,
+          isLight: styleDef.skin.bgMode === 'light',
+        }
+      : { primary: state.palette.primary, accent: state.palette.accent, isLight: false };
+    const imgSrc = post.imageUrl || generateStudioProceduralVisual((post.index || 1) - 1, skinPalette);
     const isExport = Boolean(opts && opts.forExport);
     const allowWysiwyg = Boolean(wysiwygEditMode && !compact && !isExport && !photoPanMode);
     if (typeof window.renderStyledPosterInnerHTML === 'function') {
@@ -686,6 +696,7 @@
             <span class="px-2.5 py-1 rounded-full bg-charcoal/90 border border-white/20 text-sand-50 text-[10px] font-bold tracking-wide ai-shimmer">Rendering Visual...</span>
           </div>
         </div>
+        <div id="artboard-prompt-strip-${idx}">${buildExternalPromptStripHTML(post, idx)}</div>
       `;
       grid.appendChild(wrapper);
     });
@@ -694,9 +705,13 @@
   function renderSingleArtboardDOM(idx) {
     const card = document.getElementById(`artboard-card-${idx}`);
     const status = document.getElementById(`artboard-status-${idx}`);
+    const strip = document.getElementById(`artboard-prompt-strip-${idx}`);
     if (!card || !state.posts[idx]) return;
     const scanHtml = `<div id="artboard-scan-${idx}" class="hidden absolute inset-0 z-30 pointer-events-none bg-charcoal/40 backdrop-blur-[1.5px] flex items-center justify-center"><div class="w-full h-14 bg-gradient-to-b from-transparent via-amber-300/45 to-transparent ai-scanline absolute top-0 left-0"></div><span class="px-2.5 py-1 rounded-full bg-charcoal/90 border border-white/20 text-sand-50 text-[10px] font-bold tracking-wide ai-shimmer">Rendering Visual...</span></div>`;
     card.innerHTML = renderPosterHTML(state.posts[idx], false) + scanHtml;
+    if (strip) {
+      strip.innerHTML = buildExternalPromptStripHTML(state.posts[idx], idx);
+    }
     if (status) {
       status.textContent = 'Ready';
       status.className = 'text-[10px] font-semibold text-sage';
@@ -2536,18 +2551,18 @@
 
     if (btnMode) {
       btnMode.className = wysiwygEditMode
-        ? 'btn btn-xs h-7 gap-1 rounded-lg border border-amber-400/70 bg-amber-50 px-2 text-[10px] font-extrabold text-amber-900 hover:bg-amber-100'
-        : 'btn btn-xs h-7 gap-1 rounded-lg border border-sage/50 bg-sage-light px-2 text-[10px] font-extrabold text-sage hover:bg-sage/20';
+        ? 'btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-amber-400/70 bg-amber-50 px-2 text-[10px] font-extrabold text-amber-900 hover:bg-amber-100'
+        : 'btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-sage/50 bg-sage-light px-2 text-[10px] font-extrabold text-sage hover:bg-sage/20';
       const span = btnMode.querySelector('span');
-      if (span) span.textContent = wysiwygEditMode ? 'Mode WYSIWYG' : 'Preview Bersih';
+      if (span) span.textContent = wysiwygEditMode ? 'WYSIWYG' : 'Preview';
     }
 
     const viewport = document.getElementById('canvasViewport');
     if (viewport) viewport.classList.toggle('wysiwyg-pan-mode', photoPanMode);
     if (btnPan) {
       btnPan.className = photoPanMode
-        ? 'btn btn-xs h-7 gap-1 rounded-lg bg-charcoal px-2 text-[10px] font-bold text-sand-50'
-        : 'btn btn-xs h-7 gap-1 rounded-lg border border-sand-300 bg-white px-2 text-[10px] font-bold text-charcoal hover:bg-sand-100';
+        ? 'btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg bg-charcoal px-2 text-[10px] font-bold text-sand-50'
+        : 'btn btn-xs h-7 shrink-0 whitespace-nowrap gap-1 rounded-lg border border-sand-300 bg-white px-2 text-[10px] font-bold text-charcoal hover:bg-sand-100';
     }
 
     if (post) {
