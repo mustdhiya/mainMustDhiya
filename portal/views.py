@@ -5,8 +5,9 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.db import OperationalError
 from django.db.models import Q
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -19,6 +20,7 @@ from .models import (
     AuditLeadRequest,
     InstructionTicket,
     KnowledgeBaseEmbedding,
+    LandingPageConfig,
     ReportDocument,
     RevisionLog,
     SubscriptionPackage,
@@ -55,6 +57,48 @@ TEAM_PORTFOLIO_FILES = {
     'fitri': 'fitri.html',
     'zeva': 'zeva.html',
 }
+
+LANDING_WYSIWYG_ALLOWED_KEYS = {
+    'hero_eyebrow',
+    'hero_title',
+    'hero_subtitle',
+    'hero_cta_primary',
+    'hero_cta_secondary',
+    'divisi_eyebrow',
+    'divisi_title',
+    'divisi_subtitle',
+    'paket_eyebrow',
+    'paket_title',
+    'paket_subtitle',
+    'bukti_eyebrow',
+    'bukti_title',
+    'brida_title',
+    'tentang_eyebrow',
+    'tentang_title',
+    'faq_eyebrow',
+    'faq_title',
+    'cta_badge',
+    'cta_title',
+    'cta_subtitle',
+}
+
+LANDING_WYSIWYG_ALLOWED_SECTIONS = {
+    'divisi',
+    'paket',
+    'bukti-pendapatan',
+    'eksplorasi',
+    'tentang',
+    'faq',
+}
+
+
+def _can_edit_landing(user) -> bool:
+    """Hanya SUPER_ADMIN / SPOC_ADMIN (atau superuser) yang dapat mengedit Landing Page."""
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    return get_user_role(user) in ('SUPER_ADMIN', 'SPOC_ADMIN')
 
 
 def team_portfolio_view(request, member_slug):
@@ -152,6 +196,20 @@ def landing_page_view(request):
     active_tenants = Tenant.objects.filter(is_active=True).select_related('package')
     proof_context = get_proof_and_revenue_context(active_tenants=active_tenants)
 
+    lp_cfg = None
+    try:
+        lp_cfg = LandingPageConfig.objects.filter(slug='main').first()
+    except OperationalError:
+        lp_cfg = None
+
+    lp_blocks = lp_cfg.blocks_json if lp_cfg and isinstance(lp_cfg.blocks_json, dict) else {}
+    lp_hidden_sections = (
+        lp_cfg.hidden_sections_json
+        if lp_cfg and isinstance(lp_cfg.hidden_sections_json, list)
+        else []
+    )
+    can_edit_landing = _can_edit_landing(request.user)
+
     context = {
         'packages': packages,
         'comparison_rows': comparison_rows,
@@ -166,8 +224,67 @@ def landing_page_view(request):
         'bimbel_highlights': proof_context['bimbel_2025_proofs'][:4] + proof_context['bimbel_2024_proofs'][:2],
         'media_highlights': proof_context['media_highlights'][:4],
         'brida_recommendation': proof_context['brida_recommendation'],
+        'lp_blocks': lp_blocks,
+        'lp_hidden_sections': lp_hidden_sections,
+        'can_edit_landing': can_edit_landing,
+        'lp_wysiwyg_bootstrap': {
+            'blocks': lp_blocks,
+            'hiddenSections': lp_hidden_sections,
+            'saveUrl': '/api/v1/landing/wysiwyg/save/',
+        },
     }
     return render(request, 'portal/landing.html', context)
+
+
+@require_POST
+def save_landing_wysiwyg_view(request):
+    """Menyimpan atau mereset kustomisasi WYSIWYG Landing Page (RBAC: SUPER_ADMIN / SPOC_ADMIN)."""
+    if not _can_edit_landing(request.user):
+        return JsonResponse(
+            {'ok': False, 'error': 'Akses ditolak. Hanya Admin MDT yang dapat mengubah Landing Page.'},
+            status=403,
+        )
+
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'ok': False, 'error': 'Payload JSON tidak valid.'}, status=400)
+
+    cfg, _ = LandingPageConfig.objects.get_or_create(slug='main')
+    if payload.get('action') == 'reset':
+        cfg.blocks_json = {}
+        cfg.hidden_sections_json = []
+        cfg.theme_overrides_json = {}
+        cfg.updated_by = request.user
+        cfg.save()
+        return JsonResponse({'ok': True, 'reset': True, 'blocks': {}, 'hidden_sections': []})
+
+    raw_blocks = payload.get('blocks') or {}
+    clean_blocks = {}
+    if isinstance(raw_blocks, dict):
+        for key, val in raw_blocks.items():
+            if key in LANDING_WYSIWYG_ALLOWED_KEYS and isinstance(val, str):
+                text = val.strip()[:500]
+                if text:
+                    clean_blocks[key] = text
+
+    raw_hidden = payload.get('hidden_sections') or []
+    clean_hidden = []
+    if isinstance(raw_hidden, list):
+        for sec in raw_hidden:
+            if isinstance(sec, str) and sec in LANDING_WYSIWYG_ALLOWED_SECTIONS and sec not in clean_hidden:
+                clean_hidden.append(sec)
+
+    cfg.blocks_json = clean_blocks
+    cfg.hidden_sections_json = clean_hidden
+    cfg.updated_by = request.user
+    cfg.save()
+    return JsonResponse({
+        'ok': True,
+        'blocks': cfg.blocks_json,
+        'hidden_sections': cfg.hidden_sections_json,
+        'updated_at': cfg.updated_at.isoformat(),
+    })
 
 
 def proof_portfolio_view(request):

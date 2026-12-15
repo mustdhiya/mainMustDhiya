@@ -6,6 +6,7 @@ app_name = 'portal'
 urlpatterns = [
     # 1. Public Marketing & Direct Response Funnel
     path('', views.landing_page_view, name='landing'),
+    path('api/v1/landing/wysiwyg/save/', views.save_landing_wysiwyg_view, name='api_landing_wysiwyg_save'),
     path('portofolio-bukti-tf/', views.proof_portfolio_view, name='proof_portfolio'),
     path('tim/<str:member_slug>/', views.team_portfolio_view, name='team_portfolio'),
     path('lead/submit/', views.submit_audit_lead_view, name='submit_lead'),

@@ -210,3 +210,69 @@ class FeedStudioWysiwygTests(TestCase):
                 EMOJI_RE.search(html),
                 f'Halaman {path} tidak boleh mengandung emoji.',
             )
+
+    def test_landing_wysiwyg_minimalist_and_rbac_persistence(self):
+        from portal.models import LandingPageConfig
+
+        # 1. Anonymous user sees minimalist accordions, NO admin WYSIWYG bar, and gets 403 on save
+        resp_anon = self.client.get('/')
+        self.assertEqual(resp_anon.status_code, 200)
+        anon_html = resp_anon.content.decode('utf-8')
+        self.assertIn('lp-faq-panel', anon_html)
+        self.assertNotIn('id="lpWysiwygBar"', anon_html)
+        self.assertNotIn('landing_wysiwyg.js', anon_html)
+        self.assertIsNone(EMOJI_RE.search(anon_html))
+
+        resp_anon_save = self.client.post(
+            '/api/v1/landing/wysiwyg/save/',
+            data=json.dumps({'blocks': {'hero_title': 'Blocked'}, 'hidden_sections': []}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp_anon_save.status_code, 403)
+
+        # 2. Tenant OWNER gets 403 on save
+        self.client.force_login(self.owner)
+        resp_owner_save = self.client.post(
+            '/api/v1/landing/wysiwyg/save/',
+            data=json.dumps({'blocks': {'hero_title': 'Blocked Owner'}, 'hidden_sections': []}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp_owner_save.status_code, 403)
+
+        # 3. SUPER_ADMIN sees WYSIWYG bar and can persist changes
+        admin_user, _ = User.objects.get_or_create(
+            username='admin_landing_wysiwyg',
+            defaults={'email': 'admin_lp@uji.id'},
+        )
+        UserProfile.objects.update_or_create(
+            user=admin_user,
+            defaults={'role': 'SUPER_ADMIN', 'tenant': self.tenant},
+        )
+        self.client.force_login(admin_user)
+
+        resp_admin = self.client.get('/')
+        self.assertEqual(resp_admin.status_code, 200)
+        admin_html = resp_admin.content.decode('utf-8')
+        self.assertIn('id="lpWysiwygBar"', admin_html)
+        self.assertIn('landing_wysiwyg.js', admin_html)
+
+        resp_save = self.client.post(
+            '/api/v1/landing/wysiwyg/save/',
+            data=json.dumps({
+                'blocks': {'hero_title': 'Departemen Digital Minimalis MDT'},
+                'hidden_sections': ['tentang'],
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(resp_save.status_code, 200)
+        self.assertTrue(resp_save.json().get('ok'))
+
+        cfg = LandingPageConfig.objects.get(slug='main')
+        self.assertEqual(cfg.blocks_json.get('hero_title'), 'Departemen Digital Minimalis MDT')
+        self.assertEqual(cfg.hidden_sections_json, ['tentang'])
+
+        # Anonymous visitor immediately sees persisted edit
+        self.client.logout()
+        resp_updated = self.client.get('/')
+        self.assertEqual(resp_updated.status_code, 200)
+        self.assertIn('Departemen Digital Minimalis MDT', resp_updated.content.decode('utf-8'))

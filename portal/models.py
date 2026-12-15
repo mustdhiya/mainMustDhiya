@@ -1959,3 +1959,26 @@ class ApiToken(models.Model):
         label = self.label or self.token[:12]
         state = 'ACTIVE' if self.is_active and not self.is_expired else 'INACTIVE'
         return f"Token {label} ({state})"
+
+
+class LandingPageConfig(models.Model):
+    """Menyimpan kustomisasi konten & visibilitas bagian Landing Page (WYSIWYG Editor)."""
+    slug = models.SlugField(max_length=40, unique=True, default='main')
+    blocks_json = models.JSONField(default=dict, blank=True)
+    hidden_sections_json = models.JSONField(default=list, blank=True)
+    theme_overrides_json = models.JSONField(default=dict, blank=True)
+    updated_by = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='landing_configs_updated',
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Landing Page Config'
+        verbose_name_plural = 'Landing Page Configs'
+
+    def __str__(self):
+        return f"LandingPageConfig ({self.slug})"
