@@ -1,0 +1,109 @@
+{% extends "portal/base.html" %}
+{% load humanize static %}
+
+{% block title %}Invoice {{ invoice_number }} — PT Mustdhiya Teknologi Indonesia{% endblock %}
+
+{% block extra_head %}
+<style>
+    @media print {
+        .no-print { display: none !important; }
+        body { background: #FFFFFF !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+    <div class="no-print mb-5 flex flex-wrap items-center justify-between gap-2">
+        <a href="{% url 'portal:super_admin_dashboard' %}" class="btn btn-sm rounded-full border border-sand-300 bg-white text-xs font-semibold text-charcoal">
+            <i data-lucide="arrow-left" class="h-3.5 w-3.5"></i>
+            <span>Kembali ke Super Admin</span>
+        </a>
+        <button type="button" onclick="window.print()" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-full px-4 text-xs">
+            <i data-lucide="printer" class="h-3.5 w-3.5 text-amber-300"></i>
+            <span>Cetak / Simpan PDF</span>
+        </button>
+    </div>
+
+    <article class="card overflow-hidden rounded-3xl border border-sand-300 bg-white shadow-lg">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="card-body gap-6 p-6 sm:p-10">
+            <div class="flex flex-wrap items-start justify-between gap-4 border-b border-sand-200 pb-6">
+                <div class="flex items-center gap-3">
+                    <span class="flex h-12 w-12 items-center justify-center rounded-2xl border border-sand-300 bg-sand-50 p-1.5">
+                        <img src="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5" alt="Must Dhiya Technology" class="h-full w-full object-contain" />
+                    </span>
+                    <div>
+                        <p class="text-base font-extrabold text-charcoal">PT Mustdhiya Teknologi Indonesia</p>
+                        <p class="font-mono text-[11px] text-charcoal-subtle">NIB 1609260063203 &middot; Samarinda, Kalimantan Timur</p>
+                        <p class="text-[11px] text-charcoal-muted">Digital Department as a Service (DDaaS)</p>
+                    </div>
+                </div>
+                <div class="text-left sm:text-right">
+                    <span class="badge badge-sm border-0 bg-sage-light font-mono text-[11px] font-bold text-sage">OFFICIAL INVOICE</span>
+                    <p class="mt-1 font-mono text-base font-extrabold text-charcoal">{{ invoice_number }}</p>
+                    <p class="text-[11px] text-charcoal-subtle">Diterbitkan: {{ issued_at|date:"d M Y H:i" }} WITA</p>
+                </div>
+            </div>
+
+            <div class="grid gap-4 rounded-2xl border border-sand-200 bg-sand-50/70 p-4 text-xs sm:grid-cols-2">
+                <div>
+                    <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-charcoal-subtle">Ditagihkan Kepada</p>
+                    <p class="mt-1 text-sm font-extrabold text-charcoal">{{ record.tenant.company_name }}</p>
+                    <p class="font-mono text-[11px] text-charcoal-muted">{{ record.tenant.slug }} &middot; {{ record.tenant.industry_type }}</p>
+                </div>
+                <div class="sm:text-right">
+                    <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-charcoal-subtle">Periode &amp; Paket</p>
+                    <p class="mt-1 text-sm font-extrabold text-charcoal">{{ record.billing_period }}</p>
+                    <p class="text-[11px] text-charcoal-muted">{{ record.tenant.package.name|default:"Retainer MDT" }}</p>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="table table-sm w-full">
+                    <thead>
+                        <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                            <th>Deskripsi Layanan</th>
+                            <th class="text-right">Nominal (IDR)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs">
+                        <tr class="border-sand-200">
+                            <td>
+                                <p class="font-bold text-charcoal">Retainer Bulanan — {{ record.tenant.package.name|default:"DDaaS" }}</p>
+                                <p class="text-[11px] text-charcoal-subtle">Periode {{ record.billing_period }} (5 Divisi Digital &amp; AI Automation)</p>
+                            </td>
+                            <td class="text-right font-mono font-bold text-charcoal">Rp {{ monthly_amount|intcomma }}</td>
+                        </tr>
+                        <tr class="border-sand-200">
+                            <td>
+                                <p class="font-bold text-charcoal">Setup Fee &amp; Onboarding Infrastruktur</p>
+                                <p class="text-[11px] text-charcoal-subtle">Konfigurasi Knowledge Base, AI CS WhatsApp, &amp; Client Portal</p>
+                            </td>
+                            <td class="text-right font-mono font-bold text-charcoal">Rp {{ setup_amount|intcomma }}</td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr class="border-t-2 border-charcoal text-sm">
+                            <th class="font-extrabold text-charcoal">Total Tercatat</th>
+                            <th class="text-right font-mono text-base font-extrabold text-sage">Rp {{ total_amount|intcomma }}</th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            {% if record.notes %}
+            <div class="rounded-2xl border border-sand-200 bg-white p-3.5 text-xs">
+                <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-charcoal-subtle">Catatan Administrasi</p>
+                <p class="mt-1 text-charcoal">{{ record.notes }}</p>
+            </div>
+            {% endif %}
+
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-sand-200 pt-4 text-[11px] text-charcoal-subtle">
+                <p>Dicatat oleh: {{ record.created_by.username|default:"Super Admin MDT" }}</p>
+                <p>Dokumen resmi sistem portal https://mustdhiya.com</p>
+            </div>
+        </div>
+    </article>
+</div>
+{% endblock %}

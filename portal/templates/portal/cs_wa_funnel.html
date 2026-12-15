@@ -403,6 +403,20 @@
                                     </p>
                                 </div>
                             </form>
+                            <details class="mt-4 rounded-xl border border-sand-300/80 bg-white/75 p-3 text-xs">
+                                <summary class="flex cursor-pointer items-center justify-between font-bold text-charcoal">
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <i data-lucide="smartphone" class="h-3.5 w-3.5 text-sage"></i>
+                                        Panduan Pindah / Ganti Nomor WAHA (mis. ke CS Resmi 081549511628)
+                                    </span>
+                                    <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-charcoal-subtle"></i>
+                                </summary>
+                                <ol class="mt-2.5 list-decimal space-y-1 pl-5 text-[11px] leading-relaxed text-charcoal-muted">
+                                    <li>Perbarui field <strong>Nomor WA CS</strong> di atas menjadi nomor resmi (mis. <span class="font-mono">081549511628</span>) lalu klik <strong>Simpan Konfigurasi</strong>.</li>
+                                    <li>Di terminal VPS atau dashboard WAHA (<span class="font-mono">https://wa.mustdhiya.com</span>), logout/restart sesi <span class="font-mono">{{ wa_cfg.wa_session_name|default:active_tenant.slug }}</span> bila sebelumnya terhubung ke nomor uji.</li>
+                                    <li>Jalankan <code class="rounded bg-sand-100 px-1.5 py-0.5 font-mono text-[10px]">python manage.py setup_wa_tenant {{ active_tenant.slug }}</code> atau pindai ulang QR Code dari menu <strong>Linked Devices</strong> pada HP nomor CS resmi.</li>
+                                </ol>
+                            </details>
                         </div>
                     </details>
                 </div>
@@ -646,6 +660,32 @@
                 <div id="chatModalMessages" class="space-y-2.5 rounded-2xl border border-sand-200 bg-white/80 p-3.5 text-xs"></div>
             </div>
 
+            <!-- Kotak Balas Langsung ke WhatsApp (Admin Asli) -->
+            <div class="rounded-2xl border border-sage/35 bg-sage-light/25 p-3.5">
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p class="eyebrow text-[10px] text-sage">Balas Langsung ke WhatsApp (Admin Asli)</p>
+                    <span id="chatModalAiBadge" class="badge badge-xs border-0 bg-white font-mono text-[10px] text-charcoal">-</span>
+                </div>
+                <textarea id="chatReplyInput" rows="2" placeholder="Ketik balasan manual untuk dikirim langsung ke WhatsApp prospek ini..." class="textarea field-luxury w-full rounded-xl text-xs"></textarea>
+                <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-3 text-[11px] text-charcoal-muted">
+                        <label class="inline-flex cursor-pointer items-center gap-1.5">
+                            <input type="checkbox" id="chatReplyAutoPause" checked class="checkbox checkbox-xs" />
+                            <span>Jeda AI otomatis</span>
+                        </label>
+                        <label class="inline-flex cursor-pointer items-center gap-1.5">
+                            <input type="checkbox" id="chatReplyResolveHandoff" class="checkbox checkbox-xs" />
+                            <span>Tandai Handoff Resolved</span>
+                        </label>
+                    </div>
+                    <button type="button" id="chatReplySendBtn" onclick="sendManualLeadReply()" class="btn btn-sm btn-charcoal-luxury gap-1.5 rounded-xl px-4 text-xs">
+                        <i data-lucide="send" class="h-3.5 w-3.5 text-sage"></i>
+                        <span>Kirim ke WhatsApp</span>
+                    </button>
+                </div>
+                <p id="chatReplyStatus" class="mt-2 hidden text-[11px] font-semibold"></p>
+            </div>
+
             <!-- JSON Metadata -->
             <div>
                 <p class="eyebrow mb-1.5 text-[10px] text-charcoal-muted">Lead Metadata (JSON)</p>
@@ -681,9 +721,97 @@
         return cookieValue;
     }
 
+    let activeChatLeadId = null;
+
+    function appendChatMessageBubble(msgBox, m) {
+        const wrap = document.createElement('div');
+        const isUser = m.sender === 'USER';
+        wrap.className = isUser
+            ? 'rounded-xl border border-sand-200 bg-sand-50 p-3'
+            : 'ml-6 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3';
+        const head = document.createElement('div');
+        head.className = 'mb-1 flex items-center justify-between font-mono text-[10px] text-charcoal-subtle';
+        const senderSpan = document.createElement('span');
+        senderSpan.className = 'font-bold text-charcoal';
+        senderSpan.textContent = m.sender_label;
+        const tsSpan = document.createElement('span');
+        tsSpan.textContent = m.timestamp;
+        head.appendChild(senderSpan);
+        head.appendChild(tsSpan);
+
+        const body = document.createElement('p');
+        body.className = 'whitespace-pre-line text-xs leading-relaxed text-charcoal';
+        body.textContent = m.message_text;
+
+        wrap.appendChild(head);
+        wrap.appendChild(body);
+        msgBox.appendChild(wrap);
+    }
+
+    async function sendManualLeadReply() {
+        if (!activeChatLeadId) return;
+        const inputEl = document.getElementById('chatReplyInput');
+        const btnEl = document.getElementById('chatReplySendBtn');
+        const statusEl = document.getElementById('chatReplyStatus');
+        const msgBox = document.getElementById('chatModalMessages');
+        const autoPauseEl = document.getElementById('chatReplyAutoPause');
+        const resolveEl = document.getElementById('chatReplyResolveHandoff');
+
+        const message = (inputEl.value || '').trim();
+        if (!message) {
+            statusEl.textContent = 'Ketik pesan balasan terlebih dahulu.';
+            statusEl.className = 'mt-2 text-[11px] font-semibold text-amber-800';
+            return;
+        }
+
+        btnEl.disabled = true;
+        statusEl.textContent = 'Mengirim pesan ke WhatsApp via WAHA...';
+        statusEl.className = 'mt-2 text-[11px] font-semibold text-charcoal-muted';
+        try {
+            const res = await fetch(`/api/v1/cs-wa/leads/${activeChatLeadId}/send-reply/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    message,
+                    auto_pause_ai: Boolean(autoPauseEl && autoPauseEl.checked),
+                    resolve_handoff: Boolean(resolveEl && resolveEl.checked),
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                statusEl.textContent = data.error || 'Gagal mengirim pesan WhatsApp.';
+                statusEl.className = 'mt-2 text-[11px] font-semibold text-red-700';
+                return;
+            }
+            if (msgBox.querySelector('p')?.textContent?.includes('Belum ada log pesan')) {
+                msgBox.innerHTML = '';
+            }
+            appendChatMessageBubble(msgBox, data.message);
+            inputEl.value = '';
+            document.getElementById('chatModalHandoff').textContent = data.handoff_status_display;
+            const aiBadge = document.getElementById('chatModalAiBadge');
+            if (aiBadge) aiBadge.textContent = data.is_ai_paused ? 'AI Dijeda (Mode Admin)' : 'AI Aktif';
+            statusEl.textContent = 'Terkirim ke WhatsApp dan tercatat di transkrip.';
+            statusEl.className = 'mt-2 text-[11px] font-semibold text-sage';
+        } catch (err) {
+            statusEl.textContent = 'Terjadi kesalahan jaringan saat mengirim pesan.';
+            statusEl.className = 'mt-2 text-[11px] font-semibold text-red-700';
+        } finally {
+            btnEl.disabled = false;
+        }
+    }
+
     async function openLeadChatModal(leadId) {
+        activeChatLeadId = leadId;
         const modal = document.getElementById('leadChatModal');
         const msgBox = document.getElementById('chatModalMessages');
+        const statusEl = document.getElementById('chatReplyStatus');
+        const inputEl = document.getElementById('chatReplyInput');
+        if (statusEl) statusEl.className = 'mt-2 hidden text-[11px] font-semibold';
+        if (inputEl) inputEl.value = '';
         msgBox.innerHTML = '<p class="text-charcoal-subtle">Memuat transkrip...</p>';
         modal.showModal();
 
@@ -702,6 +830,10 @@
             document.getElementById('chatModalConfidence').textContent = lead.confidence_score;
             document.getElementById('chatModalFrt').textContent = lead.frt_display;
             document.getElementById('chatModalMetadata').textContent = JSON.stringify(lead.lead_metadata || {}, null, 2);
+            const aiBadge = document.getElementById('chatModalAiBadge');
+            if (aiBadge) {
+                aiBadge.textContent = lead.is_ai_paused ? 'AI Dijeda (Mode Admin)' : 'AI Aktif';
+            }
 
             const resolveBtn = document.getElementById('chatModalResolveBtn');
             if (lead.handoff_status === 'PERLU_DI_UP') {
@@ -715,30 +847,7 @@
                 msgBox.innerHTML = '<p class="text-charcoal-subtle">Belum ada log pesan tersimpan.</p>';
             } else {
                 msgBox.innerHTML = '';
-                data.messages.forEach((m) => {
-                    const wrap = document.createElement('div');
-                    const isUser = m.sender === 'USER';
-                    wrap.className = isUser
-                        ? 'rounded-xl border border-sand-200 bg-sand-50 p-3'
-                        : 'ml-6 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3';
-                    const head = document.createElement('div');
-                    head.className = 'mb-1 flex items-center justify-between font-mono text-[10px] text-charcoal-subtle';
-                    const senderSpan = document.createElement('span');
-                    senderSpan.className = 'font-bold text-charcoal';
-                    senderSpan.textContent = m.sender_label;
-                    const tsSpan = document.createElement('span');
-                    tsSpan.textContent = m.timestamp;
-                    head.appendChild(senderSpan);
-                    head.appendChild(tsSpan);
-
-                    const body = document.createElement('p');
-                    body.className = 'whitespace-pre-line text-xs leading-relaxed text-charcoal';
-                    body.textContent = m.message_text;
-
-                    wrap.appendChild(head);
-                    wrap.appendChild(body);
-                    msgBox.appendChild(wrap);
-                });
+                data.messages.forEach((m) => appendChatMessageBubble(msgBox, m));
             }
         } catch (err) {
             msgBox.innerHTML = '<p class="text-red-700">Terjadi kesalahan jaringan saat memuat chat.</p>';

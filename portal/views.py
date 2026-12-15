@@ -5,12 +5,13 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db import OperationalError
+from django.core.cache import cache
+from django.db import OperationalError, connections
 from django.db.models import Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -36,6 +37,7 @@ from .permissions import (
 from .demo_guard import ensure_seed_data_guarded, block_if_production
 from .seed_data import is_demo_mode
 from .omnichannel_views import build_omnichannel_dashboard_context
+from .services.lead_notifier import notify_new_audit_lead
 from .services.mustdhiya_proof_catalog import get_proof_and_revenue_context
 from .serializers import (
     AuditLeadRequestSerializer,
@@ -313,7 +315,21 @@ def submit_audit_lead_view(request):
     Menangani form CTA Utama dari Landing Page:
     - [Coba Paid Pilot 14-Hari]
     - [Klaim Free Audit CS WA]
+    Dilengkapi honeypot anti-spam, rate-limit ringan per IP, dan notifikasi real-time WA/Email.
     """
+    if (request.POST.get('company_website') or '').strip():
+        messages.success(request, 'Permintaan Anda telah diterima.')
+        return redirect('portal:landing')
+
+    forwarded_for = (request.META.get('HTTP_X_FORWARDED_FOR') or '').split(',')[0].strip()
+    client_ip = forwarded_for or (request.META.get('REMOTE_ADDR') or 'unknown')
+    rl_key = f'lead_submit_rl:{client_ip}'
+    rl_count = cache.get(rl_key, 0)
+    if rl_count >= 10:
+        messages.error(request, 'Terlalu banyak percobaan pengiriman dalam waktu singkat. Silakan coba beberapa menit lagi.')
+        return redirect('portal:landing')
+    cache.set(rl_key, rl_count + 1, 600)
+
     request_type = request.POST.get('request_type', 'FREE_AUDIT')
     owner_name = request.POST.get('owner_name', '').strip()
     business_name = request.POST.get('business_name', '').strip()
@@ -339,12 +355,168 @@ def submit_audit_lead_view(request):
         ctv_keyword=ctv_keyword or 'AUDIT',
         notes=notes,
     )
+    notify_new_audit_lead(lead)
 
     if request_type == 'FREE_AUDIT':
         messages.success(request, f"Permintaan audit CS WA untuk {lead.business_name} diterima. Hasil dikirim ke {lead.whatsapp_number}.")
     else:
         messages.success(request, f"Pendaftaran {lead.selected_package_code} untuk {lead.business_name} tercatat. Tim SPOC akan menghubungi Anda.")
     return redirect('portal:landing')
+
+
+@require_GET
+def healthz_view(request):
+    """Healthcheck endpoint untuk uptime monitoring & Docker HEALTHCHECK."""
+    db_status = 'ok'
+    try:
+        with connections['default'].cursor() as cursor:
+            cursor.execute('SELECT 1')
+            cursor.fetchone()
+    except Exception:
+        return JsonResponse({'ok': False, 'service': 'mdt-portal', 'db': 'error'}, status=503)
+    return JsonResponse({'ok': True, 'service': 'mdt-portal', 'db': db_status})
+
+
+@require_GET
+def robots_txt_view(request):
+    """robots.txt untuk mesin pencari publik."""
+    scheme = 'https' if request.is_secure() else request.scheme
+    host = request.get_host() or 'mustdhiya.com'
+    lines = [
+        'User-agent: *',
+        'Allow: /',
+        'Allow: /portofolio-bukti-tf/',
+        'Allow: /kebijakan-privasi/',
+        'Allow: /syarat-ketentuan/',
+        'Disallow: /dashboard/',
+        'Disallow: /admin/',
+        'Disallow: /api/',
+        f'Sitemap: {scheme}://{host}/sitemap.xml',
+    ]
+    return HttpResponse('\n'.join(lines) + '\n', content_type='text/plain; charset=utf-8')
+
+
+@require_GET
+def sitemap_xml_view(request):
+    """Sitemap XML ringkas untuk halaman publik utama PT MDT."""
+    scheme = 'https' if request.is_secure() else request.scheme
+    host = request.get_host() or 'mustdhiya.com'
+    base = f'{scheme}://{host}'
+    urls = [
+        ('/', '1.0', 'weekly'),
+        ('/portofolio-bukti-tf/', '0.9', 'weekly'),
+        ('/kebijakan-privasi/', '0.5', 'monthly'),
+        ('/syarat-ketentuan/', '0.5', 'monthly'),
+    ]
+    entries = []
+    for path_str, prio, freq in urls:
+        entries.append(
+            f'  <url><loc>{base}{path_str}</loc><changefreq>{freq}</changefreq><priority>{prio}</priority></url>'
+        )
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + '\n'.join(entries)
+        + '\n</urlset>\n'
+    )
+    return HttpResponse(xml, content_type='application/xml; charset=utf-8')
+
+
+def privacy_policy_view(request):
+    """Halaman Kebijakan Privasi resmi PT Mustdhiya Teknologi Indonesia."""
+    context = {
+        'doc_slug': 'privacy',
+        'doc_badge': 'Perlindungan Data & Privasi (UU PDP)',
+        'doc_title': 'Kebijakan Privasi',
+        'doc_subtitle': (
+            'Komitmen PT Mustdhiya Teknologi Indonesia dalam melindungi data bisnis klien, '
+            'percakapan pelanggan, dan aset operasional di seluruh layanan DDaaS & AI Automation.'
+        ),
+        'doc_updated': 'Desember 2026',
+        'doc_sections': [
+            {
+                'heading': 'Identitas Pengendali Data',
+                'paragraphs': [
+                    'Layanan portal dan platform automasi di domain mustdhiya.com dikelola oleh PT Mustdhiya Teknologi Indonesia (NIB 1609260063203), berkedudukan di Kota Samarinda, Kalimantan Timur, dan merupakan startup binaan Inkubasi Bisnis FST UMKT serta peraih Rekomendasi RIIM Startup BRIDA Provinsi Kalimantan Timur.',
+                ],
+                'bullets': [],
+            },
+            {
+                'heading': 'Data yang Dikumpulkan & Tujuan Pemrosesan',
+                'paragraphs': [
+                    'Kami hanya mengumpulkan data yang diperlukan untuk penyelenggaraan layanan Digital Department as a Service (DDaaS), audit CS WhatsApp, dan operasional Client Portal.',
+                ],
+                'bullets': [
+                    'Data profil bisnis klien (nama perusahaan, industri, nomor WhatsApp bisnis, merek, dan panduan konten).',
+                    'Data akun pengguna terotorisasi (nama, email, peran RBAC: Owner, SPOC Admin, Creative, Tech, Super Admin).',
+                    'Log percakapan WhatsApp AI & status funnel prospek milik tenant guna keperluan laporan SLA, First Response Time (FRT), dan handoff ke admin manusia.',
+                ],
+            },
+            {
+                'heading': 'Isolasi Multi-Tenant & Keamanan Teknis',
+                'paragraphs': [
+                    'Setiap klien (tenant) beroperasi dalam ruang data terisolasi. Hak akses antar-tenant dijaga dengan kontrol peran (RBAC) berbasis server yang menolak akses lintas-tenant (HTTP 403), koneksi terenkripsi HTTPS/TLS, serta tanda tangan webhook HMAC-SHA256.',
+                ],
+                'bullets': [],
+            },
+            {
+                'heading': 'Hak Subjek Data & Kontak',
+                'paragraphs': [
+                    'Pengguna dan perwakilan klien berhak mengajukan permintaan pembaruan, ekspor laporan, atau penghapusan data sesuai ketentuan Undang-Undang Perlindungan Data Pribadi (UU No. 27 Tahun 2022) melalui Dedicated SPOC PT MDT atau kanal kontak resmi pada Client Portal.',
+                ],
+                'bullets': [],
+            },
+        ],
+    }
+    return render(request, 'portal/legal_page.html', context)
+
+
+def terms_conditions_view(request):
+    """Halaman Syarat & Ketentuan Layanan DDaaS PT Mustdhiya Teknologi Indonesia."""
+    context = {
+        'doc_slug': 'terms',
+        'doc_badge': 'Ketentuan Layanan & SLA Operasional',
+        'doc_title': 'Syarat & Ketentuan Layanan',
+        'doc_subtitle': (
+            'Ketentuan penggunaan Client Portal, layanan Digital Department as a Service (DDaaS), '
+            'sistem CS WhatsApp AI, dan standar revisi operasional PT Mustdhiya Teknologi Indonesia.'
+        ),
+        'doc_updated': 'Desember 2026',
+        'doc_sections': [
+            {
+                'heading': 'Ruang Lingkup Layanan DDaaS',
+                'paragraphs': [
+                    'PT Mustdhiya Teknologi Indonesia menyediakan tim eksekusi operasional digital terpadu (Divisi CS AI, Media & Konten, Web & SEO, Workflow Automation, dan Dedicated SPOC) sesuai paket berlangganan aktif (Paid Pilot, Starter, Growth, atau Business).',
+                ],
+                'bullets': [],
+            },
+            {
+                'heading': 'Kuota Bulanan & Batas Revisi SOP',
+                'paragraphs': [
+                    'Penggunaan kuota poster, video, dan automasi tercatat secara real-time di dashboard tenant. Setiap deliverable mengikuti SOP standar untuk menjaga kecepatan produksi.',
+                ],
+                'bullets': [
+                    'Setiap item materi konten atau tugas berhak atas maksimal 2 (dua) kali revisi minor tanpa biaya tambahan.',
+                    'Perubahan di luar ruang lingkup awal atau melebihi batas revisi dicatat sebagai Change Order setelah disetujui oleh Owner dan SPOC.',
+                ],
+            },
+            {
+                'heading': 'Kepatuhan Sistem CS WhatsApp AI & Handoff Manusia',
+                'paragraphs': [
+                    'Asisten Virtual AI hanya merespons berdasarkan Knowledge Base resmi yang disetujui klien. Untuk pertanyaan sensitif atau konfirmasi transaksi/biaya khusus, sistem menjeda respons AI secara otomatis agar ditindaklanjuti oleh Admin resmi klien.',
+                ],
+                'bullets': [],
+            },
+            {
+                'heading': 'Pembayaran, Retainer & Pembatalan',
+                'paragraphs': [
+                    'Aktivasi layanan berlangganan dimulai setelah verifikasi pembayaran setup fee (bila berlaku) dan biaya retainer periode berjalan. Klien dapat memantau status tagihan dan invoice melalui SPOC serta Super Admin Console.',
+                ],
+                'bullets': [],
+            },
+        ],
+    }
+    return render(request, 'portal/legal_page.html', context)
 
 
 # ==============================================================================

@@ -85,13 +85,27 @@
 
         <main class="mx-auto w-full max-w-6xl flex-1 space-y-6 px-3 py-6 sm:px-6">
 
+            {% if messages %}
+            <div class="space-y-2">
+                {% for message in messages %}
+                <div class="alert rounded-2xl border border-sand-300 bg-white/95 text-xs shadow-sm {% if message.tags == 'success' %}border-sage/40 bg-sage-light text-charcoal{% endif %}">
+                    <i data-lucide="info" class="h-4 w-4 shrink-0"></i>
+                    <span>{{ message }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
             {% if created and new_token %}
             <div class="alert alert-success rounded-2xl border-sage/40 bg-sage-light">
                 <div class="flex-1">
                     <p class="font-bold">Token dibuat!</p>
                     <p class="text-xs">Simpan token ini sekarang — hanya sekali tampil.</p>
                 </div>
-                <code class="max-w-xs truncate rounded bg-white/80 px-3 py-2 font-mono text-xs">{{ new_token }}</code>
+                <div class="flex flex-wrap items-center gap-2">
+                    <code id="newCreatedTokenCode" class="max-w-xs truncate rounded bg-white/80 px-3 py-2 font-mono text-xs">{{ new_token }}</code>
+                    <button type="button" onclick="navigator.clipboard && navigator.clipboard.writeText(document.getElementById('newCreatedTokenCode').textContent)" class="btn btn-xs btn-charcoal-luxury rounded-lg">Salin</button>
+                </div>
             </div>
             {% endif %}
 
@@ -167,6 +181,7 @@
                                     <th>Scope</th>
                                     <th>Status</th>
                                     <th>Last Used</th>
+                                    <th class="text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="text-xs">
@@ -185,6 +200,20 @@
                                         {% endif %}
                                     </td>
                                     <td class="font-mono text-[11px] text-charcoal-subtle">{{ tok.last_used_at|date:"d M Y H:i"|default:"-" }}</td>
+                                    <td class="text-right">
+                                        <form method="post" action="{% url 'portal:super_admin_token_toggle' tok.id %}" class="inline">
+                                            {% csrf_token %}
+                                            {% if tok.is_active %}
+                                            <button type="submit" class="btn btn-xs rounded-lg border border-red-300 bg-red-50 font-semibold text-red-800 hover:bg-red-600 hover:text-white">
+                                                Revoke
+                                            </button>
+                                            {% else %}
+                                            <button type="submit" class="btn btn-xs rounded-lg border border-sage/40 bg-sage-light font-semibold text-sage hover:bg-sage hover:text-white">
+                                                Aktifkan
+                                            </button>
+                                            {% endif %}
+                                        </form>
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>

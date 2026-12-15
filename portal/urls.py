@@ -10,6 +10,11 @@ urlpatterns = [
     path('portofolio-bukti-tf/', views.proof_portfolio_view, name='proof_portfolio'),
     path('tim/<str:member_slug>/', views.team_portfolio_view, name='team_portfolio'),
     path('lead/submit/', views.submit_audit_lead_view, name='submit_lead'),
+    path('healthz/', views.healthz_view, name='healthz'),
+    path('robots.txt', views.robots_txt_view, name='robots_txt'),
+    path('sitemap.xml', views.sitemap_xml_view, name='sitemap_xml'),
+    path('kebijakan-privasi/', views.privacy_policy_view, name='privacy_policy'),
+    path('syarat-ketentuan/', views.terms_conditions_view, name='terms_conditions'),
 
     # 2. Dedicated Multi-Tenant Login & Quick Demo Switcher
     path('login/', views.portal_login_view, name='login'),
@@ -62,6 +67,7 @@ urlpatterns = [
     path('api/v1/cs-wa/leads/<int:lead_id>/verify-closing/', cs_wa_views.VerifyWhatsAppClosingAPIView.as_view(), name='api_cs_wa_verify_closing'),
     path('api/v1/cs-wa/leads/<int:lead_id>/resolve-handoff/', cs_wa_views.ResolveWhatsAppHandoffAPIView.as_view(), name='api_cs_wa_resolve_handoff'),
     path('api/v1/cs-wa/leads/<int:lead_id>/messages/', cs_wa_views.WhatsAppLeadMessagesAPIView.as_view(), name='api_cs_wa_lead_messages'),
+    path('api/v1/cs-wa/leads/<int:lead_id>/send-reply/', cs_wa_views.SendWhatsAppManualReplyAPIView.as_view(), name='api_cs_wa_send_reply'),
 
     # 7. Socify SPOC Content Analytics, Attribution & AI Strategist
     path('', include('portal.socify_urls')),
@@ -96,9 +102,13 @@ urlpatterns = [
     path('api/v1/feed-studio/generate-image/', feed_studio_views.FeedStudioGenerateSlideImageAPIView.as_view(), name='api_feed_studio_generate_image'),
     path('api/v1/feed-studio/generate-motion/', feed_studio_views.FeedStudioGenerateMotionAPIView.as_view(), name='api_feed_studio_generate_motion'),
 
-    # 10. Super Admin Dashboard (cross-tenant prospek + bonus limit + API token manager)
+    # 10. Super Admin Dashboard (cross-tenant prospek + bonus limit + onboarding + billing + API token manager)
     path('dashboard/super-admin/', super_admin_views.super_admin_dashboard_view, name='super_admin_dashboard'),
+    path('dashboard/super-admin/tenants/create/', super_admin_views.create_tenant_with_owner_view, name='super_admin_create_tenant'),
+    path('dashboard/super-admin/billing/save/', super_admin_views.save_tenant_billing_view, name='super_admin_billing_save'),
+    path('dashboard/super-admin/billing/<int:record_id>/invoice/', super_admin_views.print_billing_invoice_view, name='super_admin_billing_invoice'),
     path('dashboard/super-admin/bonus/<uuid:tenant_id>/', super_admin_views.grant_bonus_limit_view, name='super_admin_grant_bonus'),
     path('dashboard/super-admin/tokens/', super_admin_views.list_api_tokens_view, name='super_admin_tokens'),
     path('dashboard/super-admin/tokens/create/', super_admin_views.create_api_token_view, name='super_admin_token_create'),
+    path('dashboard/super-admin/tokens/<int:token_id>/toggle/', super_admin_views.toggle_api_token_view, name='super_admin_token_toggle'),
 ]

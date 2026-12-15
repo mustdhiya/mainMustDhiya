@@ -2,6 +2,8 @@ import csv
 import hashlib
 import hmac
 import json
+import os
+import re
 from collections import Counter
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -41,9 +43,11 @@ from .services.n8n_workflow_builder import (
     validate_wa_channel_config_for_n8n,
 )
 from .services.waha_direct_engine import (
+    DEFAULT_WAHA_API_URL,
     WahaDirectError,
     bind_waha_direct_webhook,
     process_direct_waha_event,
+    send_waha_text,
 )
 
 
@@ -565,9 +569,101 @@ class WhatsAppLeadMessagesAPIView(APIView):
                     if lead.verified_closing_at else ''
                 ),
                 'verified_by': lead.verified_by.username if lead.verified_by else '',
+                'is_ai_paused': lead.is_ai_paused,
+                'admin_chat_confirmed': lead.admin_chat_confirmed,
             },
             'messages': logs,
         })
+
+
+class SendWhatsAppManualReplyAPIView(APIView):
+    """
+    POST /api/v1/cs-wa/leads/<id>/send-reply/
+    Admin asli mengirim balasan WhatsApp langsung dari Dashboard via WAHA `/api/sendText`,
+    mencatat log `HUMAN_AGENT`, dan opsional menjeda AI + menyelesaikan handoff.
+    """
+    permission_classes = [IsAuthenticatedTenantOrMDTStaff]
+
+    def post(self, request, lead_id: int, *args, **kwargs):
+        lead = get_object_or_404(WhatsAppLead, pk=lead_id)
+        if not is_internal_mdt_user(request.user):
+            user_tenant = getattr(getattr(request.user, 'profile', None), 'tenant', None)
+            if not user_tenant or user_tenant.id != lead.tenant_id:
+                return Response(
+                    {'ok': False, 'error': 'Akses ditolak (HTTP 403): Prospek ini milik tenant lain.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+        data = request.data if isinstance(request.data, dict) else {}
+        message = str(data.get('message') or '').strip()
+        if not message:
+            return Response(
+                {'ok': False, 'error': 'Pesan balasan tidak boleh kosong.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        message = message[:2000]
+        auto_pause_ai = _parse_bool(data.get('auto_pause_ai'), default=True)
+        resolve_handoff = _parse_bool(data.get('resolve_handoff'), default=False)
+
+        wa_cfg = WhatsAppChannelConfig.objects.filter(tenant=lead.tenant).first()
+        session_name = (
+            (wa_cfg.wa_session_name or '').strip() if wa_cfg else ''
+        ) or lead.tenant.slug
+        meta = lead.lead_metadata if isinstance(lead.lead_metadata, dict) else {}
+        raw_chat_id = str(meta.get('wa_chat_id') or '').strip()
+        if not raw_chat_id:
+            digits = re.sub(r'[^0-9]', '', lead.phone_number or '')
+            if digits.startswith('0'):
+                digits = '62' + digits[1:]
+            raw_chat_id = f'{digits}@c.us' if digits else ''
+
+        if not raw_chat_id:
+            return Response(
+                {'ok': False, 'error': 'Nomor/Chat ID WhatsApp prospek tidak valid.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        waha_url = (os.environ.get('WAHA_API_URL') or DEFAULT_WAHA_API_URL).strip()
+        waha_key = (os.environ.get('WAHA_API_KEY') or '').strip()
+        try:
+            send_waha_text(waha_url, waha_key, session_name, raw_chat_id, message)
+        except WahaDirectError as exc:
+            return Response(
+                {'ok': False, 'error': f'Gagal mengirim pesan via WAHA: {exc}'},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        now = timezone.now()
+        with transaction.atomic():
+            msg_log = WhatsAppMessageLog.objects.create(
+                lead=lead,
+                sender='HUMAN_AGENT',
+                message_text=message,
+                timestamp=now,
+            )
+            if auto_pause_ai:
+                lead.is_ai_paused = True
+            if resolve_handoff:
+                lead.handoff_status = 'RESOLVED'
+            lead.save()
+
+        return Response(
+            {
+                'ok': True,
+                'lead_id': lead.id,
+                'is_ai_paused': lead.is_ai_paused,
+                'handoff_status': lead.handoff_status,
+                'handoff_status_display': lead.get_handoff_status_display(),
+                'message': {
+                    'id': msg_log.id,
+                    'sender': msg_log.sender,
+                    'sender_label': msg_log.get_sender_display(),
+                    'message_text': msg_log.message_text,
+                    'timestamp': timezone.localtime(msg_log.timestamp).strftime('%d %b %Y %H:%M'),
+                },
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 # ==============================================================================

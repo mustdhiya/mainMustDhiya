@@ -5,6 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}PT Mustdhiya Teknologi Indonesia (MDT){% endblock %}</title>
     <meta name="description" content="Satu Departemen Operasional Digital Matang & AI Automation untuk Bisnis Anda.">
+    {% if request %}<link rel="canonical" href="{{ request.build_absolute_uri }}">{% endif %}
+    {% block og_meta %}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="PT Mustdhiya Teknologi Indonesia (MDT)">
+    <meta property="og:title" content="Must Dhiya Technology — Digital Department as a Service (DDaaS) & AI Automation">
+    <meta property="og:description" content="1 Retainer Terpadu: CS WhatsApp AI <2 Menit (24/7), Studio Konten Harian, Web Application & SEO, serta Automasi Workflow n8n yang dikomandoi 1 Dedicated SPOC.">
+    {% if request %}<meta property="og:url" content="{{ request.build_absolute_uri }}">{% endif %}
+    <meta property="og:image" content="https://mustdhiya.com{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Must Dhiya Technology — DDaaS & AI Automation">
+    <meta name="twitter:description" content="Departemen Operasional Digital Matang & AI Automation untuk bisnis di Indonesia.">
+    {% endblock %}
     <link rel="icon" type="image/png" sizes="64x64" href="{% static 'portal/img/assets/favicon.png' %}?v=20261116_v5">
     <link rel="shortcut icon" type="image/x-icon" href="{% static 'portal/img/assets/favicon.ico' %}?v=20261116_v5">
     <link rel="apple-touch-icon" sizes="256x256" href="{% static 'portal/img/assets/mdt_logo_icon.png' %}?v=20261116_v5">

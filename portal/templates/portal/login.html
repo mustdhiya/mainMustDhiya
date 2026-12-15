@@ -13,7 +13,7 @@
         </header>
     </div>
 
-    <main class="mx-auto grid w-full max-w-5xl flex-1 content-center gap-4 px-3 py-8 sm:px-6 {% if IS_DEMO_MODE %}lg:grid-cols-2{% endif %}">
+    <main class="mx-auto grid w-full flex-1 content-center gap-4 px-3 py-8 sm:px-6 {% if IS_DEMO_MODE %}max-w-5xl lg:grid-cols-2{% else %}max-w-md{% endif %}">
         <!-- Login form -->
         <div class="card overflow-hidden rounded-3xl glass-elevated">
             <div class="champagne-ribbon h-1"></div>
@@ -43,6 +43,9 @@
                         </label>
                     </label>
                     <button type="submit" class="btn btn-charcoal-luxury mt-2 w-full gap-2">Masuk<i data-lucide="arrow-right" class="h-4 w-4"></i></button>
+                    <p class="pt-1 text-center text-[11px] text-charcoal-subtle">
+                        Lupa kata sandi? Hubungi SPOC PT MDT untuk reset aman.
+                    </p>
                 </form>
             </div>
         </div>
@@ -79,6 +82,10 @@
         {% endif %}
     </main>
 
-    <footer class="pb-6 text-center text-[11px] text-charcoal-subtle">PT Mustdhiya Teknologi Indonesia · NIB 1609260063203</footer>
+    <footer class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 pb-6 text-center text-[11px] text-charcoal-subtle">
+        <span>PT Mustdhiya Teknologi Indonesia &middot; NIB 1609260063203</span>
+        <a href="{% url 'portal:privacy_policy' %}" class="hover:text-charcoal">Kebijakan Privasi</a>
+        <a href="{% url 'portal:terms_conditions' %}" class="hover:text-charcoal">Syarat &amp; Ketentuan</a>
+    </footer>
 </div>
 {% endblock %}

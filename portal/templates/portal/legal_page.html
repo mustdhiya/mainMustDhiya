@@ -1,0 +1,102 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}{{ doc_title }} — PT Mustdhiya Teknologi Indonesia (MDT){% endblock %}
+
+{% block content %}
+<div class="sticky top-3 z-40 mx-auto max-w-7xl px-3 sm:px-6">
+    <header class="glass-navbar flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-sand-300/75 px-3 py-2 sm:px-5">
+        <div class="flex min-w-0 shrink items-center gap-2 sm:shrink-0">
+            {% include "portal/partials/brand.html" with subtitle="Legal & Tata Kelola" hide_subtitle_mobile=True %}
+        </div>
+
+        <nav aria-label="Navigasi dokumen legal" class="hidden flex-1 items-center justify-center lg:flex">
+            <ul class="flex items-center gap-1 text-xs font-semibold text-charcoal-muted">
+                <li><a href="{% url 'portal:landing' %}" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors hover:bg-sand-100/80 hover:text-charcoal">Beranda</a></li>
+                <li><a href="{% url 'portal:privacy_policy' %}" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors {% if doc_slug == 'privacy' %}bg-charcoal text-sand-50{% else %}hover:bg-sand-100/80 hover:text-charcoal{% endif %}">Kebijakan Privasi</a></li>
+                <li><a href="{% url 'portal:terms_conditions' %}" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors {% if doc_slug == 'terms' %}bg-charcoal text-sand-50{% else %}hover:bg-sand-100/80 hover:text-charcoal{% endif %}">Syarat &amp; Ketentuan</a></li>
+                <li><a href="{% url 'portal:proof_portfolio' %}" class="inline-flex items-center rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors hover:bg-sand-100/80 hover:text-charcoal">Portofolio &amp; Bukti</a></li>
+            </ul>
+        </nav>
+
+        <div class="flex shrink-0 items-center justify-end gap-2">
+            <a href="{% url 'portal:landing' %}" aria-label="Kembali ke Beranda" class="btn btn-sm btn-square rounded-full border border-sand-300 bg-white/90 text-xs font-semibold text-charcoal hover:bg-white sm:w-auto sm:px-3">
+                <i data-lucide="arrow-left" class="h-3.5 w-3.5"></i>
+                <span class="hidden sm:inline">Kembali ke Beranda</span>
+            </a>
+            {% if user.is_authenticated %}
+            <a href="{% url 'portal:dashboard' %}" class="btn btn-sm btn-charcoal-luxury gap-1.5 px-3.5 text-xs">
+                <i data-lucide="layout-dashboard" class="h-3.5 w-3.5"></i><span>Dashboard</span>
+            </a>
+            {% else %}
+            <a href="{% url 'portal:login' %}" class="btn btn-sm btn-charcoal-luxury gap-1.5 px-3.5 text-xs">
+                <i data-lucide="log-in" class="h-3.5 w-3.5"></i><span>Portal Klien</span>
+            </a>
+            {% endif %}
+        </div>
+    </header>
+</div>
+
+<main class="mx-auto max-w-4xl px-4 pb-16 pt-8 sm:px-6 lg:pt-12">
+    <article class="card overflow-hidden rounded-3xl glass-elevated">
+        <div class="champagne-ribbon h-1.5 w-full"></div>
+        <div class="card-body gap-6 p-6 sm:p-10">
+            <div class="space-y-2 border-b border-sand-200/80 pb-6">
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-sage/35 bg-sage-light/70 px-3 py-1 font-mono text-[11px] font-bold text-sage">
+                    <i data-lucide="shield-check" class="h-3.5 w-3.5"></i>
+                    <span>{{ doc_badge }}</span>
+                </span>
+                <h1 class="text-2xl font-extrabold tracking-tight text-charcoal sm:text-3xl">{{ doc_title }}</h1>
+                <p class="text-sm leading-relaxed text-charcoal-muted">{{ doc_subtitle }}</p>
+                <p class="font-mono text-[11px] text-charcoal-subtle">
+                    Pembaruan terakhir: {{ doc_updated }} &middot; PT Mustdhiya Teknologi Indonesia (NIB 1609260063203)
+                </p>
+            </div>
+
+            <div class="space-y-6">
+                {% for sec in doc_sections %}
+                <section class="space-y-2 rounded-2xl border border-sand-200/80 bg-white/75 p-5">
+                    <h2 class="flex items-center gap-2 text-base font-extrabold text-charcoal">
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-charcoal font-mono text-[11px] font-bold text-sand-50">
+                            {{ forloop.counter }}
+                        </span>
+                        <span>{{ sec.heading }}</span>
+                    </h2>
+                    {% for para in sec.paragraphs %}
+                    <p class="text-sm leading-relaxed text-charcoal-muted">{{ para }}</p>
+                    {% endfor %}
+                    {% if sec.bullets %}
+                    <ul class="mt-2 space-y-1.5 pl-4 text-xs leading-relaxed text-charcoal-muted list-disc">
+                        {% for item in sec.bullets %}
+                        <li>{{ item }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </section>
+                {% endfor %}
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sand-300/80 bg-sand-50/90 p-4 text-xs">
+                <div>
+                    <p class="font-bold text-charcoal">Pertanyaan Terkait Tata Kelola Data &amp; Kontrak?</p>
+                    <p class="text-charcoal-muted">Kantor Operasional Samarinda, Kalimantan Timur &middot; Inkubasi Bisnis FST UMKT</p>
+                </div>
+                <a href="{% url 'portal:landing' %}#faq" class="btn btn-sm btn-charcoal-luxury rounded-full px-4 text-xs">
+                    <i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i><span>Lihat FAQ &amp; Kontak</span>
+                </a>
+            </div>
+        </div>
+    </article>
+</main>
+
+<footer class="border-t border-sand-300/75 bg-[#FAF8F5]/90 py-8 text-xs text-charcoal-muted">
+    <div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-3 px-4 sm:flex-row sm:items-center sm:px-6">
+        <p>&copy; PT Mustdhiya Teknologi Indonesia &middot; NIB 1609260063203 &middot; Samarinda, Kalimantan Timur</p>
+        <div class="flex flex-wrap items-center gap-4 font-semibold">
+            <a href="{% url 'portal:privacy_policy' %}" class="transition-colors hover:text-charcoal">Kebijakan Privasi</a>
+            <a href="{% url 'portal:terms_conditions' %}" class="transition-colors hover:text-charcoal">Syarat &amp; Ketentuan</a>
+            <a href="{% url 'portal:landing' %}" class="transition-colors hover:text-charcoal">Beranda</a>
+        </div>
+    </div>
+</footer>
+{% endblock %}
