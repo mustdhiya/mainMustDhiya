@@ -121,6 +121,7 @@ urlpatterns = [
     path('dashboard/super-admin/divisions/assign/', super_admin_views.assign_division_view, name='super_admin_division_assign'),
     path('dashboard/super-admin/divisions/<int:assignment_id>/toggle/', super_admin_views.toggle_division_assignment_view, name='super_admin_division_toggle'),
     path('dashboard/super-admin/leads/export-csv/', super_admin_views.export_super_admin_leads_csv_view, name='super_admin_leads_csv'),
+    path('dashboard/super-admin/finance/export-csv/', super_admin_views.export_super_admin_finance_csv_view, name='super_admin_finance_csv'),
     path('dashboard/super-admin/billing/save/', super_admin_views.save_tenant_billing_view, name='super_admin_billing_save'),
     path('dashboard/super-admin/billing/<int:record_id>/invoice/', super_admin_views.print_billing_invoice_view, name='super_admin_billing_invoice'),
     path('dashboard/super-admin/bonus/<uuid:tenant_id>/', super_admin_views.grant_bonus_limit_view, name='super_admin_grant_bonus'),

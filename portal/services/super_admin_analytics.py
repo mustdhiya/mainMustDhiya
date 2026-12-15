@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -40,7 +41,55 @@ from portal.models import (
     WhatsAppMessageLog,
 )
 from portal.services.ai_gateway import get_gemini_api_keys
+from portal.services.mustdhiya_proof_catalog import get_historical_finance_ledger
 from portal.services.waha_direct_engine import DEFAULT_FLOWISE_API_URL, DEFAULT_WAHA_API_URL
+
+
+_MONTH_ALIAS_TO_NUM = {
+    'jan': 1, 'januari': 1, 'january': 1,
+    'feb': 2, 'februari': 2, 'february': 2,
+    'mar': 3, 'maret': 3, 'march': 3,
+    'apr': 4, 'april': 4,
+    'mei': 5, 'may': 5,
+    'jun': 6, 'juni': 6, 'june': 6,
+    'jul': 7, 'juli': 7, 'july': 7,
+    'agu': 8, 'ags': 8, 'agustus': 8, 'aug': 8, 'august': 8,
+    'sep': 9, 'sept': 9, 'september': 9,
+    'okt': 10, 'oktober': 10, 'oct': 10, 'october': 10,
+    'nov': 11, 'november': 11,
+    'des': 12, 'desember': 12, 'dec': 12, 'december': 12,
+}
+_ID_SHORT_MONTHS = [
+    '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+]
+
+
+def _parse_billing_period_key(period_str: str) -> tuple[str, str]:
+    """
+    Konversi nama periode billing (mis. 'Desember 2026', 'Mar 2026', '2026-03')
+    menjadi tuple (sort_key, display_label) agar sejajar dengan deret historis landing page.
+    """
+    raw = (period_str or '').strip()
+    if not raw:
+        return '9999-99-peri', 'Periode'
+    m_iso = re.match(r'^(\d{4})[-/](\d{1,2})$', raw)
+    if m_iso:
+        yr, mo = int(m_iso.group(1)), int(m_iso.group(2))
+        if 1 <= mo <= 12:
+            return f'{yr:04d}-{mo:02d}', f'{_ID_SHORT_MONTHS[mo]} {yr}'
+    tokens = re.findall(r'[A-Za-z]+|\d{4}', raw)
+    month_num = None
+    year_num = None
+    for tok in tokens:
+        low = tok.lower()
+        if low in _MONTH_ALIAS_TO_NUM and month_num is None:
+            month_num = _MONTH_ALIAS_TO_NUM[low]
+        elif tok.isdigit() and len(tok) == 4 and year_num is None:
+            year_num = int(tok)
+    if month_num and year_num:
+        return f'{year_num:04d}-{month_num:02d}', f'{_ID_SHORT_MONTHS[month_num]} {year_num}'
+    return f'9999-99-{raw.lower()}', raw
 
 
 def _safe_date(dt) -> Any:
@@ -310,20 +359,42 @@ def build_super_admin_analytics(
         'toolkit_plans': toolkit_plans_count,
     }
 
-    # Tren billing bulanan (6 periode terbaru)
-    billing_grouped: dict[str, dict[str, int]] = defaultdict(lambda: {'monthly': 0, 'setup': 0})
-    billing_order: list[str] = []
+    # Tren arus kas bulanan gabungan: histori proyek landing page (2025-2026) + billing retainer portal
+    hist_ledger = get_historical_finance_ledger('all')
+    monthly_series = hist_ledger['monthly_series']
+    timeline_buckets: dict[str, dict[str, Any]] = {}
+
+    for idx, m_key in enumerate(monthly_series['month_keys']):
+        timeline_buckets[m_key] = {
+            'label': monthly_series['labels'][idx],
+            'project_income': int(monthly_series['project_income'][idx] or 0),
+            'monthly': 0,
+            'setup': 0,
+            'infra': int(monthly_series['infra_outlay'][idx] or 0),
+        }
+
     for rec in TenantBillingRecord.objects.order_by('created_at', 'id'):
         p = (rec.billing_period or 'Periode').strip()
-        if p not in billing_grouped:
-            billing_order.append(p)
-        billing_grouped[p]['monthly'] += int(rec.monthly_revenue or 0)
-        billing_grouped[p]['setup'] += int(rec.setup_fee_paid or 0)
-    recent_periods = billing_order[-6:] or ['Belum Ada']
+        sort_key, short_label = _parse_billing_period_key(p)
+        if sort_key not in timeline_buckets:
+            timeline_buckets[sort_key] = {
+                'label': short_label,
+                'project_income': 0,
+                'monthly': 0,
+                'setup': 0,
+                'infra': 0,
+            }
+        timeline_buckets[sort_key]['monthly'] += int(rec.monthly_revenue or 0)
+        timeline_buckets[sort_key]['setup'] += int(rec.setup_fee_paid or 0)
+
+    ordered_keys = sorted(timeline_buckets.keys())
+    recent_keys = ordered_keys[-12:]
     billing_trend = {
-        'labels': recent_periods,
-        'monthly': [billing_grouped[p]['monthly'] for p in recent_periods] if billing_order else [0],
-        'setup': [billing_grouped[p]['setup'] for p in recent_periods] if billing_order else [0],
+        'labels': [timeline_buckets[k]['label'] for k in recent_keys] if recent_keys else ['Belum Ada'],
+        'project_income': [timeline_buckets[k]['project_income'] for k in recent_keys] if recent_keys else [0],
+        'monthly': [timeline_buckets[k]['monthly'] for k in recent_keys] if recent_keys else [0],
+        'setup': [timeline_buckets[k]['setup'] for k in recent_keys] if recent_keys else [0],
+        'infra': [timeline_buckets[k]['infra'] for k in recent_keys] if recent_keys else [0],
     }
 
     analytics_payload = {

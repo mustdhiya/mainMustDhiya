@@ -45,6 +45,7 @@ from .models import (
 )
 from .permissions import get_user_role, is_super_admin
 from .seed_data_packages import seed_subscription_packages
+from .services.mustdhiya_proof_catalog import get_historical_finance_ledger
 from .services.super_admin_analytics import (
     build_command_palette_items,
     build_super_admin_analytics,
@@ -158,6 +159,20 @@ def _build_finance_summary(tenants: list[Tenant], total_monthly: int) -> tuple[R
     return rev_cfg, finance_summary
 
 
+def _build_combined_revenue_summary(historical_finance: dict, billing_totals: dict) -> dict:
+    totals = historical_finance['totals']
+    verified_cash = int(totals['verified_project_cash_in'])
+    verified_infra = int(totals['verified_infra_outlay'])
+    portal_total = int(billing_totals['total_combined'])
+    return {
+        'verified_project_cash_in': verified_cash,
+        'verified_infra_outlay': verified_infra,
+        'verified_gross_flow': int(totals['verified_gross_flow']),
+        'portal_billing_total': portal_total,
+        'all_time_cash_in': verified_cash + portal_total,
+    }
+
+
 @login_required(login_url='/login/')
 def super_admin_dashboard_view(request):
     """Dashboard Super Admin 6-Tab Executive Operating System."""
@@ -172,6 +187,8 @@ def super_admin_dashboard_view(request):
     ticket_status_filter = (request.GET.get('ticket_status') or 'ALL').strip().upper()
     ticket_division_filter = (request.GET.get('ticket_division') or 'ALL').strip().upper()
     refresh_health = (request.GET.get('refresh_health') or '').strip() == '1'
+    raw_fin_year = (request.GET.get('finance_year') or 'all').strip().lower()
+    finance_year_filter = raw_fin_year if raw_fin_year in ('all', '2025', '2026') else 'all'
 
     active_tab = (request.GET.get('tab') or 'analytics').strip().lower()
     if active_tab not in ('analytics', 'tenants', 'leads', 'ops', 'finance', 'system'):
@@ -226,6 +243,8 @@ def super_admin_dashboard_view(request):
     }
 
     rev_cfg, finance_summary = _build_finance_summary(tenants, total_monthly)
+    historical_finance = get_historical_finance_ledger(year_filter=finance_year_filter)
+    combined_revenue_summary = _build_combined_revenue_summary(historical_finance, billing_totals)
     analytics_payload['finance'] = {
         'labels': ['COGS Produksi', 'Porsi Platform PT MDT', 'Porsi Owner / Partner'],
         'values': [
@@ -364,6 +383,9 @@ def super_admin_dashboard_view(request):
         'billing_totals': billing_totals,
         'rev_cfg': rev_cfg,
         'finance_summary': finance_summary,
+        'historical_finance': historical_finance,
+        'finance_year_filter': finance_year_filter,
+        'combined_revenue_summary': combined_revenue_summary,
         'division_assignments': division_assignments,
         'division_summary': division_summary,
         'division_choices': DivisionAssignment.DIVISION_CHOICES,
@@ -398,7 +420,15 @@ def executive_report_print_view(request):
     billing_records = list(TenantBillingRecord.objects.select_related('tenant').order_by('-updated_at', '-id')[:50])
     total_monthly = sum(int(r.monthly_revenue or 0) for r in billing_records)
     total_setup = sum(int(r.setup_fee_paid or 0) for r in billing_records)
+    billing_totals = {
+        'total_monthly': total_monthly,
+        'total_setup': total_setup,
+        'total_combined': total_monthly + total_setup,
+        'count': len(billing_records),
+    }
     rev_cfg, finance_summary = _build_finance_summary(tenants, total_monthly)
+    historical_finance = get_historical_finance_ledger('all')
+    combined_revenue_summary = _build_combined_revenue_summary(historical_finance, billing_totals)
 
     context = {
         'generated_at': timezone.localtime(timezone.now()),
@@ -409,6 +439,8 @@ def executive_report_print_view(request):
         'rev_cfg': rev_cfg,
         'finance_summary': finance_summary,
         'total_setup_recorded': total_setup,
+        'historical_finance': historical_finance,
+        'combined_revenue_summary': combined_revenue_summary,
         'website_leads_total': AuditLeadRequest.objects.count(),
         'active_tickets_total': InstructionTicket.objects.exclude(status='DONE').count(),
     }
@@ -1150,6 +1182,78 @@ def export_super_admin_leads_csv_view(request):
             'Ya' if lead.admin_chat_confirmed else 'Tidak',
             'Ya' if lead.is_ai_paused else 'Tidak',
             timezone.localtime(lead.updated_at).strftime('%Y-%m-%d %H:%M'),
+        ])
+    return response
+
+
+@login_required(login_url='/login/')
+def export_super_admin_finance_csv_view(request):
+    """GET — Ekspor buku kas terverifikasi (Landing Page 2025-2026 + Billing Portal) ke CSV."""
+    _guard_super_admin(request)
+    raw_year = (request.GET.get('finance_year') or 'all').strip().lower()
+    finance_year = raw_year if raw_year in ('all', '2025', '2026') else 'all'
+    ledger = get_historical_finance_ledger(year_filter=finance_year)
+
+    flow_labels = {
+        'income': 'Kas Masuk Proyek',
+        'infrastructure': 'Belanja Infrastruktur',
+        'confirmation': 'Konfirmasi Ganda (Non-Double-Count)',
+    }
+
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = 'attachment; filename="keuangan_mustdhiya_terverifikasi.csv"'
+    response.write('\ufeff')
+    writer = csv.writer(response)
+    writer.writerow([
+        'Sumber', 'Tanggal', 'Tahun', 'Bulan', 'Jenis Arus', 'Klien / Tenant',
+        'Proyek / Periode', 'Channel & Ref', 'Kas Masuk (Rp)', 'Outlay Infra (Rp)', 'Catatan',
+    ])
+
+    for tx in ledger['entries']:
+        is_income = tx['flow_type'] == 'income'
+        is_infra = tx['flow_type'] == 'infrastructure'
+        cash_in = int(tx['amount']) if is_income else 0
+        infra_out = int(tx['amount']) if is_infra else 0
+        note_text = tx.get('notes') or ''
+        if tx['flow_type'] == 'confirmation':
+            note_text = f'[Bukti Konfirmasi, tidak dihitung ganda] {note_text}'.strip()
+        writer.writerow([
+            'Landing Page Ledger',
+            tx.get('date_iso') or tx.get('date_label', ''),
+            tx.get('year', ''),
+            tx.get('month_label', ''),
+            flow_labels.get(tx['flow_type'], tx['flow_type']),
+            tx.get('client', ''),
+            tx.get('project', ''),
+            f"{tx.get('channel', '')} ({tx.get('ref_code', '-')})",
+            cash_in,
+            infra_out,
+            note_text,
+        ])
+
+    for rec in TenantBillingRecord.objects.select_related('tenant').order_by('-updated_at', '-id'):
+        rec_year = ''
+        for token in (rec.billing_period or '').split():
+            if token.isdigit() and len(token) == 4:
+                rec_year = token
+                break
+        if not rec_year:
+            rec_year = str(timezone.localtime(rec.updated_at).year)
+        if finance_year != 'all' and rec_year != finance_year:
+            continue
+        combined_amt = int(rec.monthly_revenue or 0) + int(rec.setup_fee_paid or 0)
+        writer.writerow([
+            'Portal Billing',
+            timezone.localtime(rec.updated_at).strftime('%Y-%m-%d'),
+            rec_year,
+            rec.billing_period,
+            'Retainer & Setup DDaaS',
+            rec.tenant.company_name,
+            rec.billing_period,
+            f'Retainer Rp {int(rec.monthly_revenue or 0):,} / Setup Rp {int(rec.setup_fee_paid or 0):,}'.replace(',', '.'),
+            combined_amt,
+            0,
+            rec.notes or '-',
         ])
     return response
 

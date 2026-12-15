@@ -26,6 +26,8 @@ VERIFIED_PROJECT_TRANSFERS = [
         'client': 'PT Berkarya Maju Gemilang',
         'project': 'bmg.co.id & Sistem Korporat',
         'date_label': '20 Agu 2025',
+        'date_iso': '2025-08-20',
+        'month_label': 'Agu 2025',
         'year': '2025',
         'channel': 'BCA BI-FAST -> BRI',
         'ref_code': '25082002186740',
@@ -42,6 +44,8 @@ VERIFIED_PROJECT_TRANSFERS = [
         'client': 'PT Berkarya Maju Gemilang',
         'project': 'bmg.co.id (Konfirmasi App BRImo)',
         'date_label': '20 Agu 2025',
+        'date_iso': '2025-08-20',
+        'month_label': 'Agu 2025',
         'year': '2025',
         'channel': 'BRImo Push Notification',
         'ref_code': 'BFST456601002849503',
@@ -59,6 +63,8 @@ VERIFIED_PROJECT_TRANSFERS = [
         'client': 'PT Berkarya Maju Gemilang',
         'project': 'bmg.co.id (Verifikasi SMS BRI-NOTIF)',
         'date_label': '20 Agu 2025',
+        'date_iso': '2025-08-20',
+        'month_label': 'Agu 2025',
         'year': '2025',
         'channel': 'SMS BRI-NOTIF & BRImo',
         'ref_code': '4566***9503',
@@ -76,6 +82,8 @@ VERIFIED_PROJECT_TRANSFERS = [
         'client': 'Rahmawati Pratiwi',
         'project': 'Pembuatan Aplikasi Kustom',
         'date_label': '20 Agu 2025',
+        'date_iso': '2025-08-20',
+        'month_label': 'Agu 2025',
         'year': '2025',
         'channel': 'Bank Muamalat BI-FAST -> BPD Kaltim',
         'ref_code': '000023304983',
@@ -92,6 +100,8 @@ VERIFIED_PROJECT_TRANSFERS = [
         'client': 'Arbansyah',
         'project': 'Sistem Web & Infrastruktur Digital',
         'date_label': '12 Des 2025',
+        'date_iso': '2025-12-12',
+        'month_label': 'Des 2025',
         'year': '2025',
         'channel': 'BI-FAST -> BRImo',
         'ref_code': 'SYNAIDJ1',
@@ -108,6 +118,8 @@ VERIFIED_PROJECT_TRANSFERS = [
         'client': 'PT Berkarya Maju Gemilang & Klien',
         'project': 'bmg.co.id Retainer / Pengembangan Lanjutan',
         'date_label': '24 Des 2025',
+        'date_iso': '2025-12-24',
+        'month_label': 'Des 2025',
         'year': '2025',
         'channel': 'BRI-NOTIF BI-FAST',
         'ref_code': '4566***9503',
@@ -124,6 +136,8 @@ VERIFIED_PROJECT_TRANSFERS = [
         'client': 'Laboratorium Psikologi UMKT',
         'project': 'psylab-umkt.my.id (Termin DP)',
         'date_label': '20 Jan 2026',
+        'date_iso': '2026-01-20',
+        'month_label': 'Jan 2026',
         'year': '2026',
         'channel': 'OCTO CIMB Niaga BI-FAST -> BSI',
         'ref_code': '7340718048',
@@ -140,6 +154,8 @@ VERIFIED_PROJECT_TRANSFERS = [
         'client': 'Laboratorium Psikologi UMKT',
         'project': 'psylab-umkt.my.id (Ekspansi Fitur)',
         'date_label': '25 Feb 2026',
+        'date_iso': '2026-02-25',
+        'month_label': 'Feb 2026',
         'year': '2026',
         'channel': 'OCTO CIMB Niaga BI-FAST -> BSI',
         'ref_code': '7340718048',
@@ -156,6 +172,8 @@ VERIFIED_PROJECT_TRANSFERS = [
         'client': 'Laboratorium Psikologi UMKT',
         'project': 'psylab-umkt.my.id (Cloud Server)',
         'date_label': '03 Mar 2026',
+        'date_iso': '2026-03-03',
+        'month_label': 'Mar 2026',
         'year': '2026',
         'channel': 'OCTO CIMB Niaga -> Rumahweb Indonesia',
         'ref_code': '0190117505005',
@@ -172,6 +190,8 @@ VERIFIED_PROJECT_TRANSFERS = [
         'client': 'Laboratorium Psikologi UMKT',
         'project': 'psylab-umkt.my.id (Web Development)',
         'date_label': '05 Mar 2026',
+        'date_iso': '2026-03-05',
+        'month_label': 'Mar 2026',
         'year': '2026',
         'channel': 'OCTO CIMB Niaga BI-FAST -> BSI',
         'ref_code': '7340718048',
@@ -550,4 +570,122 @@ def get_proof_and_revenue_context(active_tenants=None) -> dict:
         'student_portfolios': STUDENT_PORTFOLIO_SHOWCASE,
         'certificates': certificates,
         'brida_recommendation': BRIDA_RECOMMENDATION,
+    }
+
+
+def get_historical_finance_ledger(year_filter: str = 'all') -> dict:
+    """
+    Menyusun buku kas historis terverifikasi dari katalog landing page lengkap dengan
+    tanggal ISO, ringkasan tahunan (2025 & 2026 + arsip bimbel 2024–2025), serta deret
+    bulanan kronologis tanpa double-counting bukti konfirmasi.
+    """
+    normalized_year = str(year_filter or 'all').strip().lower()
+    available_years = sorted({str(row['year']) for row in VERIFIED_PROJECT_TRANSFERS})
+    if normalized_year not in available_years:
+        normalized_year = 'all'
+
+    bimbel_2025 = _scan_bimbel_proofs('bimbel_2025', '2025')
+    bimbel_2024 = _scan_bimbel_proofs('bimbel_2024', '2024')
+    total_bimbel_proofs = len(bimbel_2025) + len(bimbel_2024)
+
+    # Susun seluruh entri dengan urutan kronologis terbaru lebih dulu
+    indexed_rows = list(enumerate(VERIFIED_PROJECT_TRANSFERS))
+    indexed_rows.sort(key=lambda pair: (pair[1].get('date_iso', ''), -pair[0]), reverse=True)
+    all_entries = [dict(row) for _, row in indexed_rows]
+
+    if normalized_year == 'all':
+        entries = all_entries
+    else:
+        entries = [row for row in all_entries if str(row['year']) == normalized_year]
+
+    # Ringkasan per tahun (terurut menaik 2025, 2026)
+    bimbel_counts_by_year = {'2025': len(bimbel_2025), '2026': 0}
+    yearly_summary = []
+    for yr in available_years:
+        yr_rows = [row for row in VERIFIED_PROJECT_TRANSFERS if str(row['year']) == yr]
+        income_rows = [r for r in yr_rows if r['flow_type'] == 'income']
+        infra_rows = [r for r in yr_rows if r['flow_type'] == 'infrastructure']
+        confirm_rows = [r for r in yr_rows if r['flow_type'] == 'confirmation']
+        income_total = sum(int(r['amount']) for r in income_rows)
+        infra_total = sum(int(r['amount']) for r in infra_rows)
+        gross_total = income_total + infra_total
+        yearly_summary.append({
+            'year': yr,
+            'income_total': income_total,
+            'income_display': _format_idr(income_total),
+            'infra_total': infra_total,
+            'infra_display': _format_idr(infra_total),
+            'gross_total': gross_total,
+            'gross_display': _format_idr(gross_total),
+            'income_count': len(income_rows),
+            'infra_count': len(infra_rows),
+            'confirmation_count': len(confirm_rows),
+            'tx_count': len(income_rows) + len(infra_rows),
+            'bimbel_proof_count': bimbel_counts_by_year.get(yr, 0),
+        })
+
+    # Deret bulanan kronologis menaik (YYYY-MM) tanpa double-counting confirmation
+    month_buckets: dict[str, dict] = {}
+    for row in VERIFIED_PROJECT_TRANSFERS:
+        date_iso = row.get('date_iso', '')
+        month_key = date_iso[:7] if len(date_iso) >= 7 else ''
+        if not month_key:
+            continue
+        if month_key not in month_buckets:
+            month_buckets[month_key] = {
+                'label': row.get('month_label', month_key),
+                'project_income': 0,
+                'infra_outlay': 0,
+            }
+        if row['flow_type'] == 'income':
+            month_buckets[month_key]['project_income'] += int(row['amount'])
+        elif row['flow_type'] == 'infrastructure':
+            month_buckets[month_key]['infra_outlay'] += int(row['amount'])
+
+    ordered_keys = sorted(month_buckets.keys())
+    monthly_series = {
+        'month_keys': ordered_keys,
+        'labels': [month_buckets[k]['label'] for k in ordered_keys],
+        'project_income': [month_buckets[k]['project_income'] for k in ordered_keys],
+        'infra_outlay': [month_buckets[k]['infra_outlay'] for k in ordered_keys],
+    }
+
+    # Subtotal terfilter & total all-time
+    filt_income = sum(int(r['amount']) for r in entries if r['flow_type'] == 'income')
+    filt_infra = sum(int(r['amount']) for r in entries if r['flow_type'] == 'infrastructure')
+    filt_confirm = sum(1 for r in entries if r['flow_type'] == 'confirmation')
+
+    all_income = sum(int(r['amount']) for r in VERIFIED_PROJECT_TRANSFERS if r['flow_type'] == 'income')
+    all_infra = sum(int(r['amount']) for r in VERIFIED_PROJECT_TRANSFERS if r['flow_type'] == 'infrastructure')
+
+    return {
+        'year_filter': normalized_year,
+        'available_years': available_years,
+        'entries': entries,
+        'entries_no_confirm': [r for r in entries if r['flow_type'] != 'confirmation'],
+        'yearly_summary': yearly_summary,
+        'monthly_series': monthly_series,
+        'filtered_totals': {
+            'income': filt_income,
+            'income_display': _format_idr(filt_income),
+            'infra': filt_infra,
+            'infra_display': _format_idr(filt_infra),
+            'gross': filt_income + filt_infra,
+            'gross_display': _format_idr(filt_income + filt_infra),
+            'count': len(entries),
+            'confirmation_count': filt_confirm,
+        },
+        'totals': {
+            'verified_project_cash_in': all_income,
+            'verified_project_cash_in_display': _format_idr(all_income),
+            'verified_infra_outlay': all_infra,
+            'verified_infra_outlay_display': _format_idr(all_infra),
+            'verified_gross_flow': all_income + all_infra,
+            'verified_gross_flow_display': _format_idr(all_income + all_infra),
+            'bimbel_2024_count': len(bimbel_2024),
+            'bimbel_2025_count': len(bimbel_2025),
+            'total_bimbel_proofs': total_bimbel_proofs,
+            'total_proof_files': len(VERIFIED_PROJECT_TRANSFERS) + total_bimbel_proofs,
+            'available_years': available_years,
+        },
     }

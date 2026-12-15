@@ -836,22 +836,42 @@
                 });
             }
             if (!window._saCharts.billingTrend && document.getElementById('chartBillingTrend') && _saAnalyticsData.billing_trend) {
+                const bt = _saAnalyticsData.billing_trend;
+                const formatShortIdr = (v) => {
+                    if (v >= 1000000) return 'Rp ' + (v / 1000000).toFixed(1).replace('.0', '') + ' Jt';
+                    if (v >= 1000) return 'Rp ' + Math.round(v / 1000) + ' Rb';
+                    return 'Rp ' + v;
+                };
                 window._saCharts.billingTrend = new Chart(document.getElementById('chartBillingTrend'), {
                     type: 'bar',
                     data: {
-                        labels: _saAnalyticsData.billing_trend.labels,
+                        labels: bt.labels,
                         datasets: [
-                            { label: 'Retainer', data: _saAnalyticsData.billing_trend.monthly, backgroundColor: '#2E6F56', borderRadius: 6 },
-                            { label: 'Setup Fee', data: _saAnalyticsData.billing_trend.setup, backgroundColor: '#C59B76', borderRadius: 6 },
+                            { label: 'Kas Proyek', data: bt.project_income || [], backgroundColor: '#2E6F56', borderRadius: 6 },
+                            { label: 'Retainer', data: bt.monthly || [], backgroundColor: '#1C1917', borderRadius: 6 },
+                            { label: 'Setup Fee', data: bt.setup || [], backgroundColor: '#C59B76', borderRadius: 6 },
+                            { label: 'Infrastruktur', data: bt.infra || [], backgroundColor: '#D97706', borderRadius: 6 },
                         ],
                     },
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
-                        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => `${ctx.dataset.label}: Rp ${Number(ctx.raw || 0).toLocaleString('id-ID')}`,
+                                },
+                            },
+                        },
                         scales: {
                             x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
-                            y: { stacked: true, beginAtZero: true, grid: { color: gridColor }, ticks: { font: { size: 10 } } },
+                            y: {
+                                stacked: true,
+                                beginAtZero: true,
+                                grid: { color: gridColor },
+                                ticks: { font: { size: 10 }, callback: (val) => formatShortIdr(val) },
+                            },
                         },
                     },
                 });

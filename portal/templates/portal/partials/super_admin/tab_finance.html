@@ -1,14 +1,66 @@
-{% load humanize %}
-<!-- TAB 5: KEUANGAN, BILLING, EDITOR PAKET & 5 DIVISI -->
+{% load humanize static %}
+<!-- TAB 5: KEUANGAN, BILLING, LEDGER TERVERIFIKASI, EDITOR PAKET & 5 DIVISI -->
 <div data-sa-tab="finance" class="space-y-5 {% if active_tab != 'finance' %}hidden{% endif %}">
-    <!-- Analitik Keuangan & Bagi Hasil (RevenueConfig) + Tren Omzet Bulanan -->
+    <!-- Ringkasan Akumulasi Keuangan Must Dhiya (Landing Page + Portal) -->
+    <section aria-label="Ringkasan Akumulasi Keuangan Must Dhiya" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="card rounded-2xl border border-sage/30 glass-elevated">
+            <div class="card-body gap-1 p-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-sage">Kas Masuk Proyek Terverifikasi</span>
+                    <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-sage-light text-sage">
+                        <i data-lucide="banknote" class="h-3.5 w-3.5"></i>
+                    </span>
+                </div>
+                <p class="font-mono text-xl font-extrabold text-charcoal">{{ historical_finance.totals.verified_project_cash_in_display }}</p>
+                <p class="text-[11px] text-charcoal-subtle">Audit struk bank 2025 &amp; 2026 (tanpa duplikasi)</p>
+            </div>
+        </div>
+        <div class="card rounded-2xl border border-amber-300/60 glass-surface">
+            <div class="card-body gap-1 p-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-amber-900">Outlay Infrastruktur Server</span>
+                    <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-amber-100 text-amber-900">
+                        <i data-lucide="server" class="h-3.5 w-3.5"></i>
+                    </span>
+                </div>
+                <p class="font-mono text-xl font-extrabold text-amber-900">{{ historical_finance.totals.verified_infra_outlay_display }}</p>
+                <p class="text-[11px] text-charcoal-subtle">Rumahweb 03 Mar 2026 (terpisah dari kas jasa)</p>
+            </div>
+        </div>
+        <div class="card rounded-2xl border border-champagne/40 glass-elevated">
+            <div class="card-body gap-1 p-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-champagne-dark">Total Kas Masuk Gabungan</span>
+                    <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-champagne-light text-champagne-dark">
+                        <i data-lucide="trending-up" class="h-3.5 w-3.5"></i>
+                    </span>
+                </div>
+                <p class="font-mono text-xl font-extrabold text-charcoal">Rp {{ combined_revenue_summary.all_time_cash_in|intcomma }}</p>
+                <p class="text-[11px] text-charcoal-subtle">Proyek Landing Page + Billing Portal DDaaS</p>
+            </div>
+        </div>
+        <div class="card rounded-2xl glass-surface">
+            <div class="card-body gap-1 p-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-charcoal-muted">Arsip Bukti Transfer &amp; Bimbel</span>
+                    <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-sand-100 text-charcoal">
+                        <i data-lucide="archive" class="h-3.5 w-3.5"></i>
+                    </span>
+                </div>
+                <p class="font-mono text-xl font-extrabold text-charcoal">{{ historical_finance.totals.total_proof_files }} <span class="text-xs font-semibold text-charcoal-subtle">berkas</span></p>
+                <p class="text-[11px] text-charcoal-subtle">Bimbel 2024 ({{ historical_finance.totals.bimbel_2024_count }}) &amp; 2025 ({{ historical_finance.totals.bimbel_2025_count }})</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Analitik Keuangan & Bagi Hasil (RevenueConfig) + Tren Arus Kas Kronologis -->
     <section class="card overflow-hidden rounded-2xl glass-elevated">
         <div class="champagne-ribbon h-1 w-full"></div>
         <div class="card-body gap-4 p-4 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <p class="eyebrow text-[10px] text-sage">Analitik Keuangan &amp; Bagi Hasil</p>
-                    <h2 class="text-base font-extrabold text-charcoal">Distribusi Omzet, COGS &amp; Tren Pendapatan Bulanan</h2>
+                    <h2 class="text-base font-extrabold text-charcoal">Distribusi Bagi Hasil &amp; Tren Arus Kas Kronologis (2025&ndash;2026)</h2>
                 </div>
                 <span class="badge badge-sm border border-sand-300 bg-white font-mono">{{ finance_summary.revenue_basis_label }}</span>
             </div>
@@ -62,6 +114,141 @@
                         </div>
                     </form>
                 </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Ledger Keuangan Terverifikasi (Sinkron Landing Page · Sesuai Tahun & Tanggal) -->
+    <section class="card overflow-hidden rounded-2xl glass-elevated">
+        <div class="champagne-ribbon h-1 w-full"></div>
+        <div class="card-body gap-4 p-4 sm:p-6">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <p class="eyebrow text-[10px] text-sage">Sinkron Landing Page &amp; Bukti Bank Resmi</p>
+                    <h2 class="text-base font-extrabold text-charcoal">Ledger Keuangan Terverifikasi Sesuai Tahun &amp; Tanggal</h2>
+                    <p class="text-[11px] text-charcoal-subtle">Setiap transaksi ditarik langsung dari katalog teraudit landing page sesuai tahun &amp; tanggal resmi. Bukti konfirmasi ganda tidak dihitung dua kali.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <a href="{% url 'portal:super_admin_dashboard' %}?tab=finance&finance_year=all&tenant={{ selected_tenant_slug }}&range={{ range_param }}"
+                       class="btn btn-xs rounded-full {% if finance_year_filter == 'all' %}btn-charcoal-luxury{% else %}border border-sand-300 bg-white text-charcoal hover:bg-sand-100{% endif %}">
+                        Semua Tahun
+                    </a>
+                    {% for yr in historical_finance.available_years %}
+                    <a href="{% url 'portal:super_admin_dashboard' %}?tab=finance&finance_year={{ yr }}&tenant={{ selected_tenant_slug }}&range={{ range_param }}"
+                       class="btn btn-xs rounded-full font-mono {% if finance_year_filter == yr %}btn-charcoal-luxury{% else %}border border-sand-300 bg-white text-charcoal hover:bg-sand-100{% endif %}">
+                        {{ yr }}
+                    </a>
+                    {% endfor %}
+                    <a href="{% url 'portal:super_admin_finance_csv' %}?finance_year={{ finance_year_filter }}"
+                       class="btn btn-xs gap-1 rounded-full border border-sage/35 bg-sage-light/70 font-semibold text-sage hover:bg-sage-light">
+                        <i data-lucide="download" class="h-3 w-3"></i>
+                        <span>Export CSV Keuangan</span>
+                    </a>
+                    <a href="{% url 'portal:proof_portfolio' %}" target="_blank" rel="noopener"
+                       class="btn btn-xs gap-1 rounded-full border border-sand-300 bg-white font-semibold text-charcoal hover:bg-sand-100">
+                        <i data-lucide="external-link" class="h-3 w-3"></i>
+                        <span>Galeri Publik</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Ringkasan per Tahun -->
+            <div class="grid gap-3 md:grid-cols-3 text-xs">
+                {% for ys in historical_finance.yearly_summary %}
+                <div class="rounded-2xl border {% if finance_year_filter == ys.year %}border-charcoal bg-white shadow-sm{% else %}border-sand-200 bg-white/80{% endif %} p-3.5">
+                    <div class="flex items-center justify-between">
+                        <span class="font-mono text-xs font-extrabold text-charcoal">Tahun {{ ys.year }}</span>
+                        <span class="badge badge-xs border-0 bg-sage-light font-mono font-bold text-sage">{{ ys.tx_count }} transaksi inti</span>
+                    </div>
+                    <p class="mt-1.5 font-mono text-base font-extrabold text-sage">{{ ys.income_display }}</p>
+                    <p class="text-[11px] text-charcoal-subtle">
+                        Kas masuk jasa ({{ ys.income_count }} tx){% if ys.infra_total > 0 %} &middot; Infra: <span class="font-mono font-semibold text-amber-900">{{ ys.infra_display }}</span>{% endif %}
+                    </p>
+                    {% if ys.bimbel_proof_count > 0 %}
+                    <p class="mt-1 text-[10px] font-semibold text-charcoal-muted">Ditambah {{ ys.bimbel_proof_count }} struk program Bimbel Coding {{ ys.year }}</p>
+                    {% endif %}
+                </div>
+                {% endfor %}
+                <div class="rounded-2xl border border-sand-200 bg-white/80 p-3.5">
+                    <div class="flex items-center justify-between">
+                        <span class="font-mono text-xs font-extrabold text-charcoal">Tahun 2024</span>
+                        <span class="badge badge-xs border-0 bg-sand-200 font-mono font-bold text-charcoal">Arsip Bimbel</span>
+                    </div>
+                    <p class="mt-1.5 font-mono text-base font-extrabold text-charcoal">{{ historical_finance.totals.bimbel_2024_count }} <span class="text-xs font-semibold text-charcoal-subtle">bukti transfer</span></p>
+                    <p class="text-[11px] text-charcoal-subtle">Arsip program edukasi coding 2024 terdokumentasi di galeri publik.</p>
+                </div>
+            </div>
+
+            <!-- Tabel Ledger Kronologis -->
+            <div class="overflow-x-auto">
+                <table class="table table-sm w-full">
+                    <thead>
+                        <tr class="border-sand-200 text-[11px] uppercase text-charcoal-subtle">
+                            <th>Tanggal</th>
+                            <th>Tahun</th>
+                            <th>Klien &amp; Proyek</th>
+                            <th>Channel &amp; Ref</th>
+                            <th>Jenis Arus</th>
+                            <th class="text-right">Nominal</th>
+                            <th class="text-right">Bukti</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs">
+                        {% for tx in historical_finance.entries %}
+                        <tr class="border-sand-200/70 hover:bg-white/70">
+                            <td class="whitespace-nowrap font-mono font-semibold text-charcoal">{{ tx.date_label }}</td>
+                            <td class="font-mono text-charcoal-subtle">{{ tx.year }}</td>
+                            <td>
+                                <p class="font-bold text-charcoal">{{ tx.client }}</p>
+                                <p class="text-[11px] text-charcoal-subtle">{{ tx.project }}</p>
+                            </td>
+                            <td>
+                                <p class="text-[11px] font-medium text-charcoal">{{ tx.channel }}</p>
+                                <p class="font-mono text-[10px] text-charcoal-subtle">Ref: {{ tx.ref_code }}</p>
+                            </td>
+                            <td>
+                                {% if tx.flow_type == 'income' %}
+                                <span class="badge badge-xs border-0 bg-sage-light font-bold text-sage">Kas Masuk</span>
+                                {% elif tx.flow_type == 'infrastructure' %}
+                                <span class="badge badge-xs border-0 bg-amber-100 font-bold text-amber-900">Infrastruktur</span>
+                                {% else %}
+                                <span class="badge badge-xs border border-sand-300 bg-white font-semibold text-charcoal-subtle">Konfirmasi</span>
+                                {% endif %}
+                            </td>
+                            <td class="whitespace-nowrap text-right font-mono font-bold {% if tx.flow_type == 'income' %}text-sage{% elif tx.flow_type == 'infrastructure' %}text-amber-900{% else %}text-charcoal-subtle{% endif %}">
+                                {{ tx.amount_display }}
+                            </td>
+                            <td class="text-right">
+                                <a href="{% static tx.static_path %}" target="_blank" rel="noopener"
+                                   class="btn btn-xs rounded-lg border border-sand-300 bg-white font-semibold text-charcoal hover:bg-sand-100">
+                                    {% if tx.file_type == 'pdf' %}
+                                    <i data-lucide="file-text" class="h-3 w-3 text-amber-900"></i>
+                                    <span>PDF</span>
+                                    {% else %}
+                                    <i data-lucide="image" class="h-3 w-3 text-sage"></i>
+                                    <span>Struk</span>
+                                    {% endif %}
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="border-t-2 border-sand-300 bg-sand-50/90 text-xs font-bold">
+                            <td colspan="5" class="text-charcoal">
+                                Subtotal Filter ({% if finance_year_filter == 'all' %}Semua Tahun{% else %}Tahun {{ finance_year_filter }}{% endif %})
+                                &mdash; <span class="font-normal text-charcoal-subtle">{{ historical_finance.filtered_totals.count }} entri ({{ historical_finance.filtered_totals.confirmation_count }} bukti konfirmasi non-ganda)</span>
+                            </td>
+                            <td class="whitespace-nowrap text-right font-mono text-sage">
+                                {{ historical_finance.filtered_totals.income_display }}
+                                {% if historical_finance.filtered_totals.infra > 0 %}
+                                <div class="text-[10px] font-semibold text-amber-900">Infra: {{ historical_finance.filtered_totals.infra_display }}</div>
+                                {% endif %}
+                            </td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
             </div>
         </div>
     </section>

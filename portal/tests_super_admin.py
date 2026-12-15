@@ -589,3 +589,98 @@ class SuperAdminFullOSFase1Fase2Tests(TestCase):
         self.assertEqual(snap['gemini']['count'], 1)
         self.assertEqual(snap['gemini']['masked_keys'], ['AIzaSy...3210'])
         self.assertNotIn(secret_key, str(snap))
+
+
+class SuperAdminLandingFinanceSyncTests(TestCase):
+    def test_historical_finance_ledger_calculations_and_chronology(self):
+        from portal.services.mustdhiya_proof_catalog import get_historical_finance_ledger
+
+        all_ledger = get_historical_finance_ledger('all')
+        self.assertEqual(all_ledger['totals']['verified_project_cash_in'], 55545978)
+        self.assertEqual(all_ledger['totals']['verified_infra_outlay'], 7506641)
+        self.assertEqual(all_ledger['totals']['verified_gross_flow'], 63052619)
+
+        ms = all_ledger['monthly_series']
+        self.assertEqual(ms['labels'], ['Agu 2025', 'Des 2025', 'Jan 2026', 'Feb 2026', 'Mar 2026'])
+        self.assertEqual(ms['project_income'], [16125000, 33920978, 2000000, 2500000, 1000000])
+        self.assertEqual(ms['infra_outlay'], [0, 0, 0, 0, 7506641])
+
+        by_year = {row['year']: row for row in all_ledger['yearly_summary']}
+        self.assertEqual(by_year['2025']['income_total'], 50045978)
+        self.assertEqual(by_year['2026']['income_total'], 5500000)
+        self.assertEqual(by_year['2026']['infra_total'], 7506641)
+
+        # Confirmation rows (amount=0) never double-counted even when filtered to 2025
+        y2025 = get_historical_finance_ledger('2025')
+        self.assertEqual(y2025['filtered_totals']['income'], 50045978)
+        self.assertEqual(y2025['filtered_totals']['infra'], 0)
+        self.assertTrue(all(row['year'] == '2025' for row in y2025['entries']))
+
+    def test_super_admin_finance_tab_year_filter_csv_and_executive_report(self):
+        import re
+        from portal.models import TenantBillingRecord
+
+        sa, owner = _make_users()
+        tenant = Tenant.objects.first()
+        TenantBillingRecord.objects.create(
+            tenant=tenant,
+            billing_period='Maret 2026',
+            monthly_revenue=3500000,
+            setup_fee_paid=1000000,
+            notes='Retainer Maret Uji',
+            created_by=sa,
+        )
+
+        # Non-SUPER_ADMIN blocked on finance CSV export
+        self.client.force_login(owner)
+        self.assertEqual(self.client.get('/dashboard/super-admin/finance/export-csv/').status_code, 403)
+
+        self.client.force_login(sa)
+
+        # Filter 2025
+        resp_2025 = self.client.get('/dashboard/super-admin/?tab=finance&finance_year=2025')
+        self.assertEqual(resp_2025.status_code, 200)
+        html_2025 = resp_2025.content.decode('utf-8')
+        for expected in ('20 Agu 2025', '12 Des 2025', '24 Des 2025', 'Rp 50.045.978', 'Rp 55.545.978'):
+            self.assertIn(expected, html_2025)
+        self.assertNotIn('05 Mar 2026', html_2025)
+        self.assertNotIn('20 Jan 2026', html_2025)
+
+        # Filter 2026
+        resp_2026 = self.client.get('/dashboard/super-admin/?tab=finance&finance_year=2026')
+        self.assertEqual(resp_2026.status_code, 200)
+        html_2026 = resp_2026.content.decode('utf-8')
+        for expected in ('20 Jan 2026', '25 Feb 2026', '03 Mar 2026', '05 Mar 2026', 'Rp 5.500.000', 'Rp 7.506.641'):
+            self.assertIn(expected, html_2026)
+        self.assertNotIn('12 Des 2025', html_2026)
+
+        # Chart billing_trend merges 2025/2026 project income + portal billing
+        analytics = resp_2026.context['analytics_payload']
+        bt = analytics['billing_trend']
+        self.assertIn('Agu 2025', bt['labels'])
+        self.assertIn('Mar 2026', bt['labels'])
+        mar_idx = bt['labels'].index('Mar 2026')
+        self.assertEqual(bt['project_income'][mar_idx], 1000000)
+        self.assertEqual(bt['monthly'][mar_idx], 3500000)
+        self.assertEqual(bt['infra'][mar_idx], 7506641)
+
+        # CSV export finance
+        resp_csv = self.client.get('/dashboard/super-admin/finance/export-csv/?finance_year=all')
+        self.assertEqual(resp_csv.status_code, 200)
+        self.assertIn('text/csv', resp_csv['Content-Type'])
+        csv_body = resp_csv.content.decode('utf-8-sig')
+        for marker in ('2025-08-20', '14625000', '2026-03-03', '7506641', 'Retainer Maret Uji'):
+            self.assertIn(marker, csv_body)
+
+        # Executive Report PDF print includes 2025/2026 historical totals and zero emoji
+        resp_rep = self.client.get('/dashboard/super-admin/executive-report/print/')
+        self.assertEqual(resp_rep.status_code, 200)
+        rep_html = resp_rep.content.decode('utf-8')
+        for marker in ('Rp 55.545.978', 'Rp 50.045.978', 'Rp 5.500.000', 'Rp 7.506.641', '20 Agu 2025', '05 Mar 2026'):
+            self.assertIn(marker, rep_html)
+        emoji_re = re.compile(
+            '[\U0001F300-\U0001FAFF\U00002702-\U000027B0\U000024C2-\U0001F251]+',
+            flags=re.UNICODE,
+        )
+        self.assertIsNone(emoji_re.search(html_2026))
+        self.assertIsNone(emoji_re.search(rep_html))
